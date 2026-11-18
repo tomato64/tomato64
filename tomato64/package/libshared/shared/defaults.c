@@ -2405,6 +2405,22 @@ struct nvram_tuple router_defaults[] = {
 	{ "fan_trips",			""				},	/* trip overrides, "zone:trip=millidegrees" comma separated */
 	{ "fan_curve",			""				},	/* Super-I/O curve, "hwmonX:N:P=millidegrees/duty" comma separated */
 #endif /* TOMATO64_HAS_FAN */
+
+#ifdef TCONFIG_DOCKER
+	/* Administration > Docker (rc/docker.c) */
+	{ "docker_enable",		"0"				},
+	{ "docker_storage",		"0"				},	/* 0 = boot disk (/opt/docker), 1 = partition by UUID */
+	{ "docker_uuid",		""				},	/* filesystem UUID when docker_storage=1 */
+	{ "docker_pool",		"172.31.0.0/16"			},	/* address pool for stack networks, one /24 each */
+	{ "docker_bip",			"172.30.0.1/24"			},	/* docker0 address; kept outside docker_pool */
+	{ "docker_stacks",		""				},	/* name<mode<desc>... mode: 0 manual, 1 early, 2 after WAN, 3 late */
+	{ "docker_up_timeout",		"180"				},	/* seconds one "compose up" may take */
+	{ "docker_late_delay",		"0"				},	/* extra seconds after start_services() before Late stacks */
+	{ "docker_access",		""				},	/* owner<inet<lans>... what a container may reach (rc/docker_fw.c) */
+	{ "docker_access_def",		"1<"				},	/* inet<lans for containers with no rule: Internet yes, no LANs */
+	{ "docker_expose",		""				},	/* on<owner<proto<hport<from<src<desc>... who may reach a published port */
+	{ "docker_expose_def",		"br0"				},	/* "from" list for a published port with no rule */
+#endif /* TCONFIG_DOCKER */
 #endif /* TOMATO64 */
 	{ NULL, NULL }
 };

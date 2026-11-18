@@ -982,6 +982,20 @@ void start_dnsmasq(void) {
 	write_wan_dns(f, mwan_num);
 	write_dhcp_ignore(f);
 	write_dhcp_ranges(f, &do_dhcpd_hosts, &do_dns, sdhcp_lease, sizeof(sdhcp_lease), mwan_num);
+#ifdef TOMATO64
+#ifdef TCONFIG_DOCKER
+	/*
+	 * Containers ask the router for DNS (daemon.json "dns"), and Docker's own
+	 * resolver forwards from inside them: the query arrives on the stack's
+	 * bridge (br-<id>) or docker0, which dnsmasq ignores unless named here.
+	 * Wildcards: bridges come and go with stacks, and Tomato's are br0-br15.
+	 * No dhcp-range covers them, so this is DNS only. Written whether or not
+	 * Docker is on: turning it on does not restart dnsmasq.
+	 */
+	fprintf(f, "interface=br-*\n"
+	           "interface=docker*\n");
+#endif /* TCONFIG_DOCKER */
+#endif /* TOMATO64 */
 
 	hf = write_static_hosts();
 	write_static_reservations(f, hf, do_dhcpd_hosts, sdhcp_lease);

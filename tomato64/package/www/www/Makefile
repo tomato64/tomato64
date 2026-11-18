@@ -835,6 +835,18 @@ else
 	sed -i $(INSTALLDIR)/www/advanced-firewall.asp -e "/TOMATO64-WED-BEGIN/,/TOMATO64-WED-END/d"
 endif
 
+# Docker page: only where Docker is built (TCONFIG_DOCKER, i.e. not on UBI/NAND targets).
+ifneq ($(TCONFIG_DOCKER),y)
+	rm -f $(INSTALLDIR)/www/docker.asp
+	sed -i $(INSTALLDIR)/www/tomato.js -e "/DOCKER-BEGIN/,/DOCKER-END/d"
+else
+# One page, one name per tab: the Docker menu links docker-<tab>.asp, and the
+# page picks its tab from the name it was loaded as.
+	for t in stacks containers access images apps settings; do \
+		ln -sf docker.asp $(INSTALLDIR)/www/docker-$$t.asp; \
+	done
+endif
+
 # Fans page: only on devices that have a controllable fan (PLATFORM_HAS_FAN).
 ifeq ($(PLATFORM_HAS_FAN),y)
 else

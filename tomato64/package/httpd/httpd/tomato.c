@@ -19,6 +19,9 @@
 #ifdef TOMATO64_HAS_MT7996APP
 #include "mt7996app.h"
 #endif /* TOMATO64_HAS_MT7996APP */
+#ifdef TCONFIG_DOCKER
+#include "docker_api.h"
+#endif /* TCONFIG_DOCKER */
 #endif /* TOMATO64 */
 
 #include <sys/sysinfo.h>
@@ -2046,6 +2049,21 @@ static const nvset_t nvset_list[] = {
 	{ "fan_curve",			V_LENGTH(0, 1024)		},
 #endif /* TOMATO64_HAS_FAN */
 
+#ifdef TCONFIG_DOCKER
+	{ "docker_enable",		V_01				},
+	{ "docker_storage",		V_RANGE(0, 1)			},
+	{ "docker_uuid",		V_LENGTH(0, 40)			},
+	{ "docker_pool",		V_LENGTH(9, 18)			},
+	{ "docker_bip",			V_LENGTH(9, 18)			},
+	{ "docker_stacks",		V_LENGTH(0, 2048)		},
+	{ "docker_up_timeout",		V_RANGE(30, 1800)		},
+	{ "docker_late_delay",		V_RANGE(0, 600)			},
+	{ "docker_access",		V_LENGTH(0, 4096)		},
+	{ "docker_access_def",		V_LENGTH(0, 64)			},
+	{ "docker_expose",		V_LENGTH(0, 4096)		},
+	{ "docker_expose_def",		V_LENGTH(0, 64)			},
+#endif /* TCONFIG_DOCKER */
+
 #endif /* TOMATO64 */
 
 	{ NULL }
@@ -2895,6 +2913,11 @@ const struct mime_handler mime_handlers[] = {
 #ifdef TOMATO64_HAS_MT7996APP
 	{ "mt7996app/**",		NULL,					0,	wi_generic_noid,	wo_mt7996app,		1 },
 #endif /* TOMATO64_HAS_MT7996APP */
+#ifdef TCONFIG_DOCKER
+	{ "docker/compose",		NULL,					0,	wi_docker_compose,	wo_docker,		1 },
+	{ "docker/stack|docker/ctl|docker/prune", NULL,			0,	wi_generic,		wo_docker_post,		1 },
+	{ "docker/**",			NULL,					0,	wi_generic_noid,	wo_docker,		1 },
+#endif /* TCONFIG_DOCKER */
 #endif /* TOMATO64 */
 	{ "update.cgi",			mime_javascript,			0,	wi_generic,		wo_update,		1 },
 	{ "tomato.cgi",			NULL,					0,	wi_generic,		wo_tomato,		1 },

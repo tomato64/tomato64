@@ -148,6 +148,10 @@ ifeq ($(TCONFIG_CIFS),y)
 OBJS += cifs.o
 endif
 
+ifeq ($(TCONFIG_DOCKER),y)
+OBJS += docker.o docker_fw.o
+endif
+
 ifeq ($(TCONFIG_JFFS2),y)
 OBJS += jffs2.o
 endif

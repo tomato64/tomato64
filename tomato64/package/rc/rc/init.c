@@ -10716,6 +10716,10 @@ static void sysinit(void)
 #ifdef TOMATO64
 	/* mac80211/mt76 counters for mt7996app; fails harmlessly without CONFIG_DEBUG_FS */
 	mount("debugfs", "/sys/kernel/debug", "debugfs", 0, NULL);
+#ifdef TCONFIG_DOCKER
+	/* unified cgroup hierarchy for dockerd/containerd (rc/docker.c) */
+	mount("cgroup2", "/sys/fs/cgroup", "cgroup2", MS_NOSUID | MS_NODEV | MS_NOEXEC | MS_RELATIME, "nsdelegate");
+#endif /* TCONFIG_DOCKER */
 	symlink("/proc/self/fd", "/dev/fd");
 	symlink("/proc/self/fd/0", "/dev/stdin");
 	symlink("/proc/self/fd/1", "/dev/stdout");

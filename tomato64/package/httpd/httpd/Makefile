@@ -121,6 +121,11 @@ ifeq ($(PLATFORM_HAS_MT7996APP),y)
 OBJS += mt7996app.o
 endif
 
+# Administration > Docker: page data and stack actions
+ifeq ($(TCONFIG_DOCKER),y)
+OBJS += docker_api.o
+endif
+
 #ifeq ($(TCONFIG_USB),y)
 OBJS += usb.o
 OBJS += wwan.o

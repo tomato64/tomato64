@@ -196,6 +196,9 @@ enum svc_op_id {
 #ifdef TOMATO64_HAS_MT7996APP
 	SVCOP_MT7996APP,
 #endif /* TOMATO64_HAS_MT7996APP */
+#ifdef TCONFIG_DOCKER
+	SVCOP_DOCKER,
+#endif /* TCONFIG_DOCKER */
 #endif /* TOMATO64 */
 	SVCOP_MAX
 };
@@ -244,6 +247,9 @@ enum svc_proc_id {
 	P_WIREGUARD,
 #ifdef TOMATO64
 	P_WIFI,
+#ifdef TCONFIG_DOCKER
+	P_DOCKERD,
+#endif /* TCONFIG_DOCKER */
 #endif /* TOMATO64 */
 	P_MAX
 };
@@ -307,6 +313,9 @@ static const char * const svc_proc_name[] = {
 	NULL		/* P_WIREGUARD: handled by wg_status("wgN") */
 #ifdef TOMATO64
 	, NULL		/* P_WIFI: handled by svc_wifi_status() */
+#ifdef TCONFIG_DOCKER
+	, "dockerd"
+#endif /* TCONFIG_DOCKER */
 #endif /* TOMATO64 */
 };
 
@@ -361,6 +370,12 @@ static const struct svc_entry svc_table[] = {
 	{ "dnscrypt_proxy",	0,								P_DNSCRYPT_PROXY,	0,	SVCOP_DNSCRYPT		},
 #endif
 	{ "dnsmasq",		SVCF_LIST,							P_DNSMASQ,		0,	SVCOP_DNSMASQ		},
+#ifdef TOMATO64
+#ifdef TCONFIG_DOCKER
+	{ "docker",		SVCF_LIST,							P_DOCKERD,		0,	SVCOP_DOCKER		},
+	{ "dockerd",		0,								P_DOCKERD,		0,	SVCOP_DOCKER		},
+#endif /* TCONFIG_DOCKER */
+#endif /* TOMATO64 */
 #ifdef TOMATO64_HAS_FAN
 	{ "fan",		SVCF_LIST | SVCF_NO_STATUS,					P_NONE,			0,	SVCOP_FAN		},
 #endif /* TOMATO64_HAS_FAN */
@@ -592,6 +607,9 @@ static const struct svc_op svc_ops[] = {
 #ifdef TOMATO64_HAS_MT7996APP
 	SVC_OP(stop_mt7996app, start_mt7996app),
 #endif /* TOMATO64_HAS_MT7996APP */
+#ifdef TCONFIG_DOCKER
+	SVC_OP(stop_docker, start_docker),
+#endif /* TCONFIG_DOCKER */
 #endif /* TOMATO64 */
 };
 

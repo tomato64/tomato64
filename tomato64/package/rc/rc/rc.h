@@ -336,6 +336,19 @@ extern void stop_bridger(void);
 extern void start_mt7996app(void);
 extern void stop_mt7996app(void);
 #endif /* TOMATO64_HAS_MT7996APP */
+#ifdef TCONFIG_DOCKER
+/* docker.c */
+extern void start_docker(void);
+extern void stop_docker(void);
+extern void docker_signal(const char *what);
+extern void docker_storage_leaving(const char *mnt_dir);
+extern int dockerctl_main(int argc, char *argv[]);
+/* docker_fw.c */
+extern void docker_fw_addr(char *out, size_t len);
+extern void docker_fw_bip(char *out, size_t len);
+extern int docker_fw_apply(int refresh);
+extern void docker_fw_clear(void);
+#endif /* TCONFIG_DOCKER */
 #endif
 #ifdef TCONFIG_ZEBRA
 extern void start_zebra(void);

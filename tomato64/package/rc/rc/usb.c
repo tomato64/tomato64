@@ -1020,6 +1020,13 @@ int umount_mountpoint(struct mntent *mnt, uint flags)
 
 	snprintf(flagfn, sizeof(flagfn), "%s/.autocreated-dir", mnt->mnt_dir);
 
+#ifdef TOMATO64
+#ifdef TCONFIG_DOCKER
+	/* stop containers and dockerd first if they live on this partition */
+	docker_storage_leaving(mnt->mnt_dir);
+#endif /* TCONFIG_DOCKER */
+#endif /* TOMATO64 */
+
 	/* Run user pre-unmount scripts if any. It might be too late if
 	 * the drive has been disconnected, but we'll try it anyway.
 	 */
@@ -1146,6 +1153,11 @@ done:
 		run_userfile(mountpoint, ".autorun", mountpoint, 3);
 		if (nvram_get_int("usb_automount"))
 			run_nvscript("script_usbmount", mountpoint, 3);
+#ifdef TOMATO64
+#ifdef TCONFIG_DOCKER
+		docker_signal("mount"); /* Docker storage may have just arrived */
+#endif /* TCONFIG_DOCKER */
+#endif /* TOMATO64 */
 	}
 
 	return (ret == MOUNT_VAL_RONLY || ret == MOUNT_VAL_RW);

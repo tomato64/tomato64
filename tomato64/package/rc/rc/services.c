@@ -2565,6 +2565,9 @@ void start_services(void)
 #ifdef TOMATO64_HAS_MT7996APP
 	start_mt7996app();
 #endif /* TOMATO64_HAS_MT7996APP */
+#ifdef TCONFIG_DOCKER
+	start_docker(); /* returns at once: a background worker does the rest */
+#endif /* TCONFIG_DOCKER */
 #endif
 	if (once) {
 		once = 0;
@@ -2653,6 +2656,11 @@ void start_services(void)
 #ifdef TCONFIG_IRQBALANCE
 	start_irqbalance();
 #endif
+#ifdef TOMATO64
+#ifdef TCONFIG_DOCKER
+	docker_signal("services"); /* Late stacks may go now */
+#endif /* TCONFIG_DOCKER */
+#endif /* TOMATO64 */
 }
 
 void stop_services(void)
@@ -2669,6 +2677,9 @@ void stop_services(void)
 	 * and before remove_storage_main() unmounts a USB quota_path.
 	 */
 	stop_quotas();
+#ifdef TCONFIG_DOCKER
+	stop_docker(); /* before storage is unmounted on the way down */
+#endif /* TCONFIG_DOCKER */
 #endif /* TOMATO64 */
 #ifdef TCONFIG_FANCTRL
 	stop_phy_tempsense();

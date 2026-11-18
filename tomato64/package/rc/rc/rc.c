@@ -936,6 +936,9 @@ static const applets_t applets[] = {
 	{ "ntpd_restart",		ntpd_restart_main		},
 #ifdef TOMATO64
 	{ "quota_tick",			quota_tick_main			},
+#ifdef TCONFIG_DOCKER
+	{ "dockerctl",			dockerctl_main			},
+#endif /* TCONFIG_DOCKER */
 #endif /* TOMATO64 */
 #ifdef TCONFIG_ROAM
 	{ "roamast",			roam_assistant_main		},
