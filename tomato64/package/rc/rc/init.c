@@ -10576,12 +10576,14 @@ static inline void set_kernel_panic(void)
 
 static inline void set_kernel_memory(void)
 {
+#if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
 	f_write_string("/proc/sys/vm/overcommit_memory", "2", 0, 0); /* Linux kernel will not overcommit memory */
 #ifdef TCONFIG_BCMARM
 	f_write_string("/proc/sys/vm/overcommit_ratio", "75", 0, 0); /* allow userspace to commit up to 75% of total memory */
 #else
 	f_write_string("/proc/sys/vm/overcommit_ratio", "100", 0, 0); /* allow userspace to commit up to 100% of total memory */
 #endif
+#endif /* !TOMATO64 || TOMATO64_BCM53XX */
 }
 
 static void set_kernel_log_segfault(void)
