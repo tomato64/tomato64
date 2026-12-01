@@ -1,0 +1,378 @@
+/* =========================================================
+   TOMATO64 - THERMAL TELEMETRY DARK (LUCI INSPIRED)
+   Based on AdvancedTomato (at.css)
+   Inspired by luci-app-temp-history telemetry UI
+   ========================================================= */
+
+@import url('at.css');
+
+:root {
+  --tomato-background: #0f1419;
+  --tomato-panel-background: #161d24;
+  --tomato-container-background: #0a0e12;
+  --tomato-color: #e6edf3;
+  --tomato-accent-color: #0ea5e9;
+  --tomato-shadow-color: 14, 165, 233;
+  --tomato-controls-border: 1px solid #26303d;
+  --tomato-controls-border-radius: 8px;
+  --tomato-controls-size: 22px;
+}
+
+body, td, input, select, textarea, button {
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Header */
+#header {
+  background: #161d24 !important;
+  border-bottom: 1px solid #26303d !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45) !important;
+}
+
+table#container td#header div.title {
+  position: absolute !important;
+  top: 6px !important;
+  z-index: 10 !important;
+  display: flex !important;
+  align-items: center !important;
+  line-height: 44px !important;
+  padding-left: 18px !important;
+  font-weight: 700 !important;
+  color: #f8fafc !important;
+}
+
+table#container td#header div.title::before {
+  content: "*" !important;
+  display: inline-block !important;
+  background-color: #0ea5e9 !important;
+  color: transparent !important;
+}
+
+#header .version {
+  color: #38bdf8 !important;
+  font-weight: 500;
+}
+
+/* Sidebar */
+td#navi {
+  background-color: #131920 !important;
+  border-right: 1px solid #26303d !important;
+}
+
+td#navi a {
+  border-radius: 8px !important;
+  margin: 2px 8px !important;
+  color: #8b9bb0 !important;
+  transition: all 0.18s ease !important;
+}
+
+td#navi a:hover {
+  background-color: rgba(14, 165, 233, 0.12) !important;
+  color: #38bdf8 !important;
+}
+
+td#navi a.active {
+  background-color: rgba(14, 165, 233, 0.18) !important;
+  color: #38bdf8 !important;
+  border-left: 3px solid #0ea5e9 !important;
+  font-weight: 600 !important;
+}
+
+td#navi a.indent1[href*=about]:hover:after {
+  content: 'Tomato64 Thermal Telemetry Dark';
+  left: -235px;
+}
+
+/* Top-Right Action Buttons */
+td#navi a.indent1[href^="about"],
+td#navi a.indent1[href*=":reboot"],
+td#navi a.indent1[href*=":fastreboot"],
+td#navi a.indent1[href*=":halt"],
+td#navi a.indent1[href*=":logout"] {
+  background-color: #1d2630 !important;
+  color: #e6edf3 !important;
+  border: 1px solid #2d3846 !important;
+  border-radius: 8px !important;
+  height: 34px !important;
+  line-height: 34px !important;
+  max-height: 34px !important;
+  top: 13px !important;
+  margin: 0 !important;
+  padding: 0 12px 0 32px !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+td#navi a.indent1[href^="about"] { right: 430px !important; }
+td#navi a.indent1[href*=":reboot"],
+td#navi a.indent1[href*=":fastreboot"] { right: 315px !important; }
+td#navi a.indent1[href*=":halt"] { right: 185px !important; }
+td#navi a.indent1[href*=":logout"] { right: 75px !important; }
+
+td#navi a.indent1[href^="about"]:hover,
+td#navi a.indent1[href*=":logout"]:hover {
+  background-color: #0ea5e9 !important;
+  color: #ffffff !important;
+  border-color: #0ea5e9 !important;
+}
+
+td#navi a.indent1[href*=":reboot"]:hover,
+td#navi a.indent1[href*=":fastreboot"]:hover,
+td#navi a.indent1[href*=":halt"]:hover {
+  background-color: #ef4444 !important;
+  color: #ffffff !important;
+  border-color: #ef4444 !important;
+}
+
+/* Telemetry Cards */
+.section-title {
+  background-color: #1b232c !important;
+  color: #38bdf8 !important;
+  font-weight: 600 !important;
+  font-size: 14px !important;
+  border-radius: 10px 10px 0 0 !important;
+  border: 1px solid #26303d !important;
+  border-bottom: 1px solid rgba(14, 165, 233, 0.3) !important;
+  padding: 12px 16px !important;
+}
+
+.section {
+  background-color: #161d24 !important;
+  border-radius: 0 0 10px 10px !important;
+  border: 1px solid #26303d !important;
+  border-top: none !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35) !important;
+  margin-bottom: 20px !important;
+}
+
+hr, #content hr, .section hr {
+  border: 0 !important;
+  height: 1px !important;
+  background: #26303d !important;
+  margin: 18px 0 !important;
+  opacity: 1 !important;
+  display: block !important;
+}
+
+/* Semantic Thermal Progress Bars (Cool Cyan -> Warm Amber -> Critical Red) */
+.progress-bar, div[id^="cpu"], div[id^="ram"], div[id^="disk"] {
+  background-color: #0f1419 !important;
+  border: 1px solid #26303d !important;
+  border-radius: 6px !important;
+  overflow: hidden !important;
+}
+
+.progress-bar div, div[id^="cpu"] div, div[id^="ram"] div, div[id^="disk"] div {
+  background: linear-gradient(90deg, #0ea5e9 0%, #10b981 55%, #f59e0b 85%, #ef4444 100%) !important;
+  border-radius: 5px !important;
+}
+
+/* Tables & Grids */
+.tomato-grid {
+  border-radius: 8px !important;
+  overflow: hidden;
+  border: 1px solid #26303d !important;
+}
+
+.tomato-grid .header td, .tomato-grid th {
+  background-color: #1d2630 !important;
+  color: #f8fafc !important;
+  font-weight: 600 !important;
+  text-transform: uppercase;
+  font-size: 11px !important;
+}
+
+.tomato-grid .odd td { background-color: #161d24 !important; }
+.tomato-grid .even td { background-color: #11171d !important; }
+
+tr:hover, .tomato-grid tr.odd:hover, .tomato-grid tr.even:hover {
+  background-color: rgba(14, 165, 233, 0.12) !important;
+}
+
+/* Tabs */
+ul.tabs, #tabs {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+  padding: 8px 0 12px 0 !important;
+  border-bottom: 1px solid #26303d !important;
+  margin-bottom: 15px !important;
+}
+
+ul.tabs a, #tabs a {
+  background-color: #11171d !important;
+  color: #8b9bb0 !important;
+  border: 1px solid #26303d !important;
+  border-radius: 8px !important;
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+}
+
+ul.tabs a.active, #tabs a.active {
+  background: #0ea5e9 !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  border-color: #0ea5e9 !important;
+}
+
+/* Animated Toggle Switches */
+input[type="checkbox"] {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  width: 38px !important;
+  height: 20px !important;
+  background-color: #1d2630 !important;
+  border: 1px solid #2d3846 !important;
+  border-radius: 20px !important;
+  position: relative !important;
+  cursor: pointer !important;
+  vertical-align: middle !important;
+  transition: all 0.25s ease !important;
+}
+
+input[type="checkbox"]::after {
+  content: "" !important;
+  position: absolute !important;
+  top: 2px !important;
+  left: 2px !important;
+  width: 14px !important;
+  height: 14px !important;
+  background-color: #8b9bb0 !important;
+  border-radius: 50% !important;
+  transition: transform 0.25s ease, background-color 0.25s ease !important;
+}
+
+input[type="checkbox"]:checked {
+  background-color: #0ea5e9 !important;
+  border-color: #0ea5e9 !important;
+}
+
+input[type="checkbox"]:checked::after {
+  transform: translateX(18px) !important;
+  background-color: #ffffff !important;
+}
+
+/* Inputs & Buttons */
+input[type="text"], input[type="password"], input[type="number"], select, textarea {
+  background-color: #0a0e12 !important;
+  color: #e6edf3 !important;
+  border: 1px solid #2d3846 !important;
+  border-radius: 8px !important;
+  padding: 6px 10px !important;
+}
+
+input[type="text"]:focus, input[type="password"]:focus, select:focus, textarea:focus {
+  border-color: #0ea5e9 !important;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.18) !important;
+  outline: none !important;
+}
+
+input[type="button"], input[type="submit"], button {
+  background: #0ea5e9 !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  border: none !important;
+  border-radius: 8px !important;
+  padding: 8px 18px !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+}
+
+input[type="button"]:hover, input[type="submit"]:hover, button:hover {
+  background: #0284c7 !important;
+  transform: translateY(-1px);
+}
+
+/* Ethernet Ports & Graphs */
+#eth-svg table td {
+  background-color: #11171d !important;
+  border: 1px solid #26303d !important;
+  border-radius: 10px !important;
+  padding: 10px 8px !important;
+}
+
+embed[src*=".svg"], object[data*=".svg"], #svg, svg {
+  background-color: #11171d !important;
+  border: 1px solid #26303d !important;
+  border-radius: 10px !important;
+  padding: 8px !important;
+}
+
+/* =========================================================
+   LUCI COLLAPSIBLE PANELS & TELEMETRY ENHANCEMENTS
+   ========================================================= */
+.section-title {
+  cursor: pointer !important;
+  position: relative !important;
+  user-select: none !important;
+  transition: background-color 0.2s ease !important;
+}
+
+.section-title:hover {
+  background-color: #212b36 !important;
+}
+
+.section-title::after {
+  content: "▾" !important;
+  position: absolute !important;
+  right: 16px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  color: #38bdf8 !important;
+  font-size: 14px !important;
+  transition: transform 0.2s ease !important;
+}
+
+.section-title.collapsed {
+  border-radius: 10px !important;
+  margin-bottom: 14px !important;
+}
+
+.section-title.collapsed::after {
+  transform: translateY(-50%) rotate(-90deg) !important;
+  color: #8b9bb0 !important;
+}
+
+.section.collapsed-body {
+  display: none !important;
+}
+
+/* =========================================================
+   LUCI COLLAPSIBLE PANELS & TELEMETRY ENHANCEMENTS
+   ========================================================= */
+.section-title {
+  cursor: pointer !important;
+  position: relative !important;
+  user-select: none !important;
+  transition: background-color 0.2s ease !important;
+}
+
+.section-title:hover {
+  background-color: #212b36 !important;
+}
+
+.section-title::after {
+  content: "▾" !important;
+  position: absolute !important;
+  right: 16px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  color: #38bdf8 !important;
+  font-size: 14px !important;
+  transition: transform 0.2s ease !important;
+}
+
+.section-title.collapsed {
+  border-radius: 10px !important;
+  margin-bottom: 14px !important;
+}
+
+.section-title.collapsed::after {
+  transform: translateY(-50%) rotate(-90deg) !important;
+  color: #8b9bb0 !important;
+}
+
+.section.collapsed-body {
+  display: none !important;
+}
