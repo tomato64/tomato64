@@ -600,7 +600,7 @@ function init() {
 					  ['brown','Brown'],['cyan','Cyan'],['olive','Olive'],['pumpkin','Pumpkin'],['usbred','USB Red'],['usbblack','USB Black'],
 					  ['asus','Asus RT-N16'],['rtn66u','Asus RT-N66U'],['asusred','Asus Red'],['linksysred','Linksys Red'],
 /* ADVTHEMES-BEGIN */
-					  ['modern-dark','Modern Dark 2026'],['crimson-red','Crimson Red 2026'],['glinet-admin','Flint 4 Admin Panel'],['flint4-openwrt','Flint 4 Admin Panel (OpenWrt)'],['arctic-light','Soft Slate / Cool Mist 2026'],['at-dark','Advanced Dark'],['at-red','Advanced Red'],['at-blue','Advanced Blue'],['at-green','Advanced Green'],
+					  ['telemetry-dark','Thermal Telemetry Dark'],['modern-dark','Modern Dark 2026'],['crimson-red','Crimson Red 2026'],['glinet-admin','Flint 4 Admin Panel'],['flint4-openwrt','Flint 4 Admin Panel (OpenWrt)'],['arctic-light','Soft Slate / Cool Mist 2026'],['at-dark','Advanced Dark'],['at-red','Advanced Red'],['at-blue','Advanced Blue'],['at-green','Advanced Green'],
 
 /* ADVTHEMES-END */
 /* TOMATO64-END */
