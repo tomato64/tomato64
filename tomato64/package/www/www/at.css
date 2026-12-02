@@ -1100,6 +1100,9 @@ td#navi a.indent1[href*=":reboot"] {
 /* TOMATO64-ARM64-BEGIN */
 	right: 270px;
 /* TOMATO64-ARM64-END */
+/* BCM53XX-BEGIN */
+	right: 270px;
+/* BCM53XX-END */
 }
 
 /* TOMATO64-BEGIN */
@@ -1165,6 +1168,9 @@ td#navi a.indent1[href^="about"] {
 /* TOMATO64-ARM64-BEGIN */
 	right: 370px;
 /* TOMATO64-ARM64-END */
+/* BCM53XX-BEGIN */
+	right: 370px;
+/* BCM53XX-END */
 	z-index: 3;
 	overflow: visible;
 }
