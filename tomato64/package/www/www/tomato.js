@@ -3733,3 +3733,14 @@ var PortNames = {
 	}
 };
 /* TOMATO64-END */
+/* Collapsible Section Panels */
+document.addEventListener('click', function(e) {
+  var title = e.target.closest('.section-title');
+  if (!title) return;
+  var body = title.nextElementSibling;
+  if (body && body.classList.contains('section')) {
+    title.classList.toggle('collapsed');
+    body.classList.toggle('collapsed-body');
+  }
+});
+

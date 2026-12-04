@@ -1,0 +1,385 @@
+/* =========================================================
+   TOMATO64 - FLINT 4 (GL.iNET ADMIN PANEL STYLE)
+   Based on AdvancedTomato (at.css)
+   ========================================================= */
+
+@import url('at.css');
+
+:root {
+  --tomato-background: #0d1117;
+  --tomato-panel-background: #161b22;
+  --tomato-container-background: #090c10;
+  --tomato-color: #e6edf3;
+  --tomato-accent-color: #00d0b6;
+  --tomato-shadow-color: 0, 208, 182;
+  --tomato-controls-border: 1px solid #30363d;
+  --tomato-controls-border-radius: 8px;
+  --tomato-controls-size: 22px;
+}
+
+/* Font modern stil GL.iNet 4.x */
+body, td, input, select, textarea, button {
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Antet (Header) minimalist Dark Carbon */
+#header {
+  background: linear-gradient(180deg, #161b22 0%, #0d1117 100%) !important;
+  border-bottom: 1px solid #30363d !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5) !important;
+}
+
+table#container td#header div.title {
+  position: absolute !important;
+  top: 6px !important;
+  z-index: 10 !important;
+  display: flex !important;
+  align-items: center !important;
+  line-height: 44px !important;
+  padding-left: 18px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.3px;
+  color: #f0f6fc !important;
+}
+
+table#container td#header div.title::before {
+  content: "*" !important;
+  display: inline-block !important;
+  background-color: #00d0b6 !important;
+  color: transparent !important;
+}
+
+#header .version {
+  color: #00d0b6 !important;
+  font-weight: 500;
+}
+
+/* Sidebar stânga (GL.iNet Left Menu) */
+td#navi {
+  background-color: #161b22 !important;
+  border-right: 1px solid #30363d !important;
+}
+
+td#navi a {
+  border-radius: 8px !important;
+  margin: 3px 10px !important;
+  transition: all 0.18s ease !important;
+  color: #8b949e !important;
+}
+
+td#navi a:hover {
+  background-color: rgba(0, 208, 182, 0.1) !important;
+  color: #00d0b6 !important;
+}
+
+td#navi a.active {
+  background: rgba(0, 208, 182, 0.16) !important;
+  color: #00d0b6 !important;
+  border-left: 3px solid #00d0b6 !important;
+  font-weight: 600 !important;
+}
+
+td#navi a.indent1[href*=about]:hover:after {
+  content: 'Flint 4 Admin Style for Tomato64';
+  left: -225px;
+}
+
+/* Butoane acțiuni dreapta-sus (About, Reboot, Shutdown, Logout) */
+td#navi a.indent1[href^="about"],
+td#navi a.indent1[href*=":reboot"],
+td#navi a.indent1[href*=":fastreboot"],
+td#navi a.indent1[href*=":halt"],
+td#navi a.indent1[href*=":logout"] {
+  background-color: #21262d !important;
+  color: #e6edf3 !important;
+  border: 1px solid #30363d !important;
+  border-radius: 8px !important;
+  height: 34px !important;
+  line-height: 34px !important;
+  max-height: 34px !important;
+  top: 13px !important;
+  margin: 0 !important;
+  padding: 0 12px 0 32px !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+td#navi a.indent1[href^="about"] { right: 430px !important; }
+td#navi a.indent1[href*=":reboot"],
+td#navi a.indent1[href*=":fastreboot"] { right: 315px !important; }
+td#navi a.indent1[href*=":halt"] { right: 185px !important; }
+td#navi a.indent1[href*=":logout"] { right: 75px !important; }
+
+td#navi a.indent1[href^="about"]:hover,
+td#navi a.indent1[href*=":logout"]:hover {
+  background-color: #00d0b6 !important;
+  color: #090c10 !important;
+  border-color: #00d0b6 !important;
+}
+
+td#navi a.indent1[href*=":reboot"]:hover,
+td#navi a.indent1[href*=":fastreboot"]:hover,
+td#navi a.indent1[href*=":halt"]:hover {
+  background-color: #f85149 !important;
+  color: #ffffff !important;
+  border-color: #f85149 !important;
+}
+
+/* Carduri (GL.iNet Panel Cards) */
+.section-title {
+  background-color: #1c2128 !important;
+  color: #00d0b6 !important;
+  font-weight: 600 !important;
+  font-size: 14px !important;
+  border-radius: 10px 10px 0 0 !important;
+  border: 1px solid #30363d !important;
+  border-bottom: 1px solid rgba(0, 208, 182, 0.25) !important;
+  padding: 12px 16px !important;
+}
+
+.section {
+  background-color: #161b22 !important;
+  border-radius: 0 0 10px 10px !important;
+  border: 1px solid #30363d !important;
+  border-top: none !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35) !important;
+  margin-bottom: 20px !important;
+}
+
+hr, #content hr, .section hr {
+  border: 0 !important;
+  height: 1px !important;
+  background: #30363d !important;
+  margin: 18px 0 !important;
+  opacity: 1 !important;
+  display: block !important;
+}
+
+/* Tabele & Grid-uri */
+.tomato-grid {
+  border-radius: 8px !important;
+  overflow: hidden;
+  border: 1px solid #30363d !important;
+}
+
+.tomato-grid .header td, .tomato-grid th {
+  background-color: #21262d !important;
+  color: #f0f6fc !important;
+  font-weight: 600 !important;
+  text-transform: uppercase;
+  font-size: 11px !important;
+  letter-spacing: 0.5px;
+}
+
+.tomato-grid .odd td { background-color: #161b22 !important; }
+.tomato-grid .even td { background-color: #0d1117 !important; }
+
+tr:hover,
+table tr:hover,
+table.tomato-grid tr:hover,
+table.bwmg tr:hover,
+.tomato-grid tr.odd:hover,
+.tomato-grid tr.even:hover {
+  background: rgba(0, 208, 182, 0.1) !important;
+  background-color: rgba(0, 208, 182, 0.1) !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+table.tomato-grid tr.header:hover,
+table.bwmg tr.header:hover {
+  background: #21262d !important;
+  background-color: #21262d !important;
+}
+
+/* Tab-uri */
+ul.tabs, #tabs {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+  padding: 8px 0 12px 0 !important;
+  border-bottom: 1px solid #30363d !important;
+  margin-bottom: 15px !important;
+}
+
+ul.tabs a, #tabs a {
+  background-color: #0d1117 !important;
+  color: #8b949e !important;
+  border: 1px solid #30363d !important;
+  border-radius: 8px !important;
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  display: inline-block !important;
+}
+
+ul.tabs a:hover, #tabs a:hover {
+  background-color: #21262d !important;
+  color: #f0f6fc !important;
+  border-color: #00d0b6 !important;
+}
+
+ul.tabs a.active, #tabs a.active {
+  background: #00d0b6 !important;
+  color: #090c10 !important;
+  font-weight: 700 !important;
+  border-color: #00d0b6 !important;
+}
+
+/* Câmpuri Input, Select & Butoane GL.iNet Mint */
+input[type="text"], input[type="password"], select, textarea {
+  background-color: #090c10 !important;
+  color: #e6edf3 !important;
+  border: 1px solid #30363d !important;
+  border-radius: 8px !important;
+  padding: 6px 10px !important;
+}
+
+input[type="text"]:focus, input[type="password"]:focus, select:focus, textarea:focus {
+  border-color: #00d0b6 !important;
+  box-shadow: 0 0 0 3px rgba(0, 208, 182, 0.15) !important;
+  outline: none !important;
+}
+
+input[type="checkbox"]:checked {
+  accent-color: #00d0b6 !important;
+}
+
+input[type="button"], input[type="submit"], button {
+  background: #00d0b6 !important;
+  color: #090c10 !important;
+  font-weight: 700 !important;
+  border: none !important;
+  border-radius: 8px !important;
+  padding: 8px 18px !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+}
+
+input[type="button"]:hover, input[type="submit"]:hover, button:hover {
+  background: #00e6c9 !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 208, 182, 0.3) !important;
+}
+
+/* Carduri Porturi Ethernet */
+#eth-svg table td {
+  background-color: #0d1117 !important;
+  border: 1px solid #30363d !important;
+  border-radius: 10px !important;
+  padding: 10px 8px !important;
+  transition: transform 0.15s ease, border-color 0.15s ease !important;
+}
+
+#eth-svg table td:hover {
+  border-color: #00d0b6 !important;
+  transform: translateY(-2px);
+}
+
+#eth-svg img, img[src^="eth_"] {
+  filter: none !important;
+  opacity: 1 !important;
+  background-color: #21262d !important;
+  padding: 5px !important;
+  border-radius: 8px !important;
+  border: 1px solid #30363d !important;
+}
+
+img[src*="eth_off"] {
+  opacity: 0.4 !important;
+}
+
+/* Grafice & Log-uri */
+embed[src*=".svg"], object[data*=".svg"], #svg, svg {
+  background-color: #0d1117 !important;
+  border: 1px solid #30363d !important;
+  border-radius: 10px !important;
+  padding: 8px !important;
+}
+
+img[src^="rp"] { filter: grayscale(1) invert(1) brightness(3) contrast(.7); }
+.loglevel-1 { background: #7c2d12 !important; }
+.loglevel-2 { background: #713f12 !important; }
+.loglevel-3 { background: #78350f !important; }
+.loglevel-4 { background: #701a75 !important; }
+.loglevel-5 { background: #134e4a !important; }
+.loglevel-6 { background: #164e63 !important; }
+.loglevel-7 { background: #14532d !important; }
+.loglevel-8 { background: #365314 !important; }
+
+#overlay-content {
+  background-color: #161b22 !important;
+  border: 1px solid #00d0b6 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8) !important;
+}
+
+#svg text, .svg-text, .svg-ssid { fill: #e6edf3 !important; }
+.svg-line { stroke: #30363d !important; }
+.svg-line.a { stroke: #21262d !important; }
+.svg-tickH { fill: #f0f6fc !important; }
+.svg-textback, .svg-textback-vertical { fill: #0d1117 !important; opacity: 0.75; }
+.svg-rect { fill: #161b22 !important; }
+
+/* Upgrade 1: Comutatoare moderne animate (Toggle Switches) în locul checkbox-urilor clasice */
+input[type="checkbox"] {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  width: 38px !important;
+  height: 20px !important;
+  background-color: #21262d !important;
+  border: 1px solid #30363d !important;
+  border-radius: 20px !important;
+  position: relative !important;
+  cursor: pointer !important;
+  vertical-align: middle !important;
+  transition: background-color 0.25s ease, border-color 0.25s ease !important;
+  outline: none !important;
+}
+
+input[type="checkbox"]::after {
+  content: "" !important;
+  position: absolute !important;
+  top: 2px !important;
+  left: 2px !important;
+  width: 14px !important;
+  height: 14px !important;
+  background-color: #8b949e !important;
+  border-radius: 50% !important;
+  transition: transform 0.25s ease, background-color 0.25s ease !important;
+}
+
+input[type="checkbox"]:checked {
+  background-color: #00d0b6 !important;
+  border-color: #00d0b6 !important;
+}
+
+input[type="checkbox"]:checked::after {
+  transform: translateX(18px) !important;
+  background-color: #090c10 !important;
+}
+
+/* Upgrade 2: Punct status "Live Online" pulsatil lângă titlul Tomato64 */
+@keyframes pulse-live {
+  0% { box-shadow: 0 0 0 0 rgba(0, 208, 182, 0.7); }
+  70% { box-shadow: 0 0 0 7px rgba(0, 208, 182, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 208, 182, 0); }
+}
+
+table#container td#header div.title::after {
+  content: "" !important;
+  display: inline-block !important;
+  width: 8px !important;
+  height: 8px !important;
+  margin-left: 10px !important;
+  background-color: #00d0b6 !important;
+  border-radius: 50% !important;
+  animation: pulse-live 2s infinite !important;
+}
+
+/* Upgrade 3: Bare de progres CPU / RAM / Disk cu gradient modern */
+.progress-bar div, div[id^="cpu"] div, div[id^="ram"] div, div[id^="disk"] div {
+  background: linear-gradient(90deg, #00d0b6 0%, #38bdf8 100%) !important;
+  border-radius: 6px !important;
+}
