@@ -2060,7 +2060,7 @@ static const nvset_t nvset_list[] = {
 	{ "docker_late_delay",		V_RANGE(0, 600)			},
 	{ "docker_access",		V_LENGTH(0, 4096)		},
 	{ "docker_access_def",		V_LENGTH(0, 64)			},
-	{ "docker_expose",		V_LENGTH(0, 4096)		},
+	{ "docker_expose",		V_LENGTH(0, 8192)		},
 	{ "docker_expose_def",		V_LENGTH(0, 64)			},
 #endif /* TCONFIG_DOCKER */
 

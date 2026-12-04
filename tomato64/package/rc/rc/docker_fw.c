@@ -26,7 +26,10 @@
  *
  * Who may connect in (per published port, docker_expose):
  *   on<owner<proto<hport<from<src<desc>...
- *   from = comma list of wan, br0..br3; src = optional address/CIDR.
+ *   from = comma list of wan, br0..br3 and vpn (every VPN server tunnel:
+ *   WireGuard not set to External, OpenVPN TUN servers); src = optional
+ *   comma list of addresses/CIDRs, each allowed ticked interface becomes one
+ *   rule per source.
  *   A port with no enabled rule uses docker_expose_def (a "from" list).
  * What a container may reach (docker_access):
  *   owner<inet<lans>...   inet 1 = the Internet, lans = comma list of brN,
@@ -73,6 +76,9 @@
 #define PORTS_MAX		16
 #define WAN_IFACES_MAX		(MWAN_MAX * 2)
 #define LIST_MAX		64
+#define SRC_MAX			16		/* "Only from" entries per port */
+#define SRC_LEN			(SRC_MAX * 20)
+#define VPN_IFACES_MAX		8
 #define QUERY_WAIT		15	/* s for the docker CLI to answer */
 
 /*
@@ -114,7 +120,7 @@ struct rule {			/* one docker_expose or docker_access entry */
 	char proto[4];
 	int hport;
 	char from[64];		/* expose: wan,br0..; access: lans */
-	char src[24];		/* expose only */
+	char src[SRC_LEN];	/* expose only: comma list of addresses/CIDRs */
 	int inet;		/* access only */
 };
 
@@ -170,6 +176,24 @@ static int is_src(const char *s)
 	}
 
 	return slash <= 1;
+}
+
+/* the valid entries of a comma list of addresses/CIDRs, into OUT */
+static int split_src(const char *list, char out[][20], int max)
+{
+	char buf[SRC_LEN], *p, *tok;
+	int n = 0;
+
+	strlcpy(buf, list, sizeof(buf));
+	for (p = buf; (tok = strsep(&p, ",")) != NULL && n < max; ) {
+		while (*tok == ' ')
+			tok++;
+		tok[strcspn(tok, " ")] = 0;
+		if (is_src(tok))
+			strlcpy(out[n++], tok, 20);
+	}
+
+	return n;
 }
 
 static int is_proto(const char *s)
@@ -240,6 +264,43 @@ static int read_lans(struct iface *l, int max)
 		strlcpy(l[n].ip, ip, sizeof(l[n].ip));
 		n++;
 	}
+
+	return n;
+}
+
+/*
+ * The VPN server tunnels, for the "vpn" tick: WireGuard interfaces not set to
+ * 'External - VPN Provider' (wgN_com 3 is a client of a provider: what comes
+ * in there is internet traffic) and OpenVPN TUN servers (a TAP server is
+ * bridged into a LAN, so that LAN's tick covers it). Enabled or not: a rule
+ * on an interface that does not exist matches nothing until it comes up.
+ */
+static int read_vpns(struct iface *v, int max)
+{
+	int n = 0;
+#if defined(TCONFIG_OPENVPN) || defined(TCONFIG_WIREGUARD)
+	char key[32];
+	int unit;
+#endif
+
+#ifdef TCONFIG_WIREGUARD
+	for (unit = 0; unit < WG_INTERFACE_MAX && n < max; unit++) {
+		snprintf(key, sizeof(key), "wg%d_com", unit);
+		if (nvram_get_int(key) == 3)
+			continue;
+		memset(&v[n], 0, sizeof(v[n]));
+		snprintf(v[n++].name, sizeof(v[0].name), "wg%d", unit);
+	}
+#endif
+#ifdef TCONFIG_OPENVPN
+	for (unit = 1; unit <= OVPN_SERVER_MAX && n < max; unit++) {
+		snprintf(key, sizeof(key), "vpns%d_if", unit);
+		if (!nvram_match(key, "tun"))
+			continue;
+		memset(&v[n], 0, sizeof(v[n]));
+		snprintf(v[n++].name, sizeof(v[0].name), "tun%d", unit + 20); /* OVPN_SERVER_BASEIF */
+	}
+#endif
 
 	return n;
 }
@@ -327,8 +388,7 @@ static int read_expose(struct rule *r, int max)
 		strlcpy(r[n].proto, proto, sizeof(r[n].proto));
 		r[n].hport = atoi(hport);
 		strlcpy(r[n].from, from, sizeof(r[n].from));
-		if (is_src(src))
-			strlcpy(r[n].src, src, sizeof(r[n].src));
+		strlcpy(r[n].src, src, sizeof(r[n].src)); /* entries are checked by split_src() */
 		n++;
 	}
 	free(nv);
@@ -361,36 +421,56 @@ static int read_access(struct rule *r, int max)
 
 /* ------------------------------------------------------------- the rules */
 
-/* inbound rules of one published port: DNAT per allowed interface */
+/*
+ * Inbound rules of one published port: DNAT per allowed interface, and per
+ * source when "Only from" is set. Only from filled in but with no valid entry
+ * allows nobody, never anyone.
+ */
 static int write_port(FILE *nat, FILE *flt, const struct ctr *c, const struct port *pt, const char *from, const char *src,
-                      const struct iface *wan, int nwan, const struct iface *lan, int nlan)
+                      const struct iface *wan, int nwan, const struct iface *lan, int nlan,
+                      const struct iface *vpn, int nvpn)
 {
-	char s[32];
-	int i, j, any = 0;
+	char srcs[SRC_MAX][20], s[32];
+	int i, j, k, ns, any = 0;
 
-	snprintf(s, sizeof(s), "%s%s", (*src ? "-s " : ""), src);
+	ns = split_src(src, srcs, SRC_MAX);
+	if (*src && ns == 0)
+		ns = -1;
 
-	if (in_list(from, "wan")) {
-		for (i = 0; i < nwan; i++) {
-			fprintf(nat, "-A DOCKER-DNAT -i %s -p %s --dport %d %s -j DNAT --to-destination %s:%d\n",
-			        wan[i].name, pt->proto, pt->hport, s, c->ip, pt->cport);
+	for (k = 0; ns >= 0 && k < (ns ? ns : 1); k++) {
+		snprintf(s, sizeof(s), "%s%s", (ns ? "-s " : ""), (ns ? srcs[k] : ""));
+
+		if (in_list(from, "wan")) {
+			for (i = 0; i < nwan; i++) {
+				fprintf(nat, "-A DOCKER-DNAT -i %s -p %s --dport %d %s -j DNAT --to-destination %s:%d\n",
+				        wan[i].name, pt->proto, pt->hport, s, c->ip, pt->cport);
+				any = 1;
+			}
+		}
+
+		for (i = 0; i < nlan; i++) {
+			if (!in_list(from, lan[i].name))
+				continue;
+			/* http://<router's LAN IP>:hport */
+			fprintf(nat, "-A DOCKER-DNAT -i %s -d %s -p %s --dport %d %s -j DNAT --to-destination %s:%d\n",
+			        lan[i].name, lan[i].ip, pt->proto, pt->hport, s, c->ip, pt->cport);
+			/* and http://<WAN IP>:hport from that LAN (NAT loopback) */
+			for (j = 0; j < nwan; j++) {
+				if (wan[j].ip[0])
+					fprintf(nat, "-A DOCKER-DNAT -i %s -d %s -p %s --dport %d %s -j DNAT --to-destination %s:%d\n",
+					        lan[i].name, wan[j].ip, pt->proto, pt->hport, s, c->ip, pt->cport);
+			}
 			any = 1;
 		}
-	}
 
-	for (i = 0; i < nlan; i++) {
-		if (!in_list(from, lan[i].name))
-			continue;
-		/* http://<router's LAN IP>:hport */
-		fprintf(nat, "-A DOCKER-DNAT -i %s -d %s -p %s --dport %d %s -j DNAT --to-destination %s:%d\n",
-		        lan[i].name, lan[i].ip, pt->proto, pt->hport, s, c->ip, pt->cport);
-		/* and http://<WAN IP>:hport from that LAN (NAT loopback) */
-		for (j = 0; j < nwan; j++) {
-			if (wan[j].ip[0])
-				fprintf(nat, "-A DOCKER-DNAT -i %s -d %s -p %s --dport %d %s -j DNAT --to-destination %s:%d\n",
-				        lan[i].name, wan[j].ip, pt->proto, pt->hport, s, c->ip, pt->cport);
+		/* VPN clients: to any of the router's addresses (LAN, WAN, the tunnel's own) */
+		if (in_list(from, "vpn")) {
+			for (i = 0; i < nvpn; i++) {
+				fprintf(nat, "-A DOCKER-DNAT -i %s -m addrtype --dst-type LOCAL -p %s --dport %d %s -j DNAT --to-destination %s:%d\n",
+				        vpn[i].name, pt->proto, pt->hport, s, c->ip, pt->cport);
+				any = 1;
+			}
 		}
-		any = 1;
 	}
 
 	/*
@@ -448,10 +528,10 @@ static int write_rules(void)
 {
 	struct ctr *c;
 	struct rule *ex, *ac;
-	struct iface wan[WAN_IFACES_MAX], lan[BRIDGE_COUNT];
-	char pool[24], bip[24], def_from[64], def_lans[64], buf[64];
+	struct iface wan[WAN_IFACES_MAX], lan[BRIDGE_COUNT], vpn[VPN_IFACES_MAX];
+	char pool[24], bip[24], def_from[64], def_lans[64], buf[64], srcs[SRC_MAX][20];
 	const struct rule *r;
-	int nc, nex, nac, nwan, nlan, i, j, k, def_inet;
+	int nc, nex, nac, nwan, nlan, nvpn, ns, i, j, k, m, def_inet;
 	FILE *nat = NULL, *flt = NULL, *out = NULL;
 	char natbuf[] = DS "/fw.nat.XXXXXX", fltbuf[] = DS "/fw.flt.XXXXXX";
 	int fd, ch, ok = 0;
@@ -467,6 +547,7 @@ static int write_rules(void)
 	nac = read_access(ac, LIST_MAX);
 	nwan = read_wans(wan, WAN_IFACES_MAX);
 	nlan = read_lans(lan, BRIDGE_COUNT);
+	nvpn = read_vpns(vpn, VPN_IFACES_MAX);
 	docker_fw_addr(pool, sizeof(pool));
 	docker_fw_bip(bip, sizeof(bip));
 
@@ -525,9 +606,14 @@ static int write_rules(void)
 				r = &ex[j];
 				if (strcmp(r->owner, c[i].key) != 0 || !in_list(r->from, "wan"))
 					continue;
-				for (k = 0; k < nwan; k++)
-					fprintf(flt, "-A DOCKER-IN -i %s -p %s --dport %d %s%s -j ACCEPT\n",
-					        wan[k].name, r->proto, r->hport, (r->src[0] ? "-s " : ""), r->src);
+				ns = split_src(r->src, srcs, SRC_MAX);
+				if (r->src[0] && ns == 0)
+					continue; /* Only from with no valid entry: nobody */
+				for (m = 0; m < (ns ? ns : 1); m++) {
+					for (k = 0; k < nwan; k++)
+						fprintf(flt, "-A DOCKER-IN -i %s -p %s --dport %d %s%s -j ACCEPT\n",
+						        wan[k].name, r->proto, r->hport, (ns ? "-s " : ""), (ns ? srcs[m] : ""));
+				}
 			}
 			continue;
 		}
@@ -544,7 +630,7 @@ static int write_rules(void)
 					break;
 				}
 			}
-			write_port(nat, flt, &c[i], &c[i].port[j], from, src, wan, nwan, lan, nlan);
+			write_port(nat, flt, &c[i], &c[i].port[j], from, src, wan, nwan, lan, nlan, vpn, nvpn);
 			write_hairpin(nat, flt, c, nc, i, &c[i].port[j], pool, bip);
 		}
 

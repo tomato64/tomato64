@@ -275,7 +275,7 @@ table.dk-ctr tr.dk-net td { border-top: none; padding-top: 0; padding-bottom: 8p
 <script src="tomato.js?r=@GIT_HASH@"></script>
 
 <script>
-//	<% nvram("t_model_name,docker_enable,docker_storage,docker_uuid,docker_pool,docker_bip,docker_stacks,docker_up_timeout,docker_late_delay,docker_access,docker_access_def,docker_expose,docker_expose_def,lan_ifname,usb_enable,usb_storage,usb_automount"); %>
+//	<% nvram("t_model_name,docker_enable,docker_storage,docker_uuid,docker_pool,docker_bip,docker_stacks,docker_up_timeout,docker_late_delay,docker_access,docker_access_def,docker_expose,docker_expose_def,lan_ifname,usb_enable,usb_storage,usb_automount,wg0_enable,wg1_enable,wg2_enable,wg0_com,wg1_com,wg2_com,vpns_eas,vpns1_if,vpns2_if,vpns3_if,vpns4_if"); %>
 
 var cprefix = 'admin_docker';
 var MODES = [[0, 'Manual'], [1, 'Early'], [2, 'After WAN'], [3, 'Late']];
@@ -325,6 +325,45 @@ var lans = [];
 for (var i = 0; i <= MAX_BRIDGE_ID; ++i) {
 	var ifn = nvram[(i == 0) ? 'lan_ifname' : 'lan'+i+'_ifname'];
 	if (ifn && ifn.indexOf('br') == 0) lans.push(ifn);
+}
+
+/* A VPN server is on: a WireGuard interface not set to 'External - VPN
+ * Provider' (com 3), or an OpenVPN TUN server started with the router. The
+ * firewall covers every such tunnel; the page only offers the VPN tick
+ * when one is on, or when a rule or the default already uses it. */
+var vpnServer = (function() {
+	var i, e = (nvram.vpns_eas || '').split(',');
+	for (i = 0; i < 3; ++i)
+		if (nvram['wg'+i+'_enable'] == '1' && nvram['wg'+i+'_com'] != '3') return 1;
+	for (i = 0; i < e.length; ++i)
+		if (e[i] * 1 >= 1 && e[i] * 1 <= 4 && nvram['vpns'+(e[i] * 1)+'_if'] == 'tun') return 1;
+	return 0;
+})();
+
+/* the "who can connect" choices: WAN, the LAN bridges, and VPN where it applies */
+function fromAll() {
+	var all = ['wan'].concat(lans), vpn = vpnServer || inList(nvram.docker_expose_def, 'vpn'), i;
+	for (i = 0; !vpn && i < expose.length; ++i)
+		if (expose[i].from.indexOf('vpn') != -1) vpn = 1;
+	return vpn ? all.concat(['vpn']) : all;
+}
+
+function fromLabel(w) {
+	if (w == 'wan') return 'WAN';
+	if (w == 'vpn') return '<span title="Clients of the WireGuard and OpenVPN servers on this router">VPN<\/span>';
+	return w;
+}
+
+/* "Only from": addresses or networks, comma-separated; null if any is not one */
+var SRC_MAX = 16;
+function parseSrc(v) {
+	var l = v.split(/[\s,]+/), out = [], i;
+	for (i = 0; i < l.length; ++i) {
+		if (l[i] == '') continue;
+		if (!l[i].match(/^\d+\.\d+\.\d+\.\d+(\/\d+)?$/)) return null;
+		out.push(l[i]);
+	}
+	return out.length > SRC_MAX ? null : out;
 }
 
 function inList(list, token) {
@@ -456,6 +495,7 @@ function defAccess() {
 function defFrom() {
 	var l = E('_f_def_from_wan').checked ? ['wan'] : [];
 	for (var i = 0; i < lans.length; ++i) if (E('_f_def_from_'+lans[i]).checked) l.push(lans[i]);
+	if (E('_f_def_from_vpn') && E('_f_def_from_vpn').checked) l.push('vpn');
 	return l;
 }
 
@@ -963,9 +1003,9 @@ function reachTicks(key, host) {
 
 /* tick boxes for who can connect to one published port (incoming) */
 function fromTicks(key, proto, port) {
-	var r = portRule(key, proto, port), from = r ? r.from : defFrom(), s = '', i, all = ['wan'].concat(lans);
+	var r = portRule(key, proto, port), from = r ? r.from : defFrom(), s = '', i, all = fromAll();
 	for (i = 0; i < all.length; ++i)
-		s += '<label><input type="checkbox"'+(inList(from.join(','), all[i]) ? ' checked' : '')+' onclick="setFrom(\''+q(key)+'\',\''+proto+'\','+port+',\''+all[i]+'\',this.checked)"> '+(all[i] == 'wan' ? 'WAN' : all[i])+'<\/label>';
+		s += '<label><input type="checkbox"'+(inList(from.join(','), all[i]) ? ' checked' : '')+' onclick="setFrom(\''+q(key)+'\',\''+proto+'\','+port+',\''+all[i]+'\',this.checked)"> '+fromLabel(all[i])+'<\/label>';
 	return s+ruleBadge(r);
 }
 
@@ -1120,7 +1160,7 @@ function renderAccess() {
 		s += '<tr'+(p.c ? '' : ' class="orphan"')+'><td><b>'+escapeHTML(p.key)+'<\/b>'+(p.c ? (p.c.planned ? '<br><span class="dk-muted">down<\/span>' : '') : '<br>'+orphanText(p.key, 'this port'))+'<\/td>';
 		s += '<td>'+portLink({ pub: p.port, proto: p.proto })+'<span class="dk-mono dk-muted">'+(p.priv ? ' &rarr; '+p.priv : '')+'/'+p.proto+'<\/span><\/td>';
 		s += '<td class="dk-ticks dk-wrap">'+fromTicks(p.key, p.proto, p.port)+'<\/td>';
-		s += '<td><input type="text" class="dk-src" size="16" maxlength="18" placeholder="anyone" value="'+escapeHTML(r ? r.src : '')+'" onchange="setSrc(this,\''+q(p.key)+'\',\''+p.proto+'\','+p.port+')"><\/td>';
+		s += '<td><input type="text" class="dk-src" size="24" maxlength="320" placeholder="anyone" title="Addresses or networks (CIDR), separated by commas; empty for anyone" value="'+escapeHTML(r ? r.src.split(',').join(', ') : '')+'" onchange="setSrc(this,\''+q(p.key)+'\',\''+p.proto+'\','+p.port+')"><\/td>';
 		s += '<td class="r">';
 		if (r) s += button(p.c ? 'Use default' : 'Remove rule', "dropFrom('"+q(p.key)+"','"+p.proto+"',"+p.port+")", p.c ? '' : 'danger');
 		s += '<\/td><\/tr>';
@@ -1133,7 +1173,7 @@ function renderAccess() {
 	s = '';
 	if (wanOpen)
 		s += '<div class="dk-status warn">&#9888; '+wanOpen+' port'+(wanOpen > 1 ? 's are' : ' is')+' open to the WAN: anyone on the internet can reach '+(wanOpen > 1 ? 'them' : 'it')+' unless <b>Only from<\/b> is set.<\/div>';
-	s += '<p class="dk-muted"><b>Outgoing<\/b> is what a container can start a connection to; <b>incoming<\/b> is who can start one to a port it publishes (the router itself always can). The same ticks are on each container\'s row on the Stacks tab. <b>Default<\/b> follows the Settings tab; changing a tick makes it <b>custom<\/b>. Containers in the same stack can always reach each other, also through their published ports; containers in different stacks cannot, except through published ports with <b>Router<\/b> ticked. DNS and NTP on the router are always allowed.<\/p>';
+	s += '<p class="dk-muted"><b>Outgoing<\/b> is what a container can start a connection to; <b>incoming<\/b> is who can start one to a port it publishes (the router itself always can). The same ticks are on each container\'s row on the Stacks tab. <b>Default<\/b> follows the Settings tab; changing a tick makes it <b>custom<\/b>. Containers in the same stack can always reach each other, also through their published ports; containers in different stacks cannot, except through published ports with <b>Router<\/b> ticked. DNS and NTP on the router are always allowed. <b>Only from<\/b> narrows a port to the addresses or networks listed, separated by commas (e.g. <code>203.0.113.5, 198.51.100.0/24<\/code>), whichever ticked interface they come in on. <b>VPN<\/b> is the clients of this router\'s WireGuard and OpenVPN servers; it shows once one of them is on.<\/p>';
 
 	setHTML('dk-acc-foot', s);
 }
@@ -1418,18 +1458,19 @@ function setFrom(key, proto, port, what, on) {
 	i = r.from.indexOf(what);
 	if (on && i == -1) r.from.push(what);
 	if (!on && i != -1) r.from.splice(i, 1);
-	/* keep "wan" first, as the firewall writes it */
-	r.from.sort(function(a, b) { return a == 'wan' ? -1 : (b == 'wan' ? 1 : (a < b ? -1 : 1)); });
+	/* keep "wan" first and "vpn" last, as the ticks are shown */
+	r.from.sort(function(a, b) { var o = function(x) { return x == 'wan' ? 0 : (x == 'vpn' ? 2 : 1); }; return (o(a) - o(b)) || (a < b ? -1 : (a > b ? 1 : 0)); });
 	changed();
 }
 
 function setSrc(e, key, proto, port) {
-	var v = e.value.trim(), r;
+	var l = parseSrc(e.value), v, r;
 	ferror.clear(e);
-	if (v != '' && !v.match(/^\d+\.\d+\.\d+\.\d+(\/\d+)?$/)) {
-		ferror.set(e, 'An address or network (CIDR), or empty for anyone', 0);
+	if (l == null) {
+		ferror.set(e, 'Addresses or networks (CIDR), at most '+SRC_MAX+', separated by commas; or empty for anyone', 0);
 		return;
 	}
+	v = l.join(',');
 	if (!(r = portRule(key, proto, port))) {
 		if (v == '') return;
 		r = { on: '1', key: key, proto: proto, port: port, from: defFrom(), src: '', desc: '' };
@@ -2168,6 +2209,8 @@ function defExposeFields() {
 	m.push({ name: 'f_def_from_wan', type: 'checkbox', suffix: ' WAN &nbsp; ', value: inList(nvram.docker_expose_def, 'wan') });
 	for (var i = 0; i < lans.length; ++i)
 		m.push({ name: 'f_def_from_'+lans[i], type: 'checkbox', suffix: ' '+lans[i]+' &nbsp; ', value: inList(nvram.docker_expose_def, lans[i]) });
+	if (vpnServer || inList(nvram.docker_expose_def, 'vpn'))
+		m.push({ name: 'f_def_from_vpn', type: 'checkbox', suffix: ' '+fromLabel('vpn')+' &nbsp; ', value: inList(nvram.docker_expose_def, 'vpn') });
 	return m;
 }
 
@@ -2371,7 +2414,7 @@ function init() {
 		<li><b>Down</b> - Keeps the stack down until you press Up, even across WAN reconnects. A reboot or Docker restart starts it again by its stage.</li>
 		<li><b>Access</b> - Rules belong to a container: <code>stack/service</code> for a stack's container (the rule survives the container being re-created), or the container's name. Containers with no rule get the defaults on the Settings tab. A stack that is down keeps its rules, and its services are listed from its compose file.</li>
 		<li><b>Outgoing and incoming</b> - <i>Outgoing</i> is what a container can start a connection to: the internet, the router, a LAN; replies to it always get back. <i>Router</i> covers the router's own services (web interface, file sharing...), host-network containers, and other stacks' published ports through the router's address; DNS and NTP are always allowed, and a container can always use its own stack's published ports. LAN devices see the router's address as the source. <i>Incoming</i> is who can start a connection to a port the container publishes. The router itself can always connect to published ports.</li>
-		<li><b>Published ports</b> - A port published in a compose file (<code>ports: - "8080:80"</code>) is reachable on the router's address of each LAN ticked (and on the WAN address from that LAN), and on the WAN if WAN is ticked. Only from limits it to one address or network.</li>
+		<li><b>Published ports</b> - A port published in a compose file (<code>ports: - "8080:80"</code>) is reachable on the router's address of each LAN ticked (and on the WAN address from that LAN), and on the WAN if WAN is ticked. <i>Only from</i> limits it to the addresses or networks listed, separated by commas (e.g. <code>203.0.113.5, 198.51.100.0/24</code>), at most 16; they apply on every ticked interface, so with a LAN ticked, list its network too. Empty means anyone.</li>
 		<li><b>Host network</b> - A container with <code>network_mode: host</code> uses the router's own ports: LANs can always reach them; add a port rule with WAN ticked to open one to the WAN. What it can connect to cannot be limited.</li>
 		<li><b>Saving</b> - The stack list and compose files are stored at once. Settings and access rules wait for the bar at the bottom; changing Enable, Storage or the network addresses restarts Docker, which stops all containers.</li>
 	</ul>
