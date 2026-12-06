@@ -344,7 +344,7 @@ void restart_firewall(void)
 	start_firewall();
 }
 
-/* Prefer DNSCrypt if both backend flags are set; do not change NVRAM. */
+/* DNS backend priority: DNSCrypt, Stubby, ctrld; do not change NVRAM. */
 int dns_backend_active(void)
 {
 #ifdef TCONFIG_DNSCRYPT
@@ -354,6 +354,10 @@ int dns_backend_active(void)
 #ifdef TCONFIG_STUBBY
 	if (nvram_get_int("stubby_proxy"))
 		return DNS_BACKEND_STUBBY;
+#endif
+#ifdef TCONFIG_CTRLD
+	if (nvram_get_int("ctrld_proxy"))
+		return DNS_BACKEND_CTRLD;
 #endif
 	return DNS_BACKEND_NONE;
 }
@@ -2130,6 +2134,10 @@ int ntpd_synced_main(int argc, char *argv[])
 		stop_stubby();
 		start_stubby();
 #endif
+#ifdef TCONFIG_CTRLD
+		stop_ctrld();
+		start_ctrld();
+#endif
 #ifdef TCONFIG_DNSSEC
 		if (nvram_get_int("dnssec_enable"))
 			reload_dnsmasq();
@@ -2537,6 +2545,10 @@ void check_services(void)
 
 		if (!nvram_get_int("dnsmasq_norestart"))
 			_check(pid_dnsmasq, "dnsmasq", start_dnsmasq);
+#ifdef TCONFIG_CTRLD
+		if (dns_backend_active() == DNS_BACKEND_CTRLD)
+			_check(pid_ctrld, "ctrld", start_ctrld);
+#endif
 
 		_check(pid_crond, "crond", start_cron);
 		_check(pid_igmp, "igmpproxy", start_igmp_proxy);
@@ -2565,6 +2577,9 @@ void start_services(void)
 #ifdef TOMATO64_HAS_MT7996APP
 	start_mt7996app();
 #endif /* TOMATO64_HAS_MT7996APP */
+#ifdef TCONFIG_DOCKER
+	start_docker(); /* returns at once: a background worker does the rest */
+#endif /* TCONFIG_DOCKER */
 #endif
 	if (once) {
 		once = 0;
@@ -2653,6 +2668,11 @@ void start_services(void)
 #ifdef TCONFIG_IRQBALANCE
 	start_irqbalance();
 #endif
+#ifdef TOMATO64
+#ifdef TCONFIG_DOCKER
+	docker_signal("services"); /* Late stacks may go now */
+#endif /* TCONFIG_DOCKER */
+#endif /* TOMATO64 */
 }
 
 void stop_services(void)
@@ -2669,6 +2689,9 @@ void stop_services(void)
 	 * and before remove_storage_main() unmounts a USB quota_path.
 	 */
 	stop_quotas();
+#ifdef TCONFIG_DOCKER
+	stop_docker(); /* before storage is unmounted on the way down */
+#endif /* TCONFIG_DOCKER */
 #endif /* TOMATO64 */
 #ifdef TCONFIG_FANCTRL
 	stop_phy_tempsense();
@@ -3262,6 +3285,14 @@ static int svc_exec_simple(const struct svc_entry *svc, const char *service, int
 			}
 			restart_firewall(); /* always restart */
 			return 1;
+#ifdef TCONFIG_CTRLD
+		case SVCOP_CTRLD:
+			if (act_stop)
+				stop_ctrld();
+			if (act_start && !nvram_get_int("g_upgrade"))
+				start_ctrld();
+			return 1;
+#endif
 		case SVCOP_DNSMASQ:
 			if (svc->arg) {
 				if (act_start)
@@ -3273,6 +3304,7 @@ static int svc_exec_simple(const struct svc_entry *svc, const char *service, int
 			if (act_start && !nvram_get_int("g_upgrade")) {
 				dns_to_resolv();
 				start_dnsmasq();
+				mwan_dns_rules_refresh();
 			}
 			return 1;
 		case SVCOP_LOGGING:

@@ -89,6 +89,9 @@ ifneq ($(TCONFIG_STUBBY),y)
 else
 	sed -i $(INSTALLDIR)/usr/sbin/adblock -e "/STUBBYNO-BEGIN/,/STUBBYNO-END/d"
 endif
+ifeq ($(TCONFIG_TOMATO64),y)
+	sed -i $(INSTALLDIR)/usr/sbin/adblock -e "/TOMATO64-REMOVE-BEGIN/,/TOMATO64-REMOVE-END/d"
+endif #TOMATO64
 endif
 
 # TTB project

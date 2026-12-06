@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-ZFS_TOMATO_VERSION = 2.4.4
+ZFS_TOMATO_VERSION = 2.4.5
 ZFS_TOMATO_SOURCE = zfs-$(ZFS_TOMATO_VERSION).tar.gz
 ZFS_TOMATO_SITE = https://github.com/openzfs/zfs/releases/download/zfs-$(ZFS_TOMATO_VERSION)
 ZFS_TOMATO_LICENSE = CDDL
@@ -14,9 +14,6 @@ ZFS_TOMATO_CPE_ID_PRODUCT = openzfs
 
 ZFS_TOMATO_CONF_ENV += KERNEL_CC="$(TARGET_CC)"
 ZFS_TOMATO_CONF_ENV += LDFLAGS="$(TARGET_LDFLAGS) -zmuldefs"
-
-# 0001-removal-of-LegacyVersion-broke-ax_python_dev.m4.patch
-ZFS_TOMATO_AUTORECONF = YES
 
 ZFS_TOMATO_DEPENDENCIES = libaio openssl udev util-linux zlib libcurl linux
 

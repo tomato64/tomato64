@@ -6,6 +6,11 @@ set -x
 . /usr/sbin/nvram_ops
 . /usr/sbin/net_utils
 
+# USB WiFi dongles (mt76, run by the OpenWrt WiFi stack beside the native wl
+# radios). Module aliases are stripped (CONFIG_MODULE_STRIPPED), so hotplug
+# never autoloads the driver: load it by name, as the other targets do.
+modprobe mt7921u 2>/dev/null || true
+
 # BCM53XX devices use DSA (Distributed Switch Architecture)
 # The kernel creates: eth0 (gmac0), eth1 (gmac1), eth2 (gmac2),
 #                     wan, lan1-lan4 (switch ports)

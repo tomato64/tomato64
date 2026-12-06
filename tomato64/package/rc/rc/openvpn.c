@@ -905,9 +905,6 @@ void start_ovpn_server(int unit)
 	mwan_num = mwan_active_num(); /* check active WANs num */
 
 	snprintf(buffer, BUF_SIZE, "vpns%d_proto", unit);
-#ifndef TOMATO64
-	fprintf(fp, "proto %s\n", nvram_safe_get(buffer)); /* full dual-stack functionality starting with OpenVPN 2.4.0 */
-#else
 	{
 		/* UDP/TCP listen on IPv4 and IPv6, UDP6/TCP6 on IPv6 only */
 		const char *proto = nvram_safe_get(buffer);
@@ -925,7 +922,6 @@ void start_ovpn_server(int unit)
 		if (!strcmp(proto, "udp6") || !strcmp(proto, "tcp6-server"))
 			fprintf(fp, "bind ipv6only\n");
 	}
-#endif /* TOMATO64 */
 
 	if (nvram_contains_word(buffer, "udp") && mwan_num > 1) /* udp/udp4/udp6 - only if multiwan */
 		fprintf(fp, "multihome\n");
@@ -1263,15 +1259,6 @@ void start_ovpn_server(int unit)
 		else
 			snprintf(buffer2, BUF_SIZE_32, "tcp");
 
-#ifndef TOMATO64
-		fprintf(fp, "#!/bin/sh\n"
-		            "iptables -t nat -I PREROUTING -p %s --dport %d -j ACCEPT\n",
-		            buffer2, atoi(getNVRAMVar("vpns%d_port", unit)));
-
-		strlcpy(buffer, getNVRAMVar("vpns%d_proto", unit), BUF_SIZE);
-		fprintf(fp, "iptables -I INPUT -p %s --dport %d -j %s\n",
-		            buffer2, atoi(getNVRAMVar("vpns%d_port", unit)), chain_in_accept);
-#else
 		fprintf(fp, "#!/bin/sh\n");
 
 		/* IPv4 port, unless the server is IPv6 only */
@@ -1281,7 +1268,6 @@ void start_ovpn_server(int unit)
 			            buffer2, atoi(getNVRAMVar("vpns%d_port", unit)),
 			            buffer2, atoi(getNVRAMVar("vpns%d_port", unit)), chain_in_accept);
 		}
-#endif /* TOMATO64 */
 
 		snprintf(buffer, BUF_SIZE, "vpns%d_firewall", unit);
 		if (!nvram_contains_word(buffer, "external")) {
@@ -1323,17 +1309,11 @@ void start_ovpn_server(int unit)
 		/* Create firewall rules for IPv6 */
 #ifdef TCONFIG_IPV6
 		if (ipv6_enabled()) {
-#ifndef TOMATO64
-			strlcpy(buffer, getNVRAMVar("vpns%d_proto", unit), BUF_SIZE);
-			fprintf(fp, "ip6tables -I INPUT -p %s --dport %d -j %s\n",
-			            buffer2, atoi(getNVRAMVar("vpns%d_port", unit)), chain_in_accept);
-#else
 			/* IPv6 port, unless the server is IPv4 only */
 			strlcpy(buffer, getNVRAMVar("vpns%d_proto", unit), BUF_SIZE);
 			if (strcmp(buffer, "udp4") && strcmp(buffer, "tcp4-server"))
 				fprintf(fp, "ip6tables -I INPUT -p %s --dport %d -j %s\n",
 				            buffer2, atoi(getNVRAMVar("vpns%d_port", unit)), chain_in_accept);
-#endif /* TOMATO64 */
 
 			snprintf(buffer, BUF_SIZE, "vpns%d_firewall", unit);
 			if (!nvram_contains_word(buffer, "external")) {

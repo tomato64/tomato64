@@ -31,6 +31,7 @@
 
 #include <stdarg.h>
 #include <arpa/inet.h>
+#include <sys/file.h>
 
 
 static int web_lanport;
@@ -1165,6 +1166,21 @@ static void nat_table(void)
 		}
 	}
 
+#ifdef TOMATO64
+#ifdef TCONFIG_DOCKER
+	/* Docker stack bridges are named br-<hex> and would match the "-i br+"
+	 * DNS/NTP intercepts below; a DNS container must reach its upstream */
+	if (nvram_get_int("docker_enable")) {
+		char dpool[24];
+
+		docker_fw_addr(dpool, sizeof(dpool));
+		ipt_write("-A PREROUTING -s %s -p udp --dport 53 -j RETURN\n"
+		          "-A PREROUTING -s %s -p tcp --dport 53 -j RETURN\n"
+		          "-A PREROUTING -s %s -p udp --dport 123 -j RETURN\n",
+		          dpool, dpool, dpool);
+	}
+#endif /* TCONFIG_DOCKER */
+#endif /* TOMATO64 */
 	if (is_anywanup()) {
 		if (nvram_match("dns_intcpt", "1")) {
 			/* Need to intercept both TCP and UDP DNS requests for all lan interfaces */
@@ -1230,6 +1246,18 @@ static void nat_table(void)
 			}
 		}
 	}
+
+#ifdef TOMATO64
+#ifdef TCONFIG_DOCKER
+	/* published container ports; filled by docker_fw_apply() (rc/docker_fw.c).
+	 * After the port forward and upnp jumps, so those win on a clash. */
+	if (nvram_get_int("docker_enable"))
+		ipt_write(":DOCKER-DNAT - [0:0]\n"
+		          ":DOCKER-OUT - [0:0]\n"
+		          "-A PREROUTING -j DOCKER-DNAT\n"
+		          "-A OUTPUT -j DOCKER-OUT\n");
+#endif /* TCONFIG_DOCKER */
+#endif /* TOMATO64 */
 
 #if defined(TOMATO64) && defined(TCONFIG_FULLCONENAT)
 	/* Full cone NAT inbound restore. This mirrors the POSTROUTING FULLCONENAT
@@ -1368,6 +1396,42 @@ static void nat_table(void)
 		break;
 	}
 
+#ifdef TOMATO64
+#ifdef TCONFIG_DOCKER
+	/* containers reach a LAN from the router's address there, as with stock
+	 * Docker: LAN devices need no route back to the container networks, and
+	 * their own 172.x networks (Docker, VPNs) cannot swallow the replies.
+	 * Which LANs a container may reach at all is up to DOCKER-FWD. */
+	if (nvram_get_int("docker_enable")) {
+		char dpool[24], dbip[24];
+
+		docker_fw_addr(dpool, sizeof(dpool));
+		docker_fw_bip(dbip, sizeof(dbip));
+		for (i = 0; i < BRIDGE_COUNT; i++) {
+			if (strcmp(lanface[i], "") == 0)
+				continue;
+			ipt_write("-A POSTROUTING -s %s -o %s -j MASQUERADE\n"
+			          "-A POSTROUTING -s %s -o %s -j MASQUERADE\n",
+			          dpool, lanface[i], dbip, lanface[i]);
+		}
+
+		/* a container to a published port through the router's address
+		 * (DOCKER-DNAT, rc/docker_fw.c): from the router, or the reply would
+		 * go straight back to the container, which expects the router */
+		ipt_write("-A POSTROUTING -s %s -d %s -m conntrack --ctstate DNAT -j MASQUERADE\n"
+		          "-A POSTROUTING -s %s -d %s -m conntrack --ctstate DNAT -j MASQUERADE\n"
+		          "-A POSTROUTING -s %s -d %s -m conntrack --ctstate DNAT -j MASQUERADE\n"
+		          "-A POSTROUTING -s %s -d %s -m conntrack --ctstate DNAT -j MASQUERADE\n",
+		          dpool, dpool, dpool, dbip, dbip, dpool, dbip, dbip);
+
+		/* the router to 127.0.0.1:<published port> (DOCKER-OUT): a container
+		 * cannot answer 127.0.0.1 (route_localnet set by rc/docker_fw.c) */
+		ipt_write("-A POSTROUTING -s 127.0.0.0/8 -o br-+ -j MASQUERADE\n"
+		          "-A POSTROUTING -s 127.0.0.0/8 -o docker0 -j MASQUERADE\n");
+	}
+#endif /* TCONFIG_DOCKER */
+#endif /* TOMATO64 */
+
 	ipt_write("COMMIT\n");
 }
 
@@ -1398,6 +1462,14 @@ static void filter_input(void)
 
 	ipt_write("-A INPUT -m state --state INVALID -j DROP\n"
 	          "-A INPUT -m state --state RELATED,ESTABLISHED -j ACCEPT\n");
+#ifdef TOMATO64
+#ifdef TCONFIG_DOCKER
+	/* containers to the router (DNS, NTP), host-network container ports from the WAN */
+	if (nvram_get_int("docker_enable"))
+		ipt_write(":DOCKER-IN - [0:0]\n"
+		          "-A INPUT -j DOCKER-IN\n");
+#endif /* TCONFIG_DOCKER */
+#endif /* TOMATO64 */
 
 	strlcpy(s, nvram_safe_get("ne_shlimit"), sizeof(s));
 
@@ -1649,8 +1721,25 @@ static void filter_forward(void)
 		ip6t_write("-A FORWARD -m rt --rt-type 0 -j DROP\n");
 #endif
 
+#ifdef TOMATO64
+#ifdef TCONFIG_DOCKER
+	/* traffic from containers: DOCKER-FWD (rc/docker_fw.c) accepts what each
+	 * container may reach; the rest falls through to the default DROP. Ahead
+	 * of the "-i br+" DoT/DoQ block, which would also catch br-<hex> bridges. */
+	if (nvram_get_int("docker_enable")) {
+		char dpool[24], dbip[24];
+
+		docker_fw_addr(dpool, sizeof(dpool));
+		docker_fw_bip(dbip, sizeof(dbip));
+		ipt_write(":DOCKER-FWD - [0:0]\n"
+		          "-A FORWARD -s %s -j DOCKER-FWD\n"
+		          "-A FORWARD -s %s -j DOCKER-FWD\n",
+		          dpool, dbip);
+	}
+#endif /* TCONFIG_DOCKER */
+#endif /* TOMATO64 */
 	/* Prevent LAN clients from bypassing local DNS via DoT or DoQ */
-	if (nvram_get_int("dns_priv_override")) {
+	if (nvram_get_int("dns_block_dotq")) {
 		ip46t_write(ipv6_enabled, "-A FORWARD -i br+ -p tcp --dport 853 -j REJECT\n");
 		ip46t_write(ipv6_enabled, "-A FORWARD -i br+ -p udp --dport 853 -j REJECT\n");
 	}
@@ -1720,6 +1809,20 @@ static void filter_forward(void)
 	            ":wanin - [0:0]\n"
 	            ":wanout - [0:0]\n"
 	            "-A FORWARD -m state --state RELATED,ESTABLISHED -j ACCEPT\n"); /* already established or related (via helper) */
+#ifdef TOMATO64
+#ifdef TCONFIG_DOCKER
+	/* traffic to containers (published ports, DNATed): after INVALID and the restrictions */
+	if (nvram_get_int("docker_enable")) {
+		char dpool[24], dbip[24];
+
+		docker_fw_addr(dpool, sizeof(dpool));
+		docker_fw_bip(dbip, sizeof(dbip));
+		ipt_write("-A FORWARD -d %s -j DOCKER-FWD\n"
+		          "-A FORWARD -d %s -j DOCKER-FWD\n",
+		          dpool, dbip);
+	}
+#endif /* TCONFIG_DOCKER */
+#endif /* TOMATO64 */
 
 #if defined(TOMATO64) && defined(TCONFIG_FULLCONENAT)
 	/* Full cone NAT: accept unsolicited inbound UDP that the PREROUTING
@@ -2091,11 +2194,37 @@ int start_firewall(void)
 	char *c;
 	char *wanface[MWAN_MAX];
 	int n, enable_rp_filter;
+#if defined(TCONFIG_OPENVPN) || defined(TCONFIG_WIREGUARD)
+	int ks_lockfd, ks_restore_ok = 1;
+#endif
 	unsigned int mwan;
 	int wanproto;
 	char *iptrestore_argv[] = { "iptables-restore", (char *)ipt_fname, NULL };
 #ifdef TCONFIG_IPV6
 	char *ip6trestore_argv[] = { "ip6tables-restore", (char *)ip6t_fname, NULL };
+#endif
+
+#if defined(TCONFIG_OPENVPN) || defined(TCONFIG_WIREGUARD)
+	/*
+	 * Kernel lock shared with ks_helper.sh: never allow FQDN rule updates
+	 * to overlap the complete firewall rebuild. A dead process releases it
+	 * The shell helper invokes the built-in BusyBox flock applet
+	 */
+	ks_lockfd = open("/var/run/ks-firewall.guard", O_RDWR | O_CREAT, 0600);
+	/* No O_CLOEXEC: some supported firmware kernels are old */
+	if (ks_lockfd >= 0 && fcntl(ks_lockfd, F_SETFD, FD_CLOEXEC) != 0) {
+		close(ks_lockfd);
+		ks_lockfd = -1;
+	}
+	if (ks_lockfd < 0 || flock(ks_lockfd, LOCK_EX) != 0) {
+		syslog(LOG_ERR, "Kill-Switch: cannot obtain ks-firewall.guard");
+		if (ks_lockfd >= 0)
+			close(ks_lockfd);
+
+		return 0;
+	}
+	/* Old instances cannot modify the new generation after this point */
+	killall("ks_helper.sh", SIGTERM);
 #endif
 
 	simple_lock("firewall");
@@ -2305,6 +2434,9 @@ int start_firewall(void)
 		notice_set("iptables", "Unable to create iptables restore file!");
 		simple_unlock("firewall");
 		simple_unlock("restrictions");
+#if defined(TCONFIG_OPENVPN) || defined(TCONFIG_WIREGUARD)
+		close(ks_lockfd);
+#endif
 		return 0;
 	}
 
@@ -2316,6 +2448,9 @@ int start_firewall(void)
 			ipt_file = NULL;
 			simple_unlock("firewall");
 			simple_unlock("restrictions");
+#if defined(TCONFIG_OPENVPN) || defined(TCONFIG_WIREGUARD)
+			close(ks_lockfd);
+#endif
 			return 0;
 		}
 #ifndef TOMATO64
@@ -2353,6 +2488,10 @@ int start_firewall(void)
 	if (debug_only) {
 		simple_unlock("firewall");
 		simple_unlock("restrictions");
+#if defined(TCONFIG_OPENVPN) || defined(TCONFIG_WIREGUARD)
+		kill_switch_discard_staged();
+		close(ks_lockfd);
+#endif
 		return 0;
 	}
 #endif
@@ -2384,6 +2523,9 @@ int start_firewall(void)
 		}
 	}
 	if (n < 5) {
+#if defined(TCONFIG_OPENVPN) || defined(TCONFIG_WIREGUARD)
+		ks_restore_ok = 0;
+#endif
 		snprintf(s, sizeof(s), "%s.error", ipt_fname);
 		rename(ipt_fname, s);
 		syslog(LOG_CRIT, "Error while loading rules. See %s file.", s);
@@ -2407,6 +2549,9 @@ int start_firewall(void)
 			}
 		}
 		if (n < 5) {
+#if defined(TCONFIG_OPENVPN) || defined(TCONFIG_WIREGUARD)
+			ks_restore_ok = 0;
+#endif
 			snprintf(s, sizeof(s), "%s.error", ip6t_fname);
 			rename(ip6t_fname, s);
 			syslog(LOG_CRIT, "Error while loading rules. See %s file.", s);
@@ -2500,6 +2645,14 @@ int start_firewall(void)
 	run_bt_firewall_script();
 #endif
 
+#ifdef TOMATO64
+#ifdef TCONFIG_DOCKER
+	/* fill the Docker chains from the last known container list (no call to dockerd) */
+	if (nvram_get_int("docker_enable"))
+		docker_fw_apply(0);
+#endif /* TCONFIG_DOCKER */
+#endif /* TOMATO64 */
+
 #ifdef TCONFIG_OPENVPN
 	run_vpn_firewall_scripts("ovpn");
 #endif
@@ -2526,7 +2679,16 @@ int start_firewall(void)
 	system("/usr/bin/packet-steering");
 #endif /* TOMATO64 */
 
+#if defined(TCONFIG_OPENVPN) || defined(TCONFIG_WIREGUARD)
+	/* Generate state only after restore and user firewall scripts have finished */
+	kill_switch_commit(ks_restore_ok);
+#endif
 	simple_unlock("firewall");
+
+#if defined(TCONFIG_OPENVPN) || defined(TCONFIG_WIREGUARD)
+	close(ks_lockfd);
+	kill_switch_activate();
+#endif
 
 	return 0;
 }

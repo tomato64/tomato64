@@ -19,6 +19,9 @@
 #ifdef TOMATO64_HAS_MT7996APP
 #include "mt7996app.h"
 #endif /* TOMATO64_HAS_MT7996APP */
+#ifdef TCONFIG_DOCKER
+#include "docker_api.h"
+#endif /* TCONFIG_DOCKER */
 #endif /* TOMATO64 */
 
 #include <sys/sysinfo.h>
@@ -93,6 +96,7 @@ static void asp_css(int argc, char **argv);
 #ifdef TOMATO64
 static void asp_inline_css(int argc, char **argv);
 static void asp_inline_favicon(int argc, char **argv);
+static void asp_inline_spinner(int argc, char **argv);
 #endif /* TOMATO64 */
 static void asp_resmsg(int argc, char **argv);
 static void asp_resreset(int argc, char **argv);
@@ -217,6 +221,7 @@ const aspapi_t aspapi[] = {
 #ifdef TOMATO64
 	{ "inline_css",			asp_inline_css			},
 	{ "inline_favicon",		asp_inline_favicon		},
+	{ "inline_spinner",		asp_inline_spinner		},
 #endif /* TOMATO64 */
 #if defined(TCONFIG_BCMARM) || defined(TCONFIG_MIPSR2)
 	{ "discovery",			asp_discovery			},
@@ -722,6 +727,17 @@ static const nvset_t nvset_list[] = {
 	{ "stubby_log",			V_RANGE(0, 7)			},
 	{ "stubby_custom",		V_TEXT(0, 4096)			},
 #endif
+#ifdef TCONFIG_CTRLD
+	{ "ctrld_proxy",		V_01				},
+	{ "ctrld_priority",		V_RANGE(0, 2)			},
+	{ "ctrld_port",			V_PORT				},
+	{ "ctrld_protocol",		V_LENGTH(3, 4)			},	/* doh, dot, doh3, doq */
+	{ "ctrld_endpoint",		V_LENGTH(1, 255)		},
+	{ "ctrld_bootstrap_ip",		V_LENGTH(0, 45)			},
+	{ "ctrld_ip_stack",		V_LENGTH(2, 5)			},	/* v4, v6, both, split */
+	{ "ctrld_log",			V_LENGTH(4, 5)			},	/* debug, info, warn, error */
+	{ "ctrld_filelog",		V_01				},
+#endif
 
 	/* LAN */
 	{ "lan_ipaddr",			V_IP				},
@@ -908,6 +924,7 @@ static const nvset_t nvset_list[] = {
 	{ "dns_norebind",		V_01				},
 	{ "dns_fwd_local",		V_01				},	/* forward queries for local domain to upstream DNS server */
 	{ "dns_priv_override",		V_01				},	/* override DoH */
+	{ "dns_block_dotq",		V_01				},	/* block forwarded DoT/DoQ in firewall */
 	{ "dnsmasq_debug",		V_01				},
 	{ "dnsmasq_custom",		V_TEXT(0, 4096)			},
 	{ "dnsmasq_q",			V_RANGE(0, 7)			},	/* bitfield quiet bit0=dhcp, 1=dhcp6, 2=ra */
@@ -2046,6 +2063,21 @@ static const nvset_t nvset_list[] = {
 	{ "fan_curve",			V_LENGTH(0, 1024)		},
 #endif /* TOMATO64_HAS_FAN */
 
+#ifdef TCONFIG_DOCKER
+	{ "docker_enable",		V_01				},
+	{ "docker_storage",		V_RANGE(0, 1)			},
+	{ "docker_uuid",		V_LENGTH(0, 40)			},
+	{ "docker_pool",		V_LENGTH(9, 18)			},
+	{ "docker_bip",			V_LENGTH(9, 18)			},
+	{ "docker_stacks",		V_LENGTH(0, 2048)		},
+	{ "docker_up_timeout",		V_RANGE(30, 1800)		},
+	{ "docker_late_delay",		V_RANGE(0, 600)			},
+	{ "docker_access",		V_LENGTH(0, 4096)		},
+	{ "docker_access_def",		V_LENGTH(0, 64)			},
+	{ "docker_expose",		V_LENGTH(0, 8192)		},
+	{ "docker_expose_def",		V_LENGTH(0, 64)			},
+#endif /* TCONFIG_DOCKER */
+
 #endif /* TOMATO64 */
 
 	{ NULL }
@@ -2382,6 +2414,30 @@ static void asp_inline_favicon(int argc, char **argv)
 	}
 	else
 		web_puts("<link rel=\"icon\" href=\"data:,\">");
+}
+
+/*
+ * Emit spin.svg as a data: URI for an <img src>, so the reboot pages show it
+ * even when httpd is gone before the browser would fetch it separately
+ */
+static void asp_inline_spinner(int argc, char **argv)
+{
+	unsigned char raw[4096];
+	char *b64;
+	int n, elen;
+
+	if ((n = f_read("/tmp/spin.svg", raw, sizeof(raw))) <= 0)
+		n = f_read("/www/spin.svg", raw, sizeof(raw));
+
+	if (n > 0 && (b64 = malloc(base64_encoded_len(n) + 1)) != NULL) {
+		elen = base64_encode(raw, b64, n);
+		b64[elen] = '\0';
+		web_puts("data:image/svg+xml;base64,");
+		web_puts(b64);
+		free(b64);
+	}
+	else
+		web_puts("spin.svg");
 }
 #endif /* TOMATO64 */
 
@@ -2895,6 +2951,11 @@ const struct mime_handler mime_handlers[] = {
 #ifdef TOMATO64_HAS_MT7996APP
 	{ "mt7996app/**",		NULL,					0,	wi_generic_noid,	wo_mt7996app,		1 },
 #endif /* TOMATO64_HAS_MT7996APP */
+#ifdef TCONFIG_DOCKER
+	{ "docker/compose",		NULL,					0,	wi_docker_compose,	wo_docker,		1 },
+	{ "docker/stack|docker/ctl|docker/prune", NULL,			0,	wi_generic,		wo_docker_post,		1 },
+	{ "docker/**",			NULL,					0,	wi_generic_noid,	wo_docker,		1 },
+#endif /* TCONFIG_DOCKER */
 #endif /* TOMATO64 */
 	{ "update.cgi",			mime_javascript,			0,	wi_generic,		wo_update,		1 },
 	{ "tomato.cgi",			NULL,					0,	wi_generic,		wo_tomato,		1 },

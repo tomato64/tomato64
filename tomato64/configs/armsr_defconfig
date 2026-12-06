@@ -46,3 +46,4 @@ BR2_TARGET_GRUB2=y
 BR2_TARGET_GRUB2_BUILTIN_MODULES_EFI="boot linux ext2 fat part_msdos part_gpt normal efi_gop all_video gfxterm search search_label search_fs_uuid search_fs_file"
 BR2_PACKAGE_HOST_GO_BIN=y
 BR2_PACKAGE_PLATFORM_ARMSR=y
+BR2_PACKAGE_DOCKER_ENGINE_DOCKER_INIT_TINI=y

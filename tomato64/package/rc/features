@@ -18,6 +18,10 @@ ifeq ($(BR2_PACKAGE_RC_CIFS),y)
 export TCONFIG_CIFS=y
 endif
 
+ifeq ($(BR2_PACKAGE_RC_CTRLD),y)
+export TCONFIG_CTRLD=y
+endif
+
 ifeq ($(BR2_PACKAGE_RC_DDNS),y)
 export TCONFIG_DDNS=y
 endif

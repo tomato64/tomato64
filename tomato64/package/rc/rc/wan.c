@@ -1288,6 +1288,12 @@ void start_wan_done(char *wan_ifname, char *prefix)
 
 		if (is_primary)
 			run_nvscript("script_wanup", NULL, 0);
+#ifdef TOMATO64
+#ifdef TCONFIG_DOCKER
+		if (is_primary)
+			docker_signal("wan"); /* After WAN stacks may go now */
+#endif /* TCONFIG_DOCKER */
+#endif /* TOMATO64 */
 	}
 
 	if (is_primary) {

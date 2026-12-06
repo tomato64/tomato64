@@ -19,7 +19,7 @@
 
 <script>
 
-//	<% nvram("dnsmasq_q,ipv6_service,ipv6_radvd,ipv6_dhcpd,ipv6_lease_time,ipv6_fast_ra,ipv6_dns_lan,dhcpd_dmdns,dhcpd_gwmode,dns_intcpt,dhcpc_minpkt,dnsmasq_custom,dnsmasq_onion_support,dnsmasq_gen_names,dhcpd_lmax,dhcpc_custom,dns_norebind,dns_fwd_local,dns_priv_override,dhcpd_ostatic,dnsmasq_debug,dnsmasq_edns_size,dnssec_enable,dnssec_method,dnscrypt_proxy,dnscrypt_priority,dnscrypt_port,dnscrypt_resolver,dnscrypt_log,dnscrypt_manual,dnscrypt_provider_name,dnscrypt_provider_key,dnscrypt_resolver_address,dnscrypt_ephemeral_keys,stubby_proxy,stubby_priority,stubby_log,stubby_force_tls13,stubby_port,stubby_custom,wan_wins,mdns_enable,mdns_reflector,lan_ifname,dnsmasq_tftp,dnsmasq_tftp_path,dnsmasq_pxelan,dnsmasq_safe,wan_addget,wan_proto"); %>
+//	<% nvram("dnsmasq_q,ipv6_service,ipv6_radvd,ipv6_dhcpd,ipv6_lease_time,ipv6_fast_ra,ipv6_dns_lan,dhcpd_dmdns,dhcpd_gwmode,dns_intcpt,dhcpc_minpkt,dnsmasq_custom,dnsmasq_onion_support,dnsmasq_gen_names,dhcpd_lmax,dhcpc_custom,dns_norebind,dns_fwd_local,dns_priv_override,dns_block_dotq,dhcpd_ostatic,dnsmasq_debug,dnsmasq_edns_size,dnssec_enable,dnssec_method,dnscrypt_proxy,dnscrypt_priority,dnscrypt_port,dnscrypt_resolver,dnscrypt_log,dnscrypt_manual,dnscrypt_provider_name,dnscrypt_provider_key,dnscrypt_resolver_address,dnscrypt_ephemeral_keys,stubby_proxy,stubby_priority,stubby_log,stubby_force_tls13,stubby_port,stubby_custom,ctrld_proxy,ctrld_priority,ctrld_port,ctrld_protocol,ctrld_endpoint,ctrld_bootstrap_ip,ctrld_ip_stack,ctrld_log,ctrld_filelog,wan_wins,mdns_enable,mdns_reflector,lan_ifname,dnsmasq_tftp,dnsmasq_tftp_path,dnsmasq_pxelan,dnsmasq_safe,wan_addget,wan_proto"); %>
 
 var cprefix = 'advanced_dhcpdns';
 var height = 0;
@@ -47,6 +47,33 @@ function active_resolvers(ip, port, domain, pinset) {
 /* DNSCRYPT-BEGIN */
 var up_dnscrypt_arr = [<% dnscrypt_presets("dot"); %>];
 /* DNSCRYPT-END */
+/* CTRLD-BEGIN */
+/* Preset value: protocol:endpoint. DoT/DoQ endpoints are hostnames, not URLs */
+var ctrld_presets = [
+	['doh:https://1.1.1.1/dns-query', 'Cloudflare (DoH)'],
+	['dot:one.one.one.one', 'Cloudflare (DoT)'],
+	['doh:https://dns.google/dns-query', 'Google (DoH)'],
+	['dot:dns.google', 'Google (DoT)'],
+	['doh:https://dns.quad9.net/dns-query', 'Quad9 (DoH)'],
+	['doh3:https://dns.quad9.net/dns-query', 'Quad9 (DoH3)'],
+	['dot:dns.quad9.net', 'Quad9 (DoT)'],
+	['doq:dns.quad9.net', 'Quad9 (DoQ)'],
+	['doh:https://freedns.controld.com/p0', 'Control D Unfiltered (DoH)'],
+	['doh3:https://freedns.controld.com/p0', 'Control D Unfiltered (DoH3)'],
+	['dot:p0.freedns.controld.com', 'Control D Unfiltered (DoT)'],
+	['doq:p0.freedns.controld.com', 'Control D Unfiltered (DoQ)'],
+	['doh:https://unfiltered.adguard-dns.com/dns-query', 'AdGuard Unfiltered (DoH)'],
+	['dot:unfiltered.adguard-dns.com', 'AdGuard Unfiltered (DoT)'],
+	['doq:unfiltered.adguard-dns.com', 'AdGuard Unfiltered (DoQ)'],
+	['custom', 'Custom']
+];
+var ctrld_preset = 'custom';
+for (var ci = 0; ci < ctrld_presets.length - 1; ++ci)
+	if (nvram.ctrld_protocol+':'+nvram.ctrld_endpoint == ctrld_presets[ci][0]) {
+		ctrld_preset = ctrld_presets[ci][0];
+		break;
+	}
+/* CTRLD-END */
 
 if ((isNaN(nvram.dhcpd_lmax)) || ((nvram.dhcpd_lmax *= 1) < 1))
 	nvram.dhcpd_lmax = 255;
@@ -66,12 +93,25 @@ function mayClose(event) {
 function verifyFields(focused, quiet) {
 	var vis = { }, v, a, b, c, i;
 
-/* STUBBY-BEGIN */
+	var dnscrypt_on = false, stubby_on = false, ctrld_on = false;
 /* DNSCRYPT-BEGIN */
-	E('_f_stubby_proxy').disabled = (E('_f_dnscrypt_proxy').checked);
-	E('_f_dnscrypt_proxy').disabled = (E('_f_stubby_proxy').checked);
+	dnscrypt_on = E('_f_dnscrypt_proxy').checked;
 /* DNSCRYPT-END */
+/* STUBBY-BEGIN */
+	stubby_on = E('_f_stubby_proxy').checked;
 /* STUBBY-END */
+/* CTRLD-BEGIN */
+	ctrld_on = E('_f_ctrld_proxy').checked;
+/* CTRLD-END */
+/* DNSCRYPT-BEGIN */
+	E('_f_dnscrypt_proxy').disabled = stubby_on || ctrld_on;
+/* DNSCRYPT-END */
+/* STUBBY-BEGIN */
+	E('_f_stubby_proxy').disabled = dnscrypt_on || ctrld_on;
+/* STUBBY-END */
+/* CTRLD-BEGIN */
+	E('_f_ctrld_proxy').disabled = dnscrypt_on || stubby_on;
+/* CTRLD-END */
 /* DNSCRYPT-BEGIN */
 	v = E('_f_dnscrypt_proxy').checked;
 	vis._dnscrypt_priority = v;
@@ -102,6 +142,18 @@ function verifyFields(focused, quiet) {
 	PR(E('_f_stubby_show_hide')).style.display = (v ? 'table-row' : 'none');;
 	E('_stubby_custom').disabled = !v;
 /* STUBBY-END */
+/* CTRLD-BEGIN */
+	v = ctrld_on;
+	vis._ctrld_preset = v;
+	vis._f_ctrld_protocol = v && E('_ctrld_preset').value == 'custom';
+	vis._f_ctrld_endpoint = v && E('_ctrld_preset').value == 'custom';
+	vis._ctrld_bootstrap_ip = v;
+	vis._ctrld_priority = v;
+	vis._ctrld_port = v;
+	vis._ctrld_ip_stack = v;
+	vis._f_ctrld_filelog = v;
+	vis._ctrld_log = v && E('_f_ctrld_filelog').checked;
+/* CTRLD-END */
 /* DNSSEC-BEGIN */
 	vis._dnssec_enable = 1;
 	vis._dnssec_method_0 = E('_dnssec_enable').checked;
@@ -161,6 +213,9 @@ function verifyFields(focused, quiet) {
 /* STUBBY-BEGIN */
 		    || (E('_f_stubby_proxy').checked && E('_stubby_priority').value == 2)
 /* STUBBY-END */
+/* CTRLD-BEGIN */
+		    || (ctrld_on && E('_ctrld_priority').value == 2)
+/* CTRLD-END */
 		) {
 			E('_f_wan'+v+'_addget').disabled = 1;
 			E('_f_wan'+v+'_addget').checked = 0;
@@ -169,6 +224,20 @@ function verifyFields(focused, quiet) {
 			E('_f_wan'+v+'_addget').disabled = 0;
 	}
 
+/* CTRLD-BEGIN */
+	if (ctrld_on) {
+		if (!v_port('_ctrld_port', quiet))
+			return 0;
+		if (E('_ctrld_preset').value == 'custom') {
+			var endpoint = E('_f_ctrld_endpoint').value.trim();
+			var protocol = E('_f_ctrld_protocol').value;
+			if (!endpoint || endpoint.length > 255 || /[\s"\\]/.test(endpoint) || ((protocol == 'doh' || protocol == 'doh3') && endpoint.indexOf('https://') != 0)) {
+				if (!quiet) alert('Invalid Control D endpoint');
+				return 0;
+			}
+		}
+	}
+/* CTRLD-END */
 	if (!v_range('_f_dnsmasq_edns_size', quiet, 512, 4096))
 		return 0;
 	if (!v_length('_dnsmasq_custom', quiet, 0, 4096))
@@ -315,9 +384,9 @@ function finishSave(fom, retries) {
 		addService(fom, 'dnsmasq-restart'); /* start dnsmasq if safe mode is set */
 	}
 
-	if ((fom.dns_intcpt.value != nvram.dns_intcpt) || (fom.dns_priv_override.value != nvram.dns_priv_override)) {
+	if ((fom.dns_intcpt.value != nvram.dns_intcpt) || (fom.dns_block_dotq.value != nvram.dns_block_dotq)) {
 		nvram.dns_intcpt = fom.dns_intcpt.value;
-		nvram.dns_priv_override = fom.dns_priv_override.value;
+		nvram.dns_block_dotq = fom.dns_block_dotq.value;
 		addService(fom, 'firewall-restart'); /* special case: restart FW */
 	}
 
@@ -375,6 +444,7 @@ function save() {
 	fom.dns_fwd_local.value = fom._f_dns_fwd_local.checked ? 1 : 0;
 	fom.dns_intcpt.value = fom._f_dns_intcpt.checked ? 1 : 0;
 	fom.dns_priv_override.value = fom._f_dns_priv_override.checked ? 1 : 0;
+	fom.dns_block_dotq.value = fom._f_dns_block_dotq.checked ? 1 : 0;
 	fom.dnsmasq_debug.value = fom._f_dnsmasq_debug.checked ? 1 : 0;
 	fom.dnsmasq_edns_size.value = fom._f_dnsmasq_edns_size.value;
 /* TOR-BEGIN */
@@ -413,6 +483,20 @@ function save() {
 	fom.dnscrypt_manual.value = fom.f_dnscrypt_manual.checked ? 1 : 0;
 	fom.dnscrypt_ephemeral_keys.value = fom.f_dnscrypt_ephemeral_keys.checked ? 1 : 0;
 /* DNSCRYPT-END */
+/* CTRLD-BEGIN */
+	fom.ctrld_proxy.value = fom.f_ctrld_proxy.checked ? 1 : 0;
+	fom.ctrld_filelog.value = fom.f_ctrld_filelog.checked ? 1 : 0;
+	var selected = fom._ctrld_preset.value;
+	if (selected == 'custom') {
+		fom.ctrld_protocol.value = fom._f_ctrld_protocol.value;
+		fom.ctrld_endpoint.value = fom._f_ctrld_endpoint.value.trim();
+	}
+	else {
+		var sep = selected.indexOf(':');
+		fom.ctrld_protocol.value = selected.substring(0, sep);
+		fom.ctrld_endpoint.value = selected.substring(sep + 1);
+	}
+/* CTRLD-END */
 /* MDNS-BEGIN */
 	fom.mdns_enable.value = fom._f_mdns_enable.checked ? 1 : 0;
 	fom.mdns_reflector.value = fom._f_mdns_reflector.checked ? 1 : 0;
@@ -515,6 +599,7 @@ function init() {
 <input type="hidden" name="dns_fwd_local">
 <input type="hidden" name="dns_intcpt">
 <input type="hidden" name="dns_priv_override">
+<input type="hidden" name="dns_block_dotq">
 <!-- IPV6-BEGIN -->
 <input type="hidden" name="ipv6_radvd">
 <input type="hidden" name="ipv6_dhcpd">
@@ -543,6 +628,12 @@ function init() {
 <input type="hidden" name="stubby_resolvers">
 <input type="hidden" name="stubby_force_tls13">
 <!-- STUBBY-END -->
+<!-- CTRLD-BEGIN -->
+<input type="hidden" name="ctrld_proxy">
+<input type="hidden" name="ctrld_filelog">
+<input type="hidden" name="ctrld_protocol">
+<input type="hidden" name="ctrld_endpoint">
+<!-- CTRLD-END -->
 <!-- MDNS-BEGIN -->
 <input type="hidden" name="mdns_enable">
 <input type="hidden" name="mdns_reflector">
@@ -580,7 +671,8 @@ function init() {
 				{ suffix: '&nbsp; Stubby&nbsp;&nbsp;&nbsp;', name: 'f_dnssec_method', id: '_dnssec_method_1', type: 'radio', value: nvram.dnssec_method == 1 },
 				{ suffix: '&nbsp; Server Only', name: 'f_dnssec_method', id: '_dnssec_method_2', type: 'radio', value: nvram.dnssec_method == 2 }
 /* STUBBY-END */
-			] }
+			] },
+			null
 /* DNSCRYPT-BEGIN */
 			,
 /* DNSCRYPT-END */
@@ -605,7 +697,7 @@ function init() {
 		]);
 
 		W('<tr><td class="title indent2">Upstream resolvers<br> (max. 8)<\/td><td class="content" id="_stubby_servers"><table class="tomato-grid" id="stubby-grid">');
-		W('<tr class="header"><td class="co1">On<\/td><td class="co2">Server<\/td><\/tr><\/tr>');
+		W('<tr class="header"><td class="co1">On<\/td><td class="co2">Server<\/td><\/tr>');
 
 		var ip, port, server, domain, pinset, active, type, t;
 		for (var i = 0; i < up_servers_arr.length; ++i) {
@@ -643,10 +735,36 @@ function init() {
 				{ title: 'Local Port', indent: 2, name: 'stubby_port', type: 'text', maxlen: 5, size: 7, value: nvram.stubby_port },
 				{ title: 'Log Level', indent: 2, name: 'stubby_log', type: 'select',  options: [['0','Emergency'],['1','Alert'],['2','Critical'],['3','Error'],['4','Warning'],['5','Notice*'],['6','Info'],['7','Debug']],
 					value: nvram.stubby_log, suffix: '&nbsp; <small>*default<\/small>' },
-				{ title: 'Force TLS1.3', indent: 2, name: 'f_stubby_force_tls13', type: 'checkbox', suffix: '&nbsp; <small>note: works with OpenSSL >= 1.1.1 only<\/small>', value: nvram.stubby_force_tls13 == 1 },
-			null
+				{ title: 'Force TLS1.3', indent: 2, name: 'f_stubby_force_tls13', type: 'checkbox', suffix: '&nbsp; <small>note: works with OpenSSL >= 1.1.1 only<\/small>', value: nvram.stubby_force_tls13 == 1 }
 		]);
 /* STUBBY-END */
+/* CTRLD-BEGIN */
+		createFieldTable('noopen,noclose', [
+			{ title: 'Use Control D (ctrld)', name: 'f_ctrld_proxy', type: 'checkbox', value: nvram.ctrld_proxy == 1 },
+			{ title: 'Resolver', indent: 2, name: 'ctrld_preset', type: 'select', options: ctrld_presets, value: ctrld_preset },
+			{ title: 'Protocol', indent: 2, name: 'f_ctrld_protocol', type: 'select', options: [['doh','DoH'],['dot','DoT'],['doh3','DoH3'],['doq','DoQ']], value: nvram.ctrld_protocol },
+			{ title: 'Custom Endpoint', indent: 2, name: 'f_ctrld_endpoint', type: 'text', maxlen: 255, size: 50, value: nvram.ctrld_endpoint },
+			{ title: 'Bootstrap IP', indent: 2, name: 'ctrld_bootstrap_ip', type: 'text', maxlen: 45, size: 45, value: nvram.ctrld_bootstrap_ip },
+			{ title: 'Priority', indent: 2, name: 'ctrld_priority', type: 'select', options: [['2','No-Resolv*'],['1','Strict-Order'],['0','None']], value: nvram.ctrld_priority },
+			{ title: 'Local Port', indent: 2, name: 'ctrld_port', type: 'text', maxlen: 5, size: 7, value: nvram.ctrld_port },
+			{ title: 'IP Stack', indent: 2, name: 'ctrld_ip_stack', type: 'select', options: [['v4','IPv4'],['v6','IPv6'],['both','Both'],['split','Split']], value: nvram.ctrld_ip_stack },
+			{ title: 'Write Log File', indent: 2, name: 'f_ctrld_filelog', type: 'checkbox', value: nvram.ctrld_filelog == 1, suffix: '&nbsp; <small>/var/log/ctrld/ctrld.log<\/small>' },
+			{ title: 'Log Level', indent: 3, name: 'ctrld_log', type: 'select', options: [['debug','Debug'],['info','Info'],['warn','Warning'],['error','Error']], value: nvram.ctrld_log }
+		]);
+/* CTRLD-END */
+		var dns_backend_built = false;
+/* DNSCRYPT-BEGIN */
+		dns_backend_built = true;
+/* DNSCRYPT-END */
+/* STUBBY-BEGIN */
+		dns_backend_built = true;
+/* STUBBY-END */
+/* CTRLD-BEGIN */
+		dns_backend_built = true;
+/* CTRLD-END */
+		if (dns_backend_built)
+			createFieldTable('noopen,noclose', [null]);
+
 		createFieldTable('noopen', [
 			{ title: 'WINS <small>(for DHCP)<\/small>', name: 'wan_wins', type: 'text', maxlen: 15, size: 17, value: nvram.wan_wins },
 			{ title: '<a href="https://wiki.freshtomato.org/doku.php/dns_flag_day_2020" class="new_window">EDNS packet size<\/a>', name: 'f_dnsmasq_edns_size', type: 'text', maxlen: 4, size: 8, suffix: ' <small>(default: 1232)<\/small>', value: nvram.dnsmasq_edns_size },
@@ -717,7 +835,8 @@ function init() {
 			{ title: 'Mute dhcpv6 logging', name: 'f_dnsmasq_q6', type: 'checkbox', value: (nvram.dnsmasq_q & 2) },
 			{ title: 'Mute RA logging', name: 'f_dnsmasq_qr', type: 'checkbox', value: (nvram.dnsmasq_q & 4) },
 /* IPV6-END */
-			{ title: 'Prevent client auto DoH /<br> block DoT and DoQ', name: 'f_dns_priv_override', type: 'checkbox', value: nvram.dns_priv_override == 1 },
+			{ title: 'Prevent client auto DoH', name: 'f_dns_priv_override', type: 'checkbox', value: nvram.dns_priv_override == 1 },
+			{ title: 'Block DoT/DoQ (FW)', name: 'f_dns_block_dotq', type: 'checkbox', value: nvram.dns_block_dotq == 1 },
 			{ title: 'Enable DNS Rebind protection', name: 'f_dns_norebind', type: 'checkbox', suffix: ' <small>note: disabled when \'Resolve .onion using Tor\' is checked<\/small>', value: nvram.dns_norebind == 1 },
 			{ title: 'Forward local domain queries to upstream DNS', name: 'f_dns_fwd_local', type: 'checkbox', value: nvram.dns_fwd_local == 1 }
 /* MDNS-BEGIN */
@@ -804,7 +923,8 @@ function init() {
 		<li><b>Fast RA mode</b> - Forces dnsmasq to be always in frequent RA mode. (Recommendation: enable also "Mute RA logging" option)</li>
 		<li><b>IPv6 DNS Server</b> - Send DHCPv6 option6 dns-server (RDNSS). (Default (empty) will use the global address of the router if SLAAC and/or DHCPv6 is enabled!)</li>
 <!-- IPV6-END -->
-		<li><b>Prevent client auto DoH / block DoT and DoQ</b> - Some clients like Firefox or Windows' Discovery of Designated Resolver support can automatically switch to DNS over HTTPS, bypassing your preferred DNS servers. This option may prevent that. It also rejects forwarded DNS over TLS (TCP/853) and DNS over QUIC (UDP/853) from LAN clients, for IPv4 and IPv6.</li>
+		<li><b>Prevent client auto DoH</b> - Some clients like Firefox or Windows' Discovery of Designated Resolver support can automatically switch to DNS over HTTPS, bypassing your preferred DNS servers. This option may prevent that.</li>
+		<li><b>Block DoT/DoQ (FW)</b> - Reject forwarded DNS over TLS (TCP/853) and DNS over QUIC (UDP/853) traffic from LAN clients, for IPv4 and IPv6, using firewall rules. This may prevent Android Private DNS from working.</li>
 		<li><b>Enable DNS Rebind protection</b> - Enabling this will protect your LAN against DNS rebind attacks, however it will prevent upstream DNS servers from resolving queries to any non-routable IP (for example, 192.168.1.1).</li>
 <!-- MDNS-BEGIN -->
 		<li><b>Enable multicast DNS (Avahi mDNS)</b> - You will probably also want to add some <a href="advanced-access.asp">LAN access rules</a> (by default all communication between bridges is blocked) and/or use <a href="admin-scripts.asp">Firewall script</a> to add your own rules, ie. (br0 = private network, br1 = IOT): <i>iptables -I FORWARD -i br0 -o br+ -j ACCEPT</i> and <i>iptables -I INPUT -i br1 -p udp --dport 5353 -j ACCEPT</i>. Alternative config file is available (/etc/avahi/avahi-daemon_alt.conf).</li>

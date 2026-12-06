@@ -744,6 +744,17 @@ struct nvram_tuple router_defaults[] = {
 	{ "stubby_log",			"5"				},	/* log level */
 	{ "stubby_custom",		""				},	/* custom config */
 #endif /* TCONFIG_STUBBY */
+#ifdef TCONFIG_CTRLD
+	{ "ctrld_proxy",		"0"				},
+	{ "ctrld_priority",		"2"				},	/* 0=none, 1=strict-order, 2=no-resolv */
+	{ "ctrld_port",			"5354"				},
+	{ "ctrld_protocol",		"doh"				},
+	{ "ctrld_endpoint",		"https://1.1.1.1/dns-query"	},
+	{ "ctrld_bootstrap_ip",		""				},
+	{ "ctrld_ip_stack",		"v4"				},
+	{ "ctrld_log",			"warn"				},
+	{ "ctrld_filelog",		"0"				},	/* disabled by default */
+#endif /* TCONFIG_CTRLD */
 	{ "wan_wins",			""				},	/* x.x.x.x x.x.x.x ... */
 	{ "wan_lease",			"86400"				},	/* WAN lease time in seconds */
 	{ "wan_modem_ipaddr",		"0.0.0.0"			},	/* modem IP address (i.e. PPPoE bridged modem) */
@@ -1293,6 +1304,7 @@ struct nvram_tuple router_defaults[] = {
 	{ "dns_norebind",		"1"				},
 	{ "dns_fwd_local",		"0"				},
 	{ "dns_priv_override",		"0"				},
+	{ "dns_block_dotq",		"0"				},
 	{ "dnsmasq_debug",		"0"				},
 	{ "dnsmasq_custom",		""				},
 	{ "dnsmasq_static_only",	"0"				},
@@ -2405,6 +2417,22 @@ struct nvram_tuple router_defaults[] = {
 	{ "fan_trips",			""				},	/* trip overrides, "zone:trip=millidegrees" comma separated */
 	{ "fan_curve",			""				},	/* Super-I/O curve, "hwmonX:N:P=millidegrees/duty" comma separated */
 #endif /* TOMATO64_HAS_FAN */
+
+#ifdef TCONFIG_DOCKER
+	/* Administration > Docker (rc/docker.c) */
+	{ "docker_enable",		"0"				},
+	{ "docker_storage",		"0"				},	/* 0 = boot disk (/opt/docker), 1 = partition by UUID */
+	{ "docker_uuid",		""				},	/* filesystem UUID when docker_storage=1 */
+	{ "docker_pool",		"172.31.0.0/16"			},	/* address pool for stack networks, one /24 each */
+	{ "docker_bip",			"172.30.0.1/24"			},	/* docker0 address; kept outside docker_pool */
+	{ "docker_stacks",		""				},	/* name<mode<desc>... mode: 0 manual, 1 early, 2 after WAN, 3 late */
+	{ "docker_up_timeout",		"180"				},	/* seconds one "compose up" may take */
+	{ "docker_late_delay",		"0"				},	/* extra seconds after start_services() before Late stacks */
+	{ "docker_access",		""				},	/* owner<inet<lans>... what a container may reach (rc/docker_fw.c) */
+	{ "docker_access_def",		"1<"				},	/* inet<lans for containers with no rule: Internet yes, no LANs */
+	{ "docker_expose",		""				},	/* on<owner<proto<hport<from<src<desc>... who may reach a published port */
+	{ "docker_expose_def",		"br0"				},	/* "from" list for a published port with no rule */
+#endif /* TCONFIG_DOCKER */
 #endif /* TOMATO64 */
 	{ NULL, NULL }
 };

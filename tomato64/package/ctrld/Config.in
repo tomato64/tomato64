@@ -1,0 +1,8 @@
+config BR2_PACKAGE_CTRLD
+	bool "ctrld"
+	depends on BR2_PACKAGE_HOST_GO_TARGET_ARCH_SUPPORTS
+	help
+	  ctrld - Control D DNS forwarding proxy with DNS-over-HTTPS,
+	  DNS-over-TLS and DNS-over-QUIC upstreams.
+
+	  https://github.com/Control-D-Inc/ctrld

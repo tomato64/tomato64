@@ -50,6 +50,7 @@ define RC_INSTALL_TARGET_CMDS
 	ln -sf rc $(TARGET_DIR)/sbin/ntpd_synced
 	ln -sf rc $(TARGET_DIR)/sbin/nvram_erase
 	$(if $(filter y,$(TCONFIG_QUOTAS)),ln -sf rc $(TARGET_DIR)/sbin/quota_tick)
+	$(if $(filter y,$(TCONFIG_DOCKER)),ln -sf rc $(TARGET_DIR)/sbin/dockerctl)
 	ln -sf rc $(TARGET_DIR)/sbin/dhcpc-carrier
 	ln -sf rc $(TARGET_DIR)/sbin/dhcpc-event
 	ln -sf rc $(TARGET_DIR)/sbin/dhcpc-release
