@@ -1660,6 +1660,7 @@ static void add_listen_unix(const char *path)
 	logmsg(LOG_DEBUG, "*** %s: added listener [%d] for %s", __FUNCTION__, listenfd, path);
 
 	listeners.listener[listeners.count].listenfd = listenfd;
+	listeners.listener[listeners.count].port = 0; /* no TCP port: logged/hashed as 0 */
 	listeners.listener[listeners.count++].ssl = 0;
 	FD_SET(listenfd, &listeners.lfdset);
 
