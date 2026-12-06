@@ -156,7 +156,8 @@ typedef struct {
 	fd_set lfdset;
 	struct {
 		int listenfd;
-		int ssl;
+		unsigned short ssl;
+		unsigned short port;
 	} listener[HTTP_MAX_LISTENERS];
 } listeners_t;
 
@@ -1555,6 +1556,11 @@ static void add_listen_socket(const char *addr, int server_port, int do_ipv6, in
 		server_port = 80;
 	}
 
+	if (server_port > 65535) {
+		logmsg(LOG_ERR, "invalid port: %d", server_port);
+		return;
+	}
+
 	if ((listenfd = socket(HTTPD_FAMILY, SOCK_STREAM, 0)) < 0) {
 		logmsg(LOG_ERR, "create listening socket: %m");
 		return;
@@ -1606,6 +1612,7 @@ static void add_listen_socket(const char *addr, int server_port, int do_ipv6, in
 		logmsg(LOG_DEBUG, "*** %s: added IPv%d listener [%d] for %s:%d, ssl=%d", __FUNCTION__, (do_ipv6 ? 6 : 4), listenfd, (addr && *addr) ? addr : "addr_any", server_port, do_ssl);
 
 		listeners.listener[listeners.count].listenfd = listenfd;
+		listeners.listener[listeners.count].port = server_port;
 		listeners.listener[listeners.count++].ssl = do_ssl;
 		FD_SET(listenfd, &listeners.lfdset);
 
@@ -1838,7 +1845,6 @@ int main(int argc, char **argv)
 	openlog("httpd", LOG_PID, LOG_DAEMON);
 
 	do_ssl = 0;
-	http_port = nvram_get_int("http_lanport");
 	listeners.count = 0;
 	FD_ZERO(&listeners.lfdset);
 	memset(bind, 0, sizeof(bind));
@@ -1864,8 +1870,7 @@ int main(int argc, char **argv)
 
 				IF_TCONFIG_HTTPS(if (c == 's') do_ssl = 1);
 				IF_TCONFIG_IPV6(ip6 = (*bind && strchr(bind, ':')));
-				http_port = atoi(port);
-				add_listen_socket(bind, http_port, ip6, (c == 's'), 0);
+				add_listen_socket(bind, atoi(port), ip6, (c == 's'), 0);
 
 				memset(bind, 0, sizeof(bind));
 				break;
@@ -1947,6 +1952,7 @@ int main(int argc, char **argv)
 
 			if (fork() == 0) {
 				IF_TCONFIG_HTTPS(do_ssl = listeners.listener[i].ssl);
+				http_port = listeners.listener[i].port;
 				close_listen_sockets();
 				webcgi_init(NULL);
 
