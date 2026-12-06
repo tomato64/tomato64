@@ -350,10 +350,18 @@ void start_ctrld(void)
 
 void stop_ctrld(void)
 {
+	pid_t pid;
+
 	if (serialize_restart("ctrld", 0))
 		return;
 
+	pid = pidof("ctrld");
+
 	killall_tk_period_wait("ctrld", 50);
+
+	if (pid > 0)
+		logmsg(LOG_INFO, "ctrld stopped");
+
 	pid_ctrld = -1;
 	unlink(CTRLD_CONFIG);
 }
