@@ -1,0 +1,47 @@
+From 4c59f989c23d678a10cf17e5b1a0f3e28006077e Mon Sep 17 00:00:00 2001
+From: pedro <pedro311@gmail.com>
+Date: Wed, 25 Nov 2026 12:35:57 +0000
+Subject: [PATCH] dns: preserve root zone when canonicalizing DNS questions
+
+Treat the root domain (.) as a valid QNAME instead of trimming it
+to an empty string and returning FORMERR. This allows forwarding
+root NS and DNSKEY queries needed by downstream DNSSEC validators.
+
+---
+ cmd/cli/dns_proxy.go      | 5 ++++-
+ cmd/cli/dns_proxy_test.go | 2 ++
+ 2 files changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/cmd/cli/dns_proxy.go b/cmd/cli/dns_proxy.go
+index 3342d79..d10a8bf 100644
+--- a/cmd/cli/dns_proxy.go
++++ b/cmd/cli/dns_proxy.go
+@@ -1252,9 +1252,12 @@ func (p *prog) isAdDomainQuery(msg *dns.Msg) bool {
+ 	return dns.IsSubDomain(p.adDomain, cDomainName)
+ }
+
+-// canonicalName returns canonical name from FQDN with "." trimmed.
++// canonicalName trims the trailing dot from FQDNs, preserving the root zone ".".
+ func canonicalName(fqdn string) string {
+ 	q := strings.TrimSpace(fqdn)
++	if q == "." {
++		return q
++	}
+ 	q = strings.TrimSuffix(q, ".")
+ 	// https://datatracker.ietf.org/doc/html/rfc4343
+ 	q = strings.ToLower(q)
+diff --git a/cmd/cli/dns_proxy_test.go b/cmd/cli/dns_proxy_test.go
+index 1815ee2..9028ead 100644
+--- a/cmd/cli/dns_proxy_test.go
++++ b/cmd/cli/dns_proxy_test.go
+@@ -61,6 +61,8 @@ func Test_canonicalName(t *testing.T) {
+ 		{"fqdn to canonical", "example.com.", "example.com"},
+ 		{"already canonical", "example.com", "example.com"},
+ 		{"case insensitive", "Example.Com.", "example.com"},
++		{"root zone is a valid domain", ".", "."},
++		{"empty name remains invalid", "", ""},
+ 	}
+
+ 	for _, tc := range tests {
+-- 
+2.47.3

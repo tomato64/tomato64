@@ -168,6 +168,15 @@ config BR2_PACKAGE_RC_CIFS
 	default y
 	select BR2_PACKAGE_CIFS_UTILS
 
+config BR2_PACKAGE_RC_CTRLD
+	bool "Enable ctrld"
+	default y
+	depends on BR2_PACKAGE_HOST_GO_TARGET_ARCH_SUPPORTS
+	select BR2_PACKAGE_CTRLD
+	help
+	  ctrld - encrypted DNS resolver (DoH/DoT/DoQ) as an alternative
+	  DNS backend to dnscrypt-proxy and Stubby.
+
 config BR2_PACKAGE_RC_DDNS
 	bool "Enable DDNS"
 	default y
