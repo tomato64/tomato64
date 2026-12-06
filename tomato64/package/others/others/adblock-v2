@@ -372,14 +372,26 @@ buildFailed() {
 buildSpaceGuard() {
 	local stage="$1" extra_bytes="${2:-0}" free_kb memfree_kb need_kb
 	free_kb=$(df -Pk "$PREFIX" 2>/dev/null | awk 'NR==2 {print $4}')
+# TOMATO64-REMOVE-BEGIN
 	memfree_kb=$(awk '/^MemFree:/ {print $2; exit}' /proc/meminfo)
+# TOMATO64-REMOVE-END
+# TOMATO64-BEGIN
+	# MemFree sinks to the zone watermarks once page cache fills on newer
+	# kernels. MemAvailable counts reclaimable cache and excludes tmpfs.
+	memfree_kb=$(awk '/^MemAvailable:/ {print $2; exit}' /proc/meminfo)
+# TOMATO64-END
 	case "$free_kb:$memfree_kb:$extra_bytes" in
 		*[!0-9:]*|:*|*::*|*:) buildFailed "space-stat:$stage" 1; return 1 ;;
 	esac
 	# 16 MiB tmpfs reserve, plus the expected temporary output.
 	need_kb=$(( (extra_bytes + 1023) / 1024 + 16384 ))
 	if [ "$free_kb" -lt "$need_kb" ] || [ "$memfree_kb" -lt 32768 ]; then
+# TOMATO64-REMOVE-BEGIN
 		loge "BUILD GUARD[$stage]: tmpfs_free=${free_kb}KiB required=${need_kb}KiB MemFree=${memfree_kb}KiB (minimum 32768KiB)."
+# TOMATO64-REMOVE-END
+# TOMATO64-BEGIN
+		loge "BUILD GUARD[$stage]: tmpfs_free=${free_kb}KiB required=${need_kb}KiB MemAvailable=${memfree_kb}KiB (minimum 32768KiB)."
+# TOMATO64-END
 		buildFailed "low-memory:$stage" 1
 		return 1
 	fi
