@@ -15,9 +15,6 @@ ZFS_TOMATO_CPE_ID_PRODUCT = openzfs
 ZFS_TOMATO_CONF_ENV += KERNEL_CC="$(TARGET_CC)"
 ZFS_TOMATO_CONF_ENV += LDFLAGS="$(TARGET_LDFLAGS) -zmuldefs"
 
-# 0001-removal-of-LegacyVersion-broke-ax_python_dev.m4.patch
-ZFS_TOMATO_AUTORECONF = YES
-
 ZFS_TOMATO_DEPENDENCIES = libaio openssl udev util-linux zlib libcurl linux
 
 # sysvinit installs only a commented-out modules-load.d/ config file
