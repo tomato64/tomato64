@@ -289,3 +289,32 @@ td#navi a.indent1[href*=":reboot"]:hover,
 td#navi a.indent1[href*=":halt"]:hover {
   color: #ffffff !important;
 }
+
+
+/* Fix stabilitate si vizibilitate tooltip About */
+table#container td#navi a.indent1[href*="about"]:hover::after,
+table#container td#navi a.indent1[href*="about"]:hover:after {
+  content: "Arctic Light UI • by oliver44" !important;
+  position: absolute !important;
+  top: 40px !important;
+  left: 0 !important;
+  right: auto !important;
+  width: max-content !important;
+  max-width: none !important;
+  height: auto !important;
+  padding: 6px 12px !important;
+  border-radius: 7px !important;
+  background: #0f172a !important;
+  color: #f8fafc !important;
+  border: 1px solid #38bdf8 !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+  white-space: nowrap !important;
+  pointer-events: none !important;
+  z-index: 99999 !important;
+  opacity: 1 !important;
+  display: block !important;
+  visibility: visible !important;
+}

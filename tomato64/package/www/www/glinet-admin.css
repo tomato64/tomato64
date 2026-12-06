@@ -383,3 +383,50 @@ table#container td#header div.title::after {
   background: linear-gradient(90deg, #00d0b6 0%, #38bdf8 100%) !important;
   border-radius: 6px !important;
 }
+
+/* =========================================================
+   UPGRADE GL.iNET 4.x CLONE: SVG ICONS & DASHBOARD GRID
+   ========================================================= */
+
+/* Roșia din Header -> ROȘU APRINS (suprascriere finală) */
+html body table#container tr td#header div.title::before {
+  content: "*" !important;
+  color: transparent !important;
+  background: #00d0b6 !important;
+  background-color: #00d0b6 !important;
+}
+
+/* Revenire la culoarea originală turcoaz GL.iNet */
+html body table#container tr td#header div.title::before {
+  background: #00d0b6 !important;
+  background-color: #00d0b6 !important;
+}
+
+
+/* Fix stabilitate si vizibilitate tooltip About */
+table#container td#navi a.indent1[href*="about"]:hover::after,
+table#container td#navi a.indent1[href*="about"]:hover:after {
+  content: "GL.iNet Admin UI • by oliver44" !important;
+  position: absolute !important;
+  top: 40px !important;
+  left: 0 !important;
+  right: auto !important;
+  width: max-content !important;
+  max-width: none !important;
+  height: auto !important;
+  padding: 6px 12px !important;
+  border-radius: 7px !important;
+  background: #0f172a !important;
+  color: #f8fafc !important;
+  border: 1px solid #38bdf8 !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+  white-space: nowrap !important;
+  pointer-events: none !important;
+  z-index: 99999 !important;
+  opacity: 1 !important;
+  display: block !important;
+  visibility: visible !important;
+}

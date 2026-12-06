@@ -1,5 +1,5 @@
 /* =========================================================
-   TOMATO64 - FLINT 4 (OPENWRT LUCI DARK STYLE)
+   TOMATO64 - FLINT 4 (GL.iNET ADMIN PANEL STYLE)
    Based on AdvancedTomato (at.css)
    ========================================================= */
 
@@ -17,7 +17,7 @@
   --tomato-controls-size: 22px;
 }
 
-/* Font modern stil OpenWrt LuCI */
+/* Font modern stil GL.iNet 4.x */
 body, td, input, select, textarea, button {
   font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif !important;
   -webkit-font-smoothing: antialiased;
@@ -43,10 +43,10 @@ table#container td#header div.title {
   color: #f0f6fc !important;
 }
 
-table#container td#header div.title::before {
+table#container td#header div.title::before { background-color: #00d0b6 !important;
   content: "*" !important;
   display: inline-block !important;
-  background-color: #ef4444 !important;
+  background-color: #38bdf8 !important;
   color: transparent !important;
 }
 
@@ -55,7 +55,7 @@ table#container td#header div.title::before {
   font-weight: 500;
 }
 
-/* Sidebar stânga (OpenWrt Left Menu) */
+/* Sidebar stânga (GL.iNet Left Menu) */
 td#navi {
   background-color: #161b22 !important;
   border-right: 1px solid #30363d !important;
@@ -81,7 +81,7 @@ td#navi a.active {
 }
 
 td#navi a.indent1[href*=about]:hover:after {
-  content: 'Flint 4 OpenWrt Style for Tomato64';
+  content: 'Flint 4 Admin Style for Tomato64';
   left: -225px;
 }
 
@@ -126,7 +126,7 @@ td#navi a.indent1[href*=":halt"]:hover {
   border-color: #f85149 !important;
 }
 
-/* Carduri (OpenWrt Panel Cards) */
+/* Carduri (GL.iNet Panel Cards) */
 .section-title {
   background-color: #1c2128 !important;
   color: #38bdf8 !important;
@@ -227,7 +227,7 @@ ul.tabs a.active, #tabs a.active {
   border-color: #38bdf8 !important;
 }
 
-/* Câmpuri Input, Select & Butoane OpenWrt Cyan */
+/* Câmpuri Input, Select & Butoane GL.iNet Mint */
 input[type="text"], input[type="password"], select, textarea {
   background-color: #090c10 !important;
   color: #e6edf3 !important;
@@ -258,7 +258,7 @@ input[type="button"], input[type="submit"], button {
 }
 
 input[type="button"]:hover, input[type="submit"]:hover, button:hover {
-  background: #7dd3fc !important;
+  background: #00e6c9 !important;
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3) !important;
 }
@@ -346,3 +346,69 @@ input[type="checkbox"]::after {
   width: 14px !important;
   height: 14px !important;
   background-color: #8b949e !important;
+  border-radius: 50% !important;
+  transition: transform 0.25s ease, background-color 0.25s ease !important;
+}
+
+input[type="checkbox"]:checked {
+  background-color: #38bdf8 !important;
+  border-color: #38bdf8 !important;
+}
+
+input[type="checkbox"]:checked::after {
+  transform: translateX(18px) !important;
+  background-color: #090c10 !important;
+}
+
+/* Upgrade 2: Punct status "Live Online" pulsatil lângă titlul Tomato64 */
+@keyframes pulse-live {
+  0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7); }
+  70% { box-shadow: 0 0 0 7px rgba(56, 189, 248, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+}
+
+table#container td#header div.title::after {
+  content: "" !important;
+  display: inline-block !important;
+  width: 8px !important;
+  height: 8px !important;
+  margin-left: 10px !important;
+  background-color: #38bdf8 !important;
+  border-radius: 50% !important;
+  animation: pulse-live 2s infinite !important;
+}
+
+/* Upgrade 3: Bare de progres CPU / RAM / Disk cu gradient modern */
+.progress-bar div, div[id^="cpu"] div, div[id^="ram"] div, div[id^="disk"] div {
+  background: linear-gradient(90deg, #38bdf8 0%, #38bdf8 100%) !important;
+  border-radius: 6px !important;
+}
+
+
+/* Fix stabilitate si vizibilitate tooltip About */
+table#container td#navi a.indent1[href*="about"]:hover::after,
+table#container td#navi a.indent1[href*="about"]:hover:after {
+  content: "Flint4 OpenWrt UI • by oliver44" !important;
+  position: absolute !important;
+  top: 40px !important;
+  left: 0 !important;
+  right: auto !important;
+  width: max-content !important;
+  max-width: none !important;
+  height: auto !important;
+  padding: 6px 12px !important;
+  border-radius: 7px !important;
+  background: #0f172a !important;
+  color: #f8fafc !important;
+  border: 1px solid #38bdf8 !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+  white-space: nowrap !important;
+  pointer-events: none !important;
+  z-index: 99999 !important;
+  opacity: 1 !important;
+  display: block !important;
+  visibility: visible !important;
+}
