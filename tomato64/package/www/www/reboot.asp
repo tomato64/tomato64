@@ -177,7 +177,12 @@ function init() {
 			<div class="info-centered">
 				<form>
 					<div id="msg1"></div>
+/* TOMATO64-REMOVE-BEGIN */
 					<div id="msg2" style="display:inline-block"></div><div style="display:inline-block"><input type="button" value="" id="continue" onclick="go()" disabled="disabled"> <img src="spin.svg" alt="" id="reboot-spinner" style="display:none;vertical-align:middle"></div>
+/* TOMATO64-REMOVE-END */
+/* TOMATO64-BEGIN */
+					<div id="msg2" style="display:inline-block"></div><div style="display:inline-block"><input type="button" value="" id="continue" onclick="go()" disabled="disabled"> <img src="<% inline_spinner(); %>" alt="" id="reboot-spinner" style="display:none;vertical-align:middle"></div>
+/* TOMATO64-END */
 					<div id="inf" style="display:none">The router will reset its address back to 192.168.1.1. You may need to renew your computer's DHCP lease or temporarily use a static address such as 192.168.1.2/24 before reconnecting.</div>
 					<div id="manual" style="display:none; margin-top:10px"><a id="manualLink" href=""></a><div>If the router's address changed after restoring settings, use its new address instead. The link does not confirm the upgrade succeeded.</div></div>
 				</form>

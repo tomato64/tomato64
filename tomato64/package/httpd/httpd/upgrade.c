@@ -525,6 +525,9 @@ void wi_upgrade(char *url, int len, char *boundary)
 	eval("cp", "/www/reboot.asp", "/www/favicon.ico", "/www/tomatousb_bg.png", "/tmp");
 	eval("cp", "/www/asus-bg.png", "/tmp");
 	copy_css_files();
+#ifdef TOMATO64
+	eval("cp", "/www/spin.svg", "/tmp"); /* inlined by the reboot pages */
+#endif /* TOMATO64 */
 #ifdef TOMATO64_X86_64
 	eval("cp", "/www/reboot-fast.asp", "/tmp");
 #endif /* TOMATO64_X86_64 */

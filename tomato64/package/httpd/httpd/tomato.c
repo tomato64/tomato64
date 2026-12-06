@@ -96,6 +96,7 @@ static void asp_css(int argc, char **argv);
 #ifdef TOMATO64
 static void asp_inline_css(int argc, char **argv);
 static void asp_inline_favicon(int argc, char **argv);
+static void asp_inline_spinner(int argc, char **argv);
 #endif /* TOMATO64 */
 static void asp_resmsg(int argc, char **argv);
 static void asp_resreset(int argc, char **argv);
@@ -220,6 +221,7 @@ const aspapi_t aspapi[] = {
 #ifdef TOMATO64
 	{ "inline_css",			asp_inline_css			},
 	{ "inline_favicon",		asp_inline_favicon		},
+	{ "inline_spinner",		asp_inline_spinner		},
 #endif /* TOMATO64 */
 #if defined(TCONFIG_BCMARM) || defined(TCONFIG_MIPSR2)
 	{ "discovery",			asp_discovery			},
@@ -2401,6 +2403,30 @@ static void asp_inline_favicon(int argc, char **argv)
 	}
 	else
 		web_puts("<link rel=\"icon\" href=\"data:,\">");
+}
+
+/*
+ * Emit spin.svg as a data: URI for an <img src>, so the reboot pages show it
+ * even when httpd is gone before the browser would fetch it separately
+ */
+static void asp_inline_spinner(int argc, char **argv)
+{
+	unsigned char raw[4096];
+	char *b64;
+	int n, elen;
+
+	if ((n = f_read("/tmp/spin.svg", raw, sizeof(raw))) <= 0)
+		n = f_read("/www/spin.svg", raw, sizeof(raw));
+
+	if (n > 0 && (b64 = malloc(base64_encoded_len(n) + 1)) != NULL) {
+		elen = base64_encode(raw, b64, n);
+		b64[elen] = '\0';
+		web_puts("data:image/svg+xml;base64,");
+		web_puts(b64);
+		free(b64);
+	}
+	else
+		web_puts("spin.svg");
 }
 #endif /* TOMATO64 */
 
