@@ -744,6 +744,17 @@ struct nvram_tuple router_defaults[] = {
 	{ "stubby_log",			"5"				},	/* log level */
 	{ "stubby_custom",		""				},	/* custom config */
 #endif /* TCONFIG_STUBBY */
+#ifdef TCONFIG_CTRLD
+	{ "ctrld_proxy",		"0"				},
+	{ "ctrld_priority",		"2"				},	/* 0=none, 1=strict-order, 2=no-resolv */
+	{ "ctrld_port",			"5354"				},
+	{ "ctrld_protocol",		"doh"				},
+	{ "ctrld_endpoint",		"https://1.1.1.1/dns-query"	},
+	{ "ctrld_bootstrap_ip",		""				},
+	{ "ctrld_ip_stack",		"v4"				},
+	{ "ctrld_log",			"warn"				},
+	{ "ctrld_filelog",		"0"				},	/* disabled by default */
+#endif /* TCONFIG_CTRLD */
 	{ "wan_wins",			""				},	/* x.x.x.x x.x.x.x ... */
 	{ "wan_lease",			"86400"				},	/* WAN lease time in seconds */
 	{ "wan_modem_ipaddr",		"0.0.0.0"			},	/* modem IP address (i.e. PPPoE bridged modem) */

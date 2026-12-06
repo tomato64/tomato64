@@ -370,10 +370,15 @@ extern void start_httpd(void);
 extern void stop_httpd(void);
 extern void dns_to_resolv(void);
 /* Effective encrypted DNS backend; NVRAM is not modified. */
-#define DNS_BACKEND_NONE 0
-#define DNS_BACKEND_DNSCRYPT 1
-#define DNS_BACKEND_STUBBY 2
+#define DNS_BACKEND_NONE	0
+#define DNS_BACKEND_DNSCRYPT	1
+#define DNS_BACKEND_STUBBY	2
+#define DNS_BACKEND_CTRLD	3
 extern int dns_backend_active(void);
+#ifdef TCONFIG_CTRLD
+extern void start_ctrld(void);
+extern void stop_ctrld(void);
+#endif
 #ifdef TCONFIG_STUBBY
 extern void start_stubby(void);
 extern void stop_stubby(void);
@@ -822,5 +827,8 @@ extern const char dmhosts[];
 extern const char dmresolv[];
 extern const char dmipset[];
 extern pid_t pid_dnsmasq;
+#ifdef TCONFIG_CTRLD
+extern pid_t pid_ctrld;
+#endif
 
 #endif /* __RC_H__ */

@@ -727,6 +727,17 @@ static const nvset_t nvset_list[] = {
 	{ "stubby_log",			V_RANGE(0, 7)			},
 	{ "stubby_custom",		V_TEXT(0, 4096)			},
 #endif
+#ifdef TCONFIG_CTRLD
+	{ "ctrld_proxy",		V_01				},
+	{ "ctrld_priority",		V_RANGE(0, 2)			},
+	{ "ctrld_port",			V_PORT				},
+	{ "ctrld_protocol",		V_LENGTH(3, 4)			},	/* doh, dot, doh3, doq */
+	{ "ctrld_endpoint",		V_LENGTH(1, 255)		},
+	{ "ctrld_bootstrap_ip",		V_LENGTH(0, 45)			},
+	{ "ctrld_ip_stack",		V_LENGTH(2, 5)			},	/* v4, v6, both, split */
+	{ "ctrld_log",			V_LENGTH(4, 5)			},	/* debug, info, warn, error */
+	{ "ctrld_filelog",		V_01				},
+#endif
 
 	/* LAN */
 	{ "lan_ipaddr",			V_IP				},

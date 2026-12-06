@@ -120,6 +120,10 @@ ifeq ($(PLATFORM_BCM53XX),y)
 OBJS += wnas.o
 endif
 
+ifeq ($(TCONFIG_CTRLD),y)
+ OBJS += ctrld.o
+endif
+
 ifeq ($(TCONFIG_RTNPLUS),y)
 OBJS += blink.o blink_br.o
 endif

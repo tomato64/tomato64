@@ -159,7 +159,7 @@ static void write_basic_config(FILE *f)
 #endif
 	}
 
-	/* DNSCrypt/Stubby */
+	/* Encrypted DNS backends */
 #ifdef TCONFIG_DNSCRYPT
 	if (dns_backend_active() == DNS_BACKEND_DNSCRYPT) {
 		fprintf(f, "server=127.0.0.1#%s\n", nvram_safe_get("dnscrypt_port"));
@@ -177,6 +177,19 @@ static void write_basic_config(FILE *f)
 			fprintf(f, "strict-order\n");
 
 		if (nvram_match("stubby_priority", "2"))
+			fprintf(f, "no-resolv\n");
+	}
+#endif
+
+#ifdef TCONFIG_CTRLD
+	if (dns_backend_active() == DNS_BACKEND_CTRLD) {
+		int port = nvram_get_int("ctrld_port");
+		if (port < 1 || port > 65535)
+			port = 5354;
+		fprintf(f, "server=127.0.0.1#%d\n", port);
+		if (nvram_match("ctrld_priority", "1"))
+			fprintf(f, "strict-order\n");
+		if (nvram_match("ctrld_priority", "2"))
 			fprintf(f, "no-resolv\n");
 	}
 #endif
@@ -1039,6 +1052,10 @@ void start_dnsmasq(void) {
 	stop_stubby();
 	start_stubby();
 #endif
+#ifdef TCONFIG_CTRLD
+	stop_ctrld();
+	start_ctrld();
+#endif
 
 	/* default to some values we like, but allow the user to override them */
 	eval("dnsmasq", "-c", "4096", "--log-async");
@@ -1064,6 +1081,9 @@ void stop_dnsmasq(void)
 #endif
 #ifdef TCONFIG_STUBBY
 	stop_stubby();
+#endif
+#ifdef TCONFIG_CTRLD
+	stop_ctrld();
 #endif
 }
 
