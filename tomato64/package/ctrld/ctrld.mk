@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-CTRLD_VERSION = 1.5.11
+CTRLD_VERSION = 1.5.12
 CTRLD_SITE = $(call github,Control-D-Inc,ctrld,v$(CTRLD_VERSION))
 CTRLD_LICENSE = MIT
 CTRLD_LICENSE_FILES = LICENSE
