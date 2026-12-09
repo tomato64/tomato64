@@ -2238,6 +2238,9 @@ function save() {
 		fom._service.value = (p.length == 1 && (p[0] == 'docker_up_timeout' || p[0] == 'docker_late_delay')) ? '' : 'firewall-restart';
 	else
 		fom._service.value = '';
+	/* dnsmasq listens on the Docker bridges only while Docker is on */
+	if (p.indexOf('docker_enable') != -1)
+		fom._service.value += (fom._service.value ? ',' : '')+'dnsmasq-restart';
 	fom._nextwait.value = restart ? 10 : 1;
 
 	form.submit(fom, 1);

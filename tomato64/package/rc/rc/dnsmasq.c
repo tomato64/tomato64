@@ -910,6 +910,62 @@ static void write_custom_and_ipset(FILE *f)
 	fappend(f, dmipset); /* append ipset file */
 }
 
+#ifdef TOMATO64
+#ifdef TCONFIG_DOCKER
+/* Does TEXT hold a "bind-interfaces" line (leading blanks allowed, comments not)? */
+static int has_bind_interfaces(const char *text)
+{
+	const char *p = text;
+	size_t n = strlen("bind-interfaces");
+
+	while (p && *p) {
+		while (*p == ' ' || *p == '\t')
+			p++;
+		if (strncmp(p, "bind-interfaces", n) == 0 && (p[n] == '\0' || isspace((unsigned char)p[n])))
+			return 1;
+		if ((p = strchr(p, '\n')) != NULL)
+			p++;
+	}
+
+	return 0;
+}
+
+/*
+ * The Docker interface wildcards are for dnsmasq's default mode, which
+ * checks the interface a query came in on: a container's query to the LAN
+ * address arrives on docker0 or br-<id>. With bind-interfaces (from the
+ * Custom configuration) they are not needed, since dnsmasq then answers
+ * whatever reaches its br0 socket, and they would stop it from starting:
+ * an interface= that matches nothing is fatal there ("unknown interface
+ * docker*"), and docker0 does not exist yet when dnsmasq starts at boot.
+ */
+static void write_docker_interfaces(FILE *f)
+{
+	char *custom;
+	int bind = 0;
+
+	if (!nvram_get_int("docker_enable"))
+		return;
+
+	if (!nvram_get_int("dnsmasq_safe")) {
+		bind = has_bind_interfaces(nvram_safe_get("dnsmasq_custom"));
+		if (!bind && f_read_alloc_string(dmcfgcustom, &custom, 256 * 1024) >= 0) {
+			bind = has_bind_interfaces(custom);
+			free(custom);
+		}
+	}
+
+	if (bind) {
+		logmsg(LOG_INFO, "dnsmasq: Custom configuration sets bind-interfaces, not adding the Docker interfaces");
+		return;
+	}
+
+	fprintf(f, "interface=br-*\n"
+	           "interface=docker*\n");
+}
+#endif /* TCONFIG_DOCKER */
+#endif /* TOMATO64 */
+
 static void write_debug_and_adblock(FILE *f)
 {
 	if (nvram_get_int("dnsmasq_debug"))
@@ -1002,11 +1058,10 @@ void start_dnsmasq(void) {
 	 * resolver forwards from inside them: the query arrives on the stack's
 	 * bridge (br-<id>) or docker0, which dnsmasq ignores unless named here.
 	 * Wildcards: bridges come and go with stacks, and Tomato's are br0-br15.
-	 * No dhcp-range covers them, so this is DNS only. Written whether or not
-	 * Docker is on: turning it on does not restart dnsmasq.
+	 * No dhcp-range covers them, so this is DNS only. Only with Docker on:
+	 * the Docker page restarts dnsmasq when it is turned on or off.
 	 */
-	fprintf(f, "interface=br-*\n"
-	           "interface=docker*\n");
+	write_docker_interfaces(f);
 #endif /* TCONFIG_DOCKER */
 #endif /* TOMATO64 */
 
