@@ -1,631 +1,368 @@
 <!DOCTYPE html>
-<!--
-	Tomato GUI
-	Copyright (C) 2006-2010 Jonathan Zarate
-	http://www.polarcloud.com/tomato/
-
-	Tomato VLAN GUI
-	Copyright (C) 2011 Augusto Bott
-	http://code.google.com/p/tomato-sdhc-vlan/
-
-	For use with Tomato Firmware only.
-	No part of this file may be used without permission.
--->
 <html lang="en-GB">
 <head>
 <meta http-equiv="content-type" content="text/html;charset=utf-8">
 <meta name="robots" content="noindex,nofollow">
 <title>[<% ident(); %>] Status: Overview</title>
-<link rel="stylesheet" type="text/css" href="tomato.css?r=@GIT_HASH@">
+<link rel="stylesheet" type="text/css" href="tomato.css?r=e8b9c6b">
 <% css(); %>
-<script src="tomato.js?r=@GIT_HASH@"></script>
-<script src="interfaces.js?r=@GIT_HASH@"></script>
+<script src="tomato.js?r=e8b9c6b"></script>
+<script src="interfaces.js?r=e8b9c6b"></script>
 <script src="wireless.jsx?_http_id=<% nv(http_id); %>"></script>
-<script src="ethernet-icon.js?r=@GIT_HASH@"></script>
-<!-- BCMARM-BEGIN -->
+<script src="ethernet-icon.js?r=e8b9c6b"></script>
 <script>
 var lastjiffiestotal = 0, lastjiffiesidle = 0, lastjiffiesusage = 100;
 </script>
-<!-- BCMARM-END -->
 <script src="status-data.jsx?_http_id=<% nv(http_id); %>"></script>
-<!-- USB-BEGIN -->
-<script src="wwan_parser.js?r=@GIT_HASH@"></script>
-<!-- USB-END -->
-
+<script src="wwan_parser.js?r=e8b9c6b"></script>
 <script>
 //	<% jsdefaults(); %>
 var wmo = {'ap':'Access Point','sta':'Wireless Client','wet':'Wireless Ethernet Bridge','wds':'WDS'
-/* BCMWL6-BEGIN */
-	   ,'psta':'Media Bridge'
-/* BCMWL6-END */
-	   };
+};
 var auth = {'disabled':'-','wep':'WEP','wpa_personal':'WPA Personal (PSK)','wpa_enterprise':'WPA Enterprise','wpa2_personal':'WPA2 Personal (PSK)','wpa2_enterprise':'WPA2 Enterprise','wpaX_personal':'WPA / WPA2 Personal','wpaX_enterprise':'WPA / WPA2 Enterprise','radius':'Radius'};
 var enc = {'tkip':'TKIP','aes':'AES','tkip+aes':'TKIP / AES'};
 var bgmo = {'disabled':'-','mixed':'Auto','b-only':'B Only','g-only':'G Only','bg-mixed':'B/G Mixed','lrs':'LRS','n-only':'N Only'
-/* BCMWL6-BEGIN */
-	    ,'nac-mixed':'N/AC Mixed','ac-only':'AC Only'
-/* BCMWL6-END */
 };
-
 var updateWWANTimers = [], customStatusTimers = [], show_dhcpc = [], show_codi = [], show_radio = [];
 var cprefix = 'status_overview';
 var u;
 nphy = features('11n');
-
 var ref = new TomatoRefresh('status-data.jsx', '', 5, cprefix+'_refresh');
-
 ref.refresh = function(text) {
-	stats = {};
-	try {
-		eval(text);
-	}
-	catch (ex) {
-		stats = {};
-	}
-	show();
+stats = {};
+try {
+eval(text);
 }
-
-/* USB-BEGIN */
+catch (ex) {
+stats = {};
+}
+show();
+}
 foreach_wwan(function(i) {
-	updateWWANTimers[i - 1] = new TomatoRefresh('wwansignal.cgi', 'mwan_num='+i, 30, '', 1);
-	updateWWANTimers[i - 1].refresh = function(text) {
-		try {
-			E('WWANStatus'+i).innerHTML = createWWANStatusSection(i, eval(text));
-		}
-		catch (ex) {
-		}
-	}
-});
-/* USB-END */
-
-for (var uidx = 1; uidx <= nvram.mwan_num; uidx++) {
-	u = (uidx > 1) ? uidx : '';
-
-	if (nvram['wan'+u+'_status_script'] == 1) {
-		customStatusTimers[uidx - 1] = new TomatoRefresh('/user/cgi-bin/wan'+u+'_status.sh', null, 15, '', 1);
-		customStatusTimers[uidx - 1].refresh = (function(u) {
-			return function(text) {
-				try {
-					document.querySelector('#WanCustomStatus'+u+' > td').innerHTML = text;
-				}
-				catch (ex) {
-				}
-			};
-		})(u);
-	}
+updateWWANTimers[i - 1] = new TomatoRefresh('wwansignal.cgi', 'mwan_num='+i, 30, '', 1);
+updateWWANTimers[i - 1].refresh = function(text) {
+try {
+E('WWANStatus'+i).innerHTML = createWWANStatusSection(i, eval(text));
 }
-
+catch (ex) {
+}
+}
+});
+for (var uidx = 1; uidx <= nvram.mwan_num; uidx++) {
+u = (uidx > 1) ? uidx : '';
+if (nvram['wan'+u+'_status_script'] == 1) {
+customStatusTimers[uidx - 1] = new TomatoRefresh('/user/cgi-bin/wan'+u+'_status.sh', null, 15, '', 1);
+customStatusTimers[uidx - 1].refresh = (function(u) {
+return function(text) {
+try {
+document.querySelector('#WanCustomStatus'+u+' > td').innerHTML = text;
+}
+catch (ex) {
+}
+};
+})(u);
+}
+}
 function visibility() {
-	for (var uidx = 1; uidx <= nvram.mwan_num; ++uidx) {
-		var u, proto;
-		u = (uidx > 1) ? uidx : '';
-		proto = nvram['wan'+u+'_proto'];
-
-		show_dhcpc[uidx - 1] = ((proto == 'dhcp')
-/* USB-BEGIN */
-		                        || (proto == 'lte')
-/* USB-END */
-		                        || (((proto == 'l2tp') || (proto == 'pptp')) && (nvram.pptp_dhcp == '1')));
-		show_codi[uidx - 1] = ((proto == 'pppoe') || (proto == 'l2tp') || (proto == 'pptp')
-/* USB-BEGIN */
-		                        || (proto == 'lte') || (proto == 'ppp3g')
-/* USB-END */
-		                      );
-	}
-
-	show_radio = [];
-	for (var uidx = 0; uidx < wl_ifaces.length; ++uidx) {
-		if (wl_sunit(uidx) < 0)
-			show_radio.push((nvram['wl'+wl_fface(uidx)+'_radio'] == '1'));
-	}
+for (var uidx = 1; uidx <= nvram.mwan_num; ++uidx) {
+var u, proto;
+u = (uidx > 1) ? uidx : '';
+proto = nvram['wan'+u+'_proto'];
+show_dhcpc[uidx - 1] = ((proto == 'dhcp')
+|| (proto == 'lte')
+|| (((proto == 'l2tp') || (proto == 'pptp')) && (nvram.pptp_dhcp == '1')));
+show_codi[uidx - 1] = ((proto == 'pppoe') || (proto == 'l2tp') || (proto == 'pptp')
+|| (proto == 'lte') || (proto == 'ppp3g')
+);
+}
+show_radio = [];
+for (var uidx = 0; uidx < wl_ifaces.length; ++uidx) {
+if (wl_sunit(uidx) < 0)
+show_radio.push((nvram['wl'+wl_fface(uidx)+'_radio'] == '1'));
+}
 }
 visibility();
-
-/* TOMATO64-BEGIN */
-/* wl_fface() is the bare phy number for every iface on Tomato64, so build a per-iface section id */
 function wl_sid(uidx) {
-	/* each link of an MLO access point is its own section, named after the link's radio */
-	return wl_unit(uidx)+((wl_sunit(uidx) > 0) ? '.'+wl_sunit(uidx) : '')+((wl_radio(uidx) != wl_unit(uidx)) ? 'r'+wl_radio(uidx) : '');
+return wl_unit(uidx)+((wl_sunit(uidx) > 0) ? '.'+wl_sunit(uidx) : '')+((wl_radio(uidx) != wl_unit(uidx)) ? 'r'+wl_radio(uidx) : '');
 }
-/* TOMATO64-END */
-
 function wlenable(uidx, n) {
-	E('b_wl'+uidx+'_enable').disabled = 1;
-	E('b_wl'+uidx+'_disable').disabled = 1;
-
-	var fom = E('t_fom');
-	fom.enable.value = ''+n;
-	fom._wl_unit.value = wl_unit(uidx);
-	form.submit(fom, 1, 'wlradio.cgi');
+E('b_wl'+uidx+'_enable').disabled = 1;
+E('b_wl'+uidx+'_disable').disabled = 1;
+var fom = E('t_fom');
+fom.enable.value = ''+n;
+fom._wl_unit.value = wl_unit(uidx);
+form.submit(fom, 1, 'wlradio.cgi');
 }
-
 function dhcpc(what, unit) {
-	E('b'+unit+'_renew').disabled = 1;
-	E('b'+unit+'_release').disabled = 1;
-
-	var fom = E('t_fom');
-	fom.exec.value = what;
-	fom.prefix.value = 'wan'+unit;
-	form.submit(fom, 1, 'dhcpc.cgi');
+E('b'+unit+'_renew').disabled = 1;
+E('b'+unit+'_release').disabled = 1;
+var fom = E('t_fom');
+fom.exec.value = what;
+fom.prefix.value = 'wan'+unit;
+form.submit(fom, 1, 'dhcpc.cgi');
 }
-
 function serv(service, uidx, sleep) {
-	var u = (uidx > 1) ? uidx : '';
-
-	E('b'+u+'_connect').disabled = 1;
-	E('b'+u+'_disconnect').disabled = 1;
-
-	var fom = E('t_fom');
-	fom._service.value = service;
-	fom._sleep.value = sleep;
-	form.submit(fom, 1, 'service.cgi');
+var u = (uidx > 1) ? uidx : '';
+E('b'+u+'_connect').disabled = 1;
+E('b'+u+'_disconnect').disabled = 1;
+var fom = E('t_fom');
+fom._service.value = service;
+fom._sleep.value = sleep;
+form.submit(fom, 1, 'service.cgi');
 }
-
 function wan_connect(uidx) {
-	serv('wan'+uidx+'-restart', uidx, 5);
+serv('wan'+uidx+'-restart', uidx, 5);
 }
-
 function wan_disconnect(uidx) {
-	serv('wan'+uidx+'-stop', uidx, 2);
+serv('wan'+uidx+'-stop', uidx, 2);
 }
-
 function watchdog_check(uidx) {
-	var e = E('b'+uidx+'_check');
-	e.disabled = 1;
-
-	var c = '/usr/sbin/mwwatchdog';
-	var cmd = new XmlHttp();
-	cmd.post('shell.cgi', 'action=execute&command='+escapeCGI(c.replace(/\r/g, '')));
-
-	setTimeout(
-		function() {
-			e.disabled = 0;
-		}, 15000);
+var e = E('b'+uidx+'_check');
+e.disabled = 1;
+var c = '/usr/sbin/mwwatchdog';
+var cmd = new XmlHttp();
+cmd.post('shell.cgi', 'action=execute&command='+escapeCGI(c.replace(/\r/g, '')));
+setTimeout(
+function() {
+e.disabled = 0;
+}, 15000);
 }
-
 function onRefToggle() {
-	var u;
-	ref.toggle();
-	if (!ref.running) {
-/* USB-BEGIN */
-		for (var i = 0; i < updateWWANTimers.length; i++) {
-			if (updateWWANTimers[i].running)
-				updateWWANTimers[i].stop();
-		}
-/* USB-END */
-		for (var uidx = 1; uidx <= nvram.mwan_num; uidx++) {
-			u = (uidx > 1) ? uidx : '';
-			if (nvram['wan'+u+'_status_script'] == 1) {
-				if (customStatusTimers[uidx - 1].running)
-					customStatusTimers[uidx - 1].stop();
-			}
-		}
-	}
-	else {
-/* USB-BEGIN */
-		for (var i = 0; i < updateWWANTimers.length; i++)
-			updateWWANTimers[i].toggle();
-/* USB-END */
-		for (var uidx = 1; uidx <= nvram.mwan_num; uidx++) {
-			u = (uidx > 1) ? uidx : '';
-			if (nvram['wan'+u+'_status_script'] == 1)
-				customStatusTimers[uidx - 1].toggle();
-		}
-	}
+var u;
+ref.toggle();
+if (!ref.running) {
+for (var i = 0; i < updateWWANTimers.length; i++) {
+if (updateWWANTimers[i].running)
+updateWWANTimers[i].stop();
 }
-
-/* USB-BEGIN */
+for (var uidx = 1; uidx <= nvram.mwan_num; uidx++) {
+u = (uidx > 1) ? uidx : '';
+if (nvram['wan'+u+'_status_script'] == 1) {
+if (customStatusTimers[uidx - 1].running)
+customStatusTimers[uidx - 1].stop();
+}
+}
+}
+else {
+for (var i = 0; i < updateWWANTimers.length; i++)
+updateWWANTimers[i].toggle();
+for (var uidx = 1; uidx <= nvram.mwan_num; uidx++) {
+u = (uidx > 1) ? uidx : '';
+if (nvram['wan'+u+'_status_script'] == 1)
+customStatusTimers[uidx - 1].toggle();
+}
+}
+}
 function foreach_wwan(functionToDo) {
-	for (var uidx = 1; uidx <= nvram.mwan_num; uidx++) {
-		var u = (uidx > 1) ? uidx : '';
-		var wan_proto = nvram['wan'+u+'_proto'];
-		var wan_hilink_ip = nvram['wan'+u+'_hilink_ip'];
-
-		if (wan_proto == 'lte' || wan_proto == 'ppp3g' || (wan_hilink_ip && wan_hilink_ip != '0.0.0.0'))
-			functionToDo(uidx);
-	}
+for (var uidx = 1; uidx <= nvram.mwan_num; uidx++) {
+var u = (uidx > 1) ? uidx : '';
+var wan_proto = nvram['wan'+u+'_proto'];
+var wan_hilink_ip = nvram['wan'+u+'_hilink_ip'];
+if (wan_proto == 'lte' || wan_proto == 'ppp3g' || (wan_hilink_ip && wan_hilink_ip != '0.0.0.0'))
+functionToDo(uidx);
 }
-/* USB-END */
-
+}
 function c(id, htm) {
-	E(id).cells[1].innerHTML = htm;
+E(id).cells[1].innerHTML = htm;
 }
-
-/* TOMATO64-REMOVE-BEGIN */
-function ethDescKey(ev, e) {
-	ev = ev || window.event;
-	if (((ev.which || ev.keyCode) == 13 || (ev.keyCode == 27)) && e) {
-		e.blur();
-		return false;
-	}
-	return true;
-}
-
-function editEthDesc(i) {
-	var e = E('ethdesc_'+i);
-	if (!e)
-		return false;
-
-	e.focus();
-	try {
-		e.select();
-	}
-	catch (ex) {
-	}
-	return false;
-}
-
-function ethstates() {
-	var port = etherstates.port0;
-	if (port == 'disabled')
-		return 0;
-
-	var state = [];
-	var ed = (nvram.eth_desc || '').split('%');
-	var uidx, displayIndex, code = '';
-	var portsDiv = E('ports');
-
-	if (!portsDiv._ether_ports_built) {
-		code ='<div class="section-title">Ethernet Ports State<\/div><div class="section"><table class="fields"><tr>';
-
-		for (uidx = 0; uidx <= MAX_PORT_ID; ++uidx) {
-			displayIndex = displayPortIndex(uidx);
-			code += '<td class="title indent2"><input type="text" id="ethdesc_'+displayIndex+'" maxlength="12" value="'+escapeHTML(ethDescClean(ed[displayIndex]))+'" placeholder="✏️ Edit" title="Click to edit inline" onkeydown="return ethDescKey(event, this)" onblur="saveEthDesc()" style="text-align:center;width:7em;max-width:100%;border:0;background:transparent;cursor:pointer"><\/td>';
-		}
-		code += '<td class="content"><\/td><\/tr><tr>';
-
-		for (uidx = 0; uidx <= MAX_PORT_ID; ++uidx) {
-			displayIndex = displayPortIndex(uidx);
-			code += '<td class="title indent2"><b>'+portCaption(displayIndex)+'<\/b><\/td>';
-		}
-
-		code += '<td class="content"><\/td><\/tr><tr>';
-		for (uidx = 0; uidx <= MAX_PORT_ID; ++uidx) {
-			displayIndex = displayPortIndex(uidx);
-			code += '<td class="title indent2" onclick="return editEthDesc('+displayIndex+')" title="Click to edit port name" style="cursor:pointer"><span class="eth-icon" id="ethsvg_'+displayIndex+'"><\/span><span id="ethcap_'+displayIndex+'"><\/span><\/td>';
-		}
-
-		code += '<td class="content"><\/td><\/tr><tr><td class="title indent1" colspan="'+(MAX_PORT_ID + 2)+'" style="text-align:right">&raquo; <a href="basic-network.asp">Configure ⚙️<\/a><\/td><\/tr><\/table><\/div>';
-		portsDiv.innerHTML = code;
-		portsDiv._ether_ports_built = 1;
-	}
-
-	for (uidx = 0; uidx <= MAX_PORT_ID; ++uidx) {
-		displayIndex = displayPortIndex(uidx);
-		port = etherstates['port'+displayIndex];
-		if (port === undefined) continue;
-		state = _ethstates(port);
-		var p = (state[0] || '').split('_');
-		var sp = p[1] || '';
-		var du = p[2] || '';
-		var spn = parseInt(sp, 10);
-		if (!isFinite(spn) || (spn <= 0)) spn = 0;
-		sp = ''+spn;
-		du = (du || '').toUpperCase();
-		if ((du !== 'FD') && (du !== 'HD')) du = 'HD';
-		var capText = portCaption(displayIndex);
-		var o = E('ethsvg_'+displayIndex);
-		renderEthIcon(o, sp, du, '');
-		if (o)
-			o.title = state[1] || capText;
-
-		var cap = E('ethcap_'+displayIndex);
-		if (cap)
-			cap.innerHTML = (stats.lan_desc == '1') ? (state[1] || '') : '';
-	}
-}
-
-function saveEthDesc() {
-	var i, e, v, d = [];
-	for (i = 0; i <= MAX_PORT_ID; ++i) {
-		e = E('ethdesc_'+i);
-		if (!e) continue;
-		v = ethDescClean(e.value);
-		if (e.value != v) e.value = v;
-		d.push(v);
-	}
-	d = d.join('%');
-	if ((nvram.eth_desc || '') == d)
-		return;
-
-	nvram.eth_desc = d;
-	var cmd = new XmlHttp();
-	cmd.post('shell.cgi', 'action=execute&command='+escapeCGI(('nvram set eth_desc="'+d.replace(/["\\$`]/g, '\\$&')+'"\nnvram commit').replace(/\r/g, '')));
-}
-/* TOMATO64-REMOVE-END */
-
-/* TOMATO64-BEGIN */
-
 function get_wan(port) {
-	var i, j, vlan, wan='';
-
-	for (i = 1; i <= nvram.mwan_num; i++) {
-		vlan='';
-		j = (i > 1) ? i : '';
-
-		if (nvram['wan'+j+'_ifnames'].includes('eth'+port)) {
-			if (nvram['wan'+j+'_ifnames'].includes('.')) {
-				vlan = '&nbsp;v'+nvram['wan'+j+'_ifnames'].split('.')[1];
-			}
-			wan += 'wan'+(i-1)+vlan+'<br>';
-		}
-	}
-	return wan;
+var i, j, vlan, wan='';
+for (i = 1; i <= nvram.mwan_num; i++) {
+vlan='';
+j = (i > 1) ? i : '';
+if (nvram['wan'+j+'_ifnames'].includes('eth'+port)) {
+if (nvram['wan'+j+'_ifnames'].includes('.')) {
+vlan = '&nbsp;v'+nvram['wan'+j+'_ifnames'].split('.')[1];
 }
-
+wan += 'wan'+(i-1)+vlan+'<br>';
+}
+}
+return wan;
+}
 function get_lan(port) {
-	var i, j, vlan, ifaces, index, lan='';
-
-	for (i = 0; i <= MAX_BRIDGE_ID; i++) {
-		vlan='';
-		j = (i > 0) ? i: '';
-
-		ifaces = nvram['lan'+j+'_ifnames'].split(" ");
-
-		for (index = 0; index < ifaces.length; ++index) {
-			if(ifaces[index].includes('eth'+port)) {
-				if(ifaces[index].includes('.')) {
-					vlan = '&nbsp;v'+ifaces[index].split('.')[1];
-				}
-				lan += nvram['lan'+j+'_ifname']+vlan+'<br>';
-			}
-		}
-	}
-	return lan;
+var i, j, vlan, ifaces, index, lan='';
+for (i = 0; i <= MAX_BRIDGE_ID; i++) {
+vlan='';
+j = (i > 0) ? i: '';
+ifaces = nvram['lan'+j+'_ifnames'].split(" ");
+for (index = 0; index < ifaces.length; ++index) {
+if(ifaces[index].includes('eth'+port)) {
+if(ifaces[index].includes('.')) {
+vlan = '&nbsp;v'+ifaces[index].split('.')[1];
 }
-
+lan += nvram['lan'+j+'_ifname']+vlan+'<br>';
+}
+}
+}
+return lan;
+}
 function ethstates() {
-	var port = etherstates.port0;
-	if (port == 'disabled')
-		return 0;
-
-	var state = [];
-	var p;
-	/* Devices with a lot of ports tag the table so the stylesheet can pack
-	   the columns tight enough to keep the row on the page. Give every port
-	   an equal share of the width so they spread evenly across it rather than
-	   bunching up around the longest label; it only has to be set on the
-	   first row, since the whole column follows it. */
-	var compact = PortNames.usesCompactPorts();
-	var colwidth = compact ? 'width:'+(100 / parseInt(stats.niccount, 10)).toFixed(2)+'%;' : '';
-	var code ='<div class="section-title">Ethernet Ports State<\/div><div class="section"><table class="fields'+(compact ? ' ports-compact' : '')+'"><tr>';
-	var code2 = '';
-
-	for ((nvram.lan_invert==0) ? p = 0 : p = stats.niccount - 1; (nvram.lan_invert==0) ? p <= stats.niccount - 1 : p >= 0; (nvram.lan_invert==0) ? p++ : p--) {
-		var labels = PortNames.getBothLabels(p);
-		var portLabel = '';
-		if (labels.custom) {
-			portLabel = '<small class="port-label-custom">'+escapeHTML(labels.custom)+'<\/small><br>';
-		}
-		/* Show the internal ethX port name on non-x86_64 devices */
-		var internal = 'eth'+p;
-		if (labels.hardware != internal) {
-			portLabel += '<small class="port-label-internal">'+internal+'<\/small><br>';
-		}
-		portLabel += '<b>'+labels.hardware+'<\/b>';
-		code += '<td class="title indent2" style="'+colwidth+'vertical-align:bottom">'+portLabel+'<\/td>';
-		var wan = get_wan(p);
-		var lan = get_lan(p);
-		code2 += '<td class="title indent2" style="vertical-align:top"><small class="port-wan-lan">'+wan+lan+'<\/small><\/td>';
-	}
-
-	code += '<td class="content"><\/td><\/tr><tr>';
-	for ((nvram.lan_invert==0) ? p = 0 : p = stats.niccount - 1; (nvram.lan_invert==0) ? p <= stats.niccount - 1 : p >= 0; (nvram.lan_invert==0) ? p++ : p--) {
-		port = eval('etherstates.port'+p);
-
-		state = _ethstates(port);
-
-		/* The speed text ("10000Mbps Full") is the widest thing in a column,
-		   so let it wrap when packed tight instead of setting the width */
-		code += '<td class="title indent2'+(compact ? ' port-icon' : '')+'"><img id="'+state[0]+'_'+p+'" src="'+state[0]+'.gif" alt=""><br>'+(stats.lan_desc == '1' ? (compact ? '<span class="port-speed">' : '<span style="white-space: nowrap;">')+state[1]+'</span>' : '')+'<\/td>';
-	}
-
-	code += '<\/tr><tr>'+code2;
-	code += '<td class="content"><\/td><\/tr><tr><td class="title indent1" colspan="'+(parseInt(stats.niccount, 10) + 1)+'" style="text-align:right">&raquo; <a href="admin-port-labels.asp">Port Labels<\/a> | <a href="basic-network.asp">Configure ⚙️<\/a><\/td><\/tr><\/table><\/div>';
-	E('ports').innerHTML = code;
+var port = etherstates.port0;
+if (port == 'disabled')
+return 0;
+var state = [];
+var p;
+var compact = PortNames.usesCompactPorts();
+var colwidth = compact ? 'width:'+(100 / parseInt(stats.niccount, 10)).toFixed(2)+'%;' : '';
+var code = '<div class="section-title">Ethernet Ports State</div><div class="section">';
+code += '<div class="gl-ports-hdr-legend"><div class="gl-leg-group"><span class="gl-leg-item"><span class="gl-leg-dot" style="background:#3b82f6;box-shadow:0 0 6px #3b82f6;"></span>WAN Active</span><span class="gl-leg-item"><span class="gl-leg-dot" style="background:#00e5ff;box-shadow:0 0 6px #00e5ff;"></span>LAN Active (2.5G / 1G)</span><span class="gl-leg-item"><span class="gl-leg-dot" style="background:#64748b;"></span>Unplugged</span></div><div>&raquo; <a href="admin-port-labels.asp">Port Labels</a> | <a href="basic-network.asp">Configure ⚙️</a></div></div><div class="ports-state-container">';
+for ((nvram.lan_invert==0) ? p = 0 : p = stats.niccount - 1; (nvram.lan_invert==0) ? p <= stats.niccount - 1 : p >= 0; (nvram.lan_invert==0) ? p++ : p--) {
+  var labels = PortNames.getBothLabels(p);
+  var role = labels.custom ? escapeHTML(labels.custom) : labels.hardware;
+  var eth = 'eth' + p;
+  var port = eval('etherstates.port' + p);
+  var state = _ethstates(port);
+  var spd = state[1] || 'Unplugged';
+  var iface = (get_wan(p) + get_lan(p)).replace(/<[^>]+>/g, '').trim();
+  var isUp = spd.toLowerCase().indexOf('unplugged') === -1 && spd.toLowerCase().indexOf('down') === -1 && state[0] !== 'eth_off';
+  var isWan = iface.toLowerCase().indexOf('wan') !== -1 || role.toUpperCase() === 'WAN';
+  var cls = 'gl-port-card' + (isUp ? (isWan ? ' wan' : ' active') : '');
+  var col = isUp ? (isWan ? '#3b82f6' : '#00d2ff') : '#64748b';
+  var niceSpd = spd.replace(/2500Mbps\s*Full/i, '2.5 Gbps').replace(/10000Mbps\s*Full/i, '10 Gbps').replace(/1000Mbps\s*Full/i, '1 Gbps').replace(/100Mbps\s*Full/i, '100 Mbps');
+  var isSfp = (p === 0) || role.toUpperCase().indexOf('SFP') !== -1;
+  var svg = isSfp ? '<svg width="36" height="30" viewBox="0 0 36 32" fill="none"><rect x="2" y="4" width="32" height="24" rx="4" fill="rgba(10,13,20,0.92)" stroke="'+col+'" stroke-width="2"/><rect x="7" y="10" width="22" height="12" rx="2" fill="'+(isUp?col:'#334155')+'"/><circle cx="28" cy="7" r="1.6" fill="'+(isUp?'#00e5ff':'#334155')+'"/></svg>' : '<svg width="36" height="30" viewBox="0 0 36 32" fill="none"><rect x="2" y="2" width="32" height="28" rx="5" fill="rgba(10,13,20,0.92)" stroke="'+col+'" stroke-width="2"/><path d="M9 10H27V20H22V23H14V20H9V10Z" fill="'+(isUp?col:'#334155')+'"/><circle cx="9" cy="6" r="1.8" fill="'+(isUp?'#00e5ff':'#334155')+'"/><circle cx="27" cy="6" r="1.8" fill="'+(isUp?'#10b981':'#334155')+'"/></svg>';
+  code += '<div class="'+cls+'"><div class="gl-port-name">'+eth+'</div><div class="gl-port-role">'+role+'</div><div class="gl-port-icon">'+svg+'</div><div class="gl-port-speed">'+niceSpd+'</div>'+(iface ? '<div class="gl-port-if">'+iface+'</div>' : '')+'</div>';
 }
-/* TOMATO64-END */
-
+code += '</div></div>';
+E('ports').innerHTML = code;
+}
 function anon_enable() {
-	if ((stats.anon_enable == '-1') || (stats.anon_answer == '0'))
-		E('status-anonwarn').style.display = 'block';
-	else
-		E('status-anonwarn').style.display = 'none';
+if ((stats.anon_enable == '-1') || (stats.anon_answer == '0'))
+E('status-anonwarn').style.display = 'block';
+else
+E('status-anonwarn').style.display = 'none';
 }
-
 function show() {
-	var uidx, u;
-
-	visibility();
-	ethstates();
-	anon_enable();
-	anon_update();
-
-	c('cpu', stats.cpuload);
-/* BCMARM-BEGIN */
-	c('cpupercent', stats.cpupercent);
-/* BCMARM-END */
-/* RTNPLUS-BEGIN */
-/* TOMATO64-WLTEMP-BEGIN */
-	c('wlsense', stats.wlsense);
-/* TOMATO64-WLTEMP-END */
-/* RTNPLUS-END */
-/* TOMATO64-BEGIN */
-	c('cpumhz', stats.cpumhz);
-	c('disk', stats.disk);
-/* TOMATO64-END */
-/* BCMARM-BEGIN */
-	c('temps', stats.cputemp + 'C / ' + Math.round(stats.cputemp.slice(0, -1) * 1.8 + 32) + '°F');
-/* BCMARM-END */
-	c('uptime', stats.uptime);
-	c('time', stats.time);
-	c('memory', stats.memory);
-	c('swap', stats.swap);
-	elem.display('swap', stats.swap != '');
-/* TOMATO64-REMOVE-BEGIN */
-	c('nvram_stat', scaleSize(nvstat.size - nvstat.free)+' / '+scaleSize(nvstat.size)+' <small>('+((nvstat.size - nvstat.free) / nvstat.size * 100.0).toFixed(2)+'%)<\/small><div class="progress-wrapper"><div class="progress-container"><div class="progress-bar" style="background-color:'+setColor(((nvstat.size - nvstat.free) / nvstat.size * 100.0).toFixed(2))+';width:'+((nvstat.size - nvstat.free) / nvstat.size * 100.0).toFixed(2)+'%"><\/div><\/div><\/div>');
-/* TOMATO64-REMOVE-END */
-/* IPV6-BEGIN */
-	c('ip6_duid', stats.ip6_duid);
-	elem.display('ip6_duid', stats.ip6_duid != '');
-	c('ip6_wan', stats.ip6_wan);
-	elem.display('ip6_wan', stats.ip6_wan != '');
-	c('ip6_wan_dns1', stats.ip6_wan_dns1);
-	elem.display('ip6_wan_dns1', stats.ip6_wan_dns1 != '');
-	c('ip6_wan_dns2', stats.ip6_wan_dns2);
-	elem.display('ip6_wan_dns2', stats.ip6_wan_dns2 != '');
-	for (var bridgeId = 0; bridgeId <= MAX_BRIDGE_ID; ++bridgeId) {
-		var bridgeSuffix = (bridgeId == 0) ? '' : bridgeId.toString();
-		var ip6Lan = 'ip6_lan'+bridgeSuffix;
-		c(ip6Lan, stats[ip6Lan]);
-		elem.display(ip6Lan, stats[ip6Lan] != '');
-		c(ip6Lan+'_ll', stats[ip6Lan+'_ll']);
-		elem.display(ip6Lan+'_ll', stats[ip6Lan+'_ll'] != '');
-	}
-/* IPV6-END */
-
-	for (uidx = 1; uidx <= nvram.mwan_num; ++uidx) {
-		u = (uidx > 1) ? uidx : '';
-
-		if (nvram['wan'+u+'_proto'] == 'disabled') /* disabled? */
-			elem.display('wan'+u+'-title', 'sesdiv_wan'+u, (nvram['wan'+u+'_proto'] != 'disabled'));
-
-		c('wan'+u+'ip', stats.wanip[uidx - 1]);
-		c('wan'+u+'netmask', stats.wannetmask[uidx - 1]);
-		c('wan'+u+'gateway', stats.wangateway[uidx - 1]);
-		c('wan'+u+'dns', stats.dns[uidx - 1]);
-		c('wan'+u+'status', stats.wanstatus[uidx - 1]);
-		c('wan'+u+'uptime', stats.wanuptime[uidx - 1]);
-
-		elem.display('b'+u+'_dhcpc', show_dhcpc[uidx - 1]);
-		E('b'+u+'_renew').disabled = 0;
-		E('b'+u+'_release').disabled = 0;
-		if (show_dhcpc[uidx - 1])
-			c('wan'+u+'lease', stats.wanlease[uidx - 1]);
-
-		elem.display('b'+u+'_codi', show_codi[uidx - 1]);
-		if (show_codi[uidx - 1]) {
-			E('b'+u+'_connect').disabled = (stats.wanup[uidx - 1] || (!stats.wanup[uidx - 1] && stats.wanstatus[uidx - 1].substring(3, 13) == 'Connecting'));
-			E('b'+u+'_disconnect').disabled = (!stats.wanup[uidx - 1] && stats.wanstatus[uidx - 1].substring(3, 13) != 'Connecting');
-		}
-
-		elem.display('b'+u+'_multiwan', (nvram.mwan_num > 1 && nvram.mwan_cktime > 0 && stats.wanck_pause[uidx - 1] != 1));
-		elem.display('wan'+u+'multiwan', (nvram.mwan_num > 1));
-		c('wan'+u+'multiwan', '<div class="stats_mwan1">Weight '+stats.wanweight[uidx - 1]+'<\/div><div class="stats_mwan2">Watchdog '+((nvram.mwan_cktime > 0 && stats.wanck_pause[uidx - 1] != 1) ? 'enabled, check time: '+(nvram.mwan_cktime / 60)+' minute(s)' : '<b>disabled<\/b>')+'<\/div>');
-	}
-
-	for (var uidx = 0; uidx < wl_ifaces.length; ++uidx) {
-		if (wl_sunit(uidx) < 0) {
-			/* warn against unsecured wifi */
-			if (nvram['wl'+wl_fface(uidx)+'_radio'] == '1' && wlstats[uidx].radio && nvram['wl'+wl_fface(uidx)+'_net_mode'] != 'disabled' && nvram['wl'+wl_fface(uidx)+'_security_mode'] == 'disabled' && nvram['wl'+wl_fface(uidx)+'_mode'] == 'ap')
-				E('status-wifiwarn').style.display = 'block';
-			else
-				E('status-wifiwarn').style.display = 'none';
-
-			c('radio'+uidx, (wlstats[uidx].radio ? 'Enabled' : '<b>Disabled<\/b>'));
-
-			elem.display('b_wl'+uidx+'_enable', 'b_wl'+uidx+'_disable', show_radio[uidx]);
-			if (show_radio[uidx]) {
-				E('b_wl'+uidx+'_enable').disabled = wlstats[uidx].radio;
-				E('b_wl'+uidx+'_disable').disabled = !wlstats[uidx].radio;
-			}
-			c('channel'+uidx, stats.channel[uidx]);
-			if (nphy)
-				c('nbw'+uidx, wlstats[uidx].nbw);
-
-/* BCM53XX-BEGIN */
-			c('rate'+uidx, wlstats[uidx].rate);
-			elem.display('rate'+uidx, (show_radio[uidx] && wlstats[uidx].rate));
-
-			c('interference'+uidx, stats.interference[uidx]);
-			elem.display('interference'+uidx, (wlstats[uidx].radio && stats.interference[uidx] != ''));
-/* BCM53XX-END */
-
-			if (wlstats[uidx].client) {
-				c('rssi'+uidx, wlstats[uidx].rssi || '');
-				c('noise'+uidx, wlstats[uidx].noise || '');
-				c('qual'+uidx, stats.qual[uidx] || '');
-			}
-		}
-		else {
-				/* do not display any virtual interface linked to the chip/frequency that is disabled */
-				if (!wlstats[uidx].radio) /* disabled? */
-/* TOMATO64-REMOVE-BEGIN */
-					elem.display('wl'+wl_fface(uidx)+'-title', 'sesdiv_wl_'+wl_fface(uidx), wlstats[uidx].radio);
-/* TOMATO64-REMOVE-END */
-/* TOMATO64-BEGIN */
-					elem.display('wl'+wl_sid(uidx)+'-title', 'sesdiv_wl_'+wl_sid(uidx), wlstats[uidx].radio);
-/* TOMATO64-END */
-		}
-		c('ifstatus'+uidx, wlstats[uidx].ifstatus || '');
-	}
+var uidx, u;
+visibility();
+ethstates();
+anon_enable();
+anon_update();
+c('cpu', stats.cpuload);
+c('cpupercent', stats.cpupercent);
+c('wlsense', stats.wlsense);
+c('cpumhz', stats.cpumhz);
+c('disk', stats.disk);
+c('temps', stats.cputemp + 'C / ' + Math.round(stats.cputemp.slice(0, -1) * 1.8 + 32) + '°F');
+c('uptime', stats.uptime);
+c('time', stats.time);
+c('memory', stats.memory);
+c('swap', stats.swap);
+elem.display('swap', stats.swap != '');
+c('ip6_duid', stats.ip6_duid);
+elem.display('ip6_duid', stats.ip6_duid != '');
+c('ip6_wan', stats.ip6_wan);
+elem.display('ip6_wan', stats.ip6_wan != '');
+c('ip6_wan_dns1', stats.ip6_wan_dns1);
+elem.display('ip6_wan_dns1', stats.ip6_wan_dns1 != '');
+c('ip6_wan_dns2', stats.ip6_wan_dns2);
+elem.display('ip6_wan_dns2', stats.ip6_wan_dns2 != '');
+for (var bridgeId = 0; bridgeId <= MAX_BRIDGE_ID; ++bridgeId) {
+var bridgeSuffix = (bridgeId == 0) ? '' : bridgeId.toString();
+var ip6Lan = 'ip6_lan'+bridgeSuffix;
+c(ip6Lan, stats[ip6Lan]);
+elem.display(ip6Lan, stats[ip6Lan] != '');
+c(ip6Lan+'_ll', stats[ip6Lan+'_ll']);
+elem.display(ip6Lan+'_ll', stats[ip6Lan+'_ll'] != '');
 }
-
+for (uidx = 1; uidx <= nvram.mwan_num; ++uidx) {
+u = (uidx > 1) ? uidx : '';
+if (nvram['wan'+u+'_proto'] == 'disabled') 
+elem.display('wan'+u+'-title', 'sesdiv_wan'+u, (nvram['wan'+u+'_proto'] != 'disabled'));
+c('wan'+u+'ip', stats.wanip[uidx - 1]);
+c('wan'+u+'netmask', stats.wannetmask[uidx - 1]);
+c('wan'+u+'gateway', stats.wangateway[uidx - 1]);
+c('wan'+u+'dns', stats.dns[uidx - 1]);
+c('wan'+u+'status', stats.wanstatus[uidx - 1]);
+c('wan'+u+'uptime', stats.wanuptime[uidx - 1]);
+elem.display('b'+u+'_dhcpc', show_dhcpc[uidx - 1]);
+E('b'+u+'_renew').disabled = 0;
+E('b'+u+'_release').disabled = 0;
+if (show_dhcpc[uidx - 1])
+c('wan'+u+'lease', stats.wanlease[uidx - 1]);
+elem.display('b'+u+'_codi', show_codi[uidx - 1]);
+if (show_codi[uidx - 1]) {
+E('b'+u+'_connect').disabled = (stats.wanup[uidx - 1] || (!stats.wanup[uidx - 1] && stats.wanstatus[uidx - 1].substring(3, 13) == 'Connecting'));
+E('b'+u+'_disconnect').disabled = (!stats.wanup[uidx - 1] && stats.wanstatus[uidx - 1].substring(3, 13) != 'Connecting');
+}
+elem.display('b'+u+'_multiwan', (nvram.mwan_num > 1 && nvram.mwan_cktime > 0 && stats.wanck_pause[uidx - 1] != 1));
+elem.display('wan'+u+'multiwan', (nvram.mwan_num > 1));
+c('wan'+u+'multiwan', '<div class="stats_mwan1">Weight '+stats.wanweight[uidx - 1]+'<\/div><div class="stats_mwan2">Watchdog '+((nvram.mwan_cktime > 0 && stats.wanck_pause[uidx - 1] != 1) ? 'enabled, check time: '+(nvram.mwan_cktime / 60)+' minute(s)' : '<b>disabled<\/b>')+'<\/div>');
+}
+for (var uidx = 0; uidx < wl_ifaces.length; ++uidx) {
+if (wl_sunit(uidx) < 0) {
+if (nvram['wl'+wl_fface(uidx)+'_radio'] == '1' && wlstats[uidx].radio && nvram['wl'+wl_fface(uidx)+'_net_mode'] != 'disabled' && nvram['wl'+wl_fface(uidx)+'_security_mode'] == 'disabled' && nvram['wl'+wl_fface(uidx)+'_mode'] == 'ap')
+E('status-wifiwarn').style.display = 'block';
+else
+E('status-wifiwarn').style.display = 'none';
+c('radio'+uidx, (wlstats[uidx].radio ? 'Enabled' : '<b>Disabled<\/b>'));
+elem.display('b_wl'+uidx+'_enable', 'b_wl'+uidx+'_disable', show_radio[uidx]);
+if (show_radio[uidx]) {
+E('b_wl'+uidx+'_enable').disabled = wlstats[uidx].radio;
+E('b_wl'+uidx+'_disable').disabled = !wlstats[uidx].radio;
+}
+c('channel'+uidx, stats.channel[uidx]);
+if (nphy)
+c('nbw'+uidx, wlstats[uidx].nbw);
+if (wlstats[uidx].client) {
+c('rssi'+uidx, wlstats[uidx].rssi || '');
+c('noise'+uidx, wlstats[uidx].noise || '');
+c('qual'+uidx, stats.qual[uidx] || '');
+}
+}
+else {
+if (!wlstats[uidx].radio) 
+elem.display('wl'+wl_sid(uidx)+'-title', 'sesdiv_wl_'+wl_sid(uidx), wlstats[uidx].radio);
+}
+c('ifstatus'+uidx, wlstats[uidx].ifstatus || '');
+}
+}
 function earlyInit() {
-	insOvl();
+insOvl();
 }
-
 function init() {
-	var c, u;
-	if (((c = cookie.get(cprefix+'_system_vis')) != null) && (c != '1'))
-		toggleVisibility(cprefix, 'system');
-
-	for (var uidx = 1; uidx <= nvram.mwan_num; ++uidx) {
-		u = (uidx > 1) ? uidx : '';
-		if (((c = cookie.get(cprefix+'_wan'+u+'_vis')) != null) && (c != '1'))
-			toggleVisibility(cprefix, 'wan'+u);
-	}
-
-	if (((c = cookie.get(cprefix+'_lan_vis')) != null) && (c != '1'))
-		toggleVisibility(cprefix, 'lan');
-
-	for (var uidx = 0; uidx < wl_ifaces.length; ++uidx) {
-/* TOMATO64-REMOVE-BEGIN */
-		u = wl_fface(uidx);
-/* TOMATO64-REMOVE-END */
-/* TOMATO64-BEGIN */
-		u = wl_sid(uidx);
-/* TOMATO64-END */
-		if (((c = cookie.get(cprefix+'_wl_'+u+'_vis')) != null) && (c != '1'))
-			toggleVisibility(cprefix, 'wl_'+u);
-	}
-/* USB-BEGIN */
-	foreach_wwan(function(i) {
-		if (((c = cookie.get(cprefix+'_wwan'+i+'_vis')) != null) && (c != '1'))
-			toggleVisibility(cprefix, 'wwan'+i);
-
-		E('WWANStatus'+i+'_overall').style.display = 'block';
-		updateWWANTimers[i - 1].initPage(3000, 30);
-	});
-/* USB-END */
-	for (var uidx = 1; uidx <= nvram.mwan_num; uidx++) {
-		if (!customStatusTimers[uidx - 1])
-			continue;
-
-		customStatusTimers[uidx - 1].initPage(1000, 15);
-	}
-
-	ref.initPage(1000, 5);
-
-	eventHandler();
-	show();
+var c, u;
+if (((c = cookie.get(cprefix+'_system_vis')) != null) && (c != '1'))
+toggleVisibility(cprefix, 'system');
+for (var uidx = 1; uidx <= nvram.mwan_num; ++uidx) {
+u = (uidx > 1) ? uidx : '';
+if (((c = cookie.get(cprefix+'_wan'+u+'_vis')) != null) && (c != '1'))
+toggleVisibility(cprefix, 'wan'+u);
+}
+if (((c = cookie.get(cprefix+'_lan_vis')) != null) && (c != '1'))
+toggleVisibility(cprefix, 'lan');
+for (var uidx = 0; uidx < wl_ifaces.length; ++uidx) {
+u = wl_sid(uidx);
+if (((c = cookie.get(cprefix+'_wl_'+u+'_vis')) != null) && (c != '1'))
+toggleVisibility(cprefix, 'wl_'+u);
+}
+foreach_wwan(function(i) {
+if (((c = cookie.get(cprefix+'_wwan'+i+'_vis')) != null) && (c != '1'))
+toggleVisibility(cprefix, 'wwan'+i);
+E('WWANStatus'+i+'_overall').style.display = 'block';
+updateWWANTimers[i - 1].initPage(3000, 30);
+});
+for (var uidx = 1; uidx <= nvram.mwan_num; uidx++) {
+if (!customStatusTimers[uidx - 1])
+continue;
+customStatusTimers[uidx - 1].initPage(1000, 15);
+}
+ref.initPage(1000, 5);
+eventHandler();
+show();
 }
 </script>
 </head>
-
 <body onload="init()">
 <form id="t_fom" method="post" action="tomato.cgi">
 <table id="container">
 <tr><td colspan="2" id="header">
-	<div class="title"><a href="/">Tomato64</a></div>
-	<div class="version">Version <% version(); %> on <% nv("t_model_name"); %></div>
+<div class="title"><a href="/">Tomato64</a></div>
+<div class="version">Version <% version(); %> on <% nv("t_model_name"); %></div>
 </td></tr>
 <tr id="body"><td id="navi"><script>navi()</script></td>
 <td id="content">
 <div id="ident"><% ident(); %> | <script>wikiLink();</script></div>
-
-<!-- / / / -->
-
 <input type="hidden" name="_nextpage" value="status-overview.asp">
 <input type="hidden" name="_service" value="">
 <input type="hidden" name="_nextwait" value="5">
@@ -634,304 +371,285 @@ function init() {
 <input type="hidden" name="prefix" value="">
 <input type="hidden" name="enable" value="">
 <input type="hidden" name="_wl_unit" value="">
-
-<!-- / / / -->
-
 <div style="display:none" id="status-wifiwarn">
-	<div class="section-title">!! Warning: Wifi Security Disabled !!</div>
-	<div class="section-centered"> The Wifi Radios are <b>Enabled</b> without having a <b>Wifi Password</b> set.
-	<br><b>Please make sure to <a href="basic-network.asp">Set a Wifi Password</a></b></div>
+<div class="section-title">!! Warning: Wifi Security Disabled !!</div>
+<div class="section-centered"> The Wifi Radios are <b>Enabled</b> without having a <b>Wifi Password</b> set.
+<br><b>Please make sure to <a href="basic-network.asp">Set a Wifi Password</a></b></div>
 </div>
-
 <div style="display:none" id="status-nversion"></div>
-
 <div style="display:none" id="status-anonwarn">
-	<div class="section-title">!! Attention !!</div>
-	<div class="section-centered">You did not configure <b>TomatoAnon project</b> setting.
-	<br>Please go to <a href="admin-tomatoanon.asp">TomatoAnon configuration page</a> and make a choice.</div>
+<div class="section-title">!! Attention !!</div>
+<div class="section-centered">You did not configure <b>TomatoAnon project</b> setting.
+<br>Please go to <a href="admin-tomatoanon.asp">TomatoAnon configuration page</a> and make a choice.</div>
 </div>
-
-<!-- / / / -->
-
 <div class="section-title" id="sesdiv_system-title">System <small><i><a href="javascript:toggleVisibility(cprefix,'system');" id="toggleLink-system" class="hide"><span id="sesdiv_system_showhide">(Hide)</span></a></i></small></div>
 <div class="section" id="sesdiv_system">
 <script>
-	createFieldTable('', [
-		{ title: 'Name', text: nvram.router_name },
-		{ title: 'Model', text: nvram.t_model_name },
-/* TOMATO64-REMOVE-BEGIN */
-		{ title: 'Bootloader (CFE)', text: stats.cfeversion },
-/* TOMATO64-REMOVE-END */
-		{ title: 'Chipset', text: stats.systemtype },
-/* TOMATO64-BEGIN */
-		{ title: 'CPU', text: stats.cpumodel },
-		{ title: 'CPU Cores', text: stats.cpucount },
-		{ title: 'CPU Frequency', rid: 'cpumhz', text: stats.cpumhz, hidden: (stats.cpumhz == '') },
-/* TOMATO64-END */
-/* TOMATO64-REMOVE-BEGIN */
-/* BCMARM-BEGIN */
-		{ title: 'CPU Frequency', text: stats.cpumhz, suffix: ' <small>(dual-core)<\/small>' },
-/* BCMARM-END */
-/* BCMARM-NO-BEGIN */
-		{ title: 'CPU Frequency', text: stats.cpumhz },
-/* BCMARM-NO-END */
-		{ title: 'Flash Size', text: stats.flashsize },
-/* TOMATO64-REMOVE-END */
-		null,
-		{ title: 'Time', rid: 'time', text: stats.time },
-		{ title: 'Uptime', rid: 'uptime', text: stats.uptime },
-		{ title: 'CPU Load <small>(1 / 5 / 15 mins)<\/small>', rid: 'cpu', text: stats.cpuload },
-/* BCMARM-BEGIN */
-		{ title: 'CPU Usage', rid: 'cpupercent', text: stats.cpupercent },
-/* BCMARM-END */
-		{ title: 'Used / Total RAM', rid: 'memory', text: stats.memory },
-		{ title: 'Used / Total Swap', rid: 'swap', text: stats.swap, hidden: (stats.swap == '') },
-/* TOMATO64-BEGIN */
-		{ title: 'Used / Total Disk', rid: 'disk', text: stats.disk },
-/* TOMATO64-END */
-/* TOMATO64-REMOVE-BEGIN */
-		{ title: 'Used / Total NVRAM', rid: 'nvram_stat', text: scaleSize(nvstat.size - nvstat.free)+' / '+scaleSize(nvstat.size)+' <small>('+((nvstat.size - nvstat.free) / nvstat.size * 100.0).toFixed(2)+'%)<\/small><div class="progress-wrapper"><div class="progress-container"><div class="progress-bar" style="background-color:'+setColor(((nvstat.size - nvstat.free) / nvstat.size * 100.0).toFixed(2))+';width:'+((nvstat.size - nvstat.free) / nvstat.size * 100.0).toFixed(2)+'%"><\/div><\/div><\/div>' }
-/* TOMATO64-REMOVE-END */
-/* BCMARM-BEGIN */
-/* TOMATO64-REMOVE-BEGIN */
-		,null,
-		{ title: 'CPU Temperature', rid: 'temps', text: stats.cputemp + 'C / ' + Math.round(stats.cputemp.slice(0, -1) * 1.8 + 32) + '°F' }
-/* TOMATO64-REMOVE-END */
-/* TOMATO64-BEGIN */
-		null,
-		{ title: 'CPU Temperature', rid: 'temps', text: stats.cputemp + 'C / ' + Math.round(stats.cputemp.slice(0, -1) * 1.8 + 32) + '°F', hidden: (stats.cputemp == '' || stats.cputemp == '°') }
-/* TOMATO64-END */
-/* BCMARM-END */
-/* RTNPLUS-BEGIN */
-/* BCMARM-NO-BEGIN */
-		,null
-/* BCMARM-NO-END */
-/* TOMATO64-WLTEMP-BEGIN */
-		,{ title: 'Wireless Temperature', rid: 'wlsense', text: stats.wlsense }
-/* TOMATO64-WLTEMP-END */
-/* RTNPLUS-END */
-	]);
+createFieldTable('', [
+{ title: 'Name', text: nvram.router_name },
+{ title: 'Model', text: nvram.t_model_name },
+{ title: 'Chipset', text: stats.systemtype },
+{ title: 'CPU', text: stats.cpumodel },
+{ title: 'CPU Cores', text: stats.cpucount },
+{ title: 'CPU Frequency', rid: 'cpumhz', text: stats.cpumhz, hidden: (stats.cpumhz == '') },
+null,
+{ title: 'Time', rid: 'time', text: stats.time },
+{ title: 'Uptime', rid: 'uptime', text: stats.uptime },
+{ title: 'CPU Load <small>(1 / 5 / 15 mins)<\/small>', rid: 'cpu', text: stats.cpuload },
+{ title: 'CPU Usage', rid: 'cpupercent', text: stats.cpupercent },
+{ title: 'Used / Total RAM', rid: 'memory', text: stats.memory },
+{ title: 'Used / Total Swap', rid: 'swap', text: stats.swap, hidden: (stats.swap == '') },
+{ title: 'Used / Total Disk', rid: 'disk', text: stats.disk },
+null,
+{ title: 'CPU Temperature', rid: 'temps', text: stats.cputemp + 'C / ' + Math.round(stats.cputemp.slice(0, -1) * 1.8 + 32) + '°F', hidden: (stats.cputemp == '' || stats.cputemp == '°') }
+,{ title: 'Wireless Temperature', rid: 'wlsense', text: stats.wlsense }
+]);
 </script>
 </div>
-
-<!-- / / / -->
-
 <div id="ports"></div>
-
-<!-- / / / -->
-
 <script>
-/* USB-BEGIN */
-	foreach_wwan(function(i) {
-		W('<div id="WWANStatus'+i+'_overall" style="display:none;">');
-		W('<div class="section-title" id="wwan'+i+'-title">WWAN'+(updateWWANTimers > 1 ? i : '')+' Modem Status <small><i><a href="javascript:toggleVisibility(cprefix,\'wwan'+i+'\');" id="toggleLink-wwan'+i+'" class="hide"><span id="sesdiv_wwan'+i+'_showhide">(Hide)<\/span><\/a><\/i><\/small><\/div>');
-		W('<div class="section" id="sesdiv_wwan'+i+'">');
-		W('<div id="WWANStatus'+i+'">');
-		W('<div class="fields">Please wait... Initial refresh... &nbsp; <img src="spin.svg" alt="" style="vertical-align:middle"><\/div>');
-		W('<\/div><\/div><\/div>');
-	});
-/* USB-END */
-	for (var uidx = 1; uidx <= nvram.mwan_num; ++uidx) {
-		u = (uidx > 1) ? uidx : '';
-		W('<div class="section-title" id="wan'+u+'-title">WAN'+(uidx - 1)+' <small><i><a href="javascript:toggleVisibility(cprefix,\'wan'+u+'\');" id="toggleLink-wan'+u+'" class="hide"><span id="sesdiv_wan'+u+'_showhide">(Hide)<\/span><\/a><\/i><\/small><\/div>');
-		W('<div class="section" id="sesdiv_wan'+u+'">');
-		createFieldTable('', [
-			{ title: 'MAC Address', text: nvram['wan'+u+'_hwaddr'] },
-			{ title: 'Connection Type', text: { 'dhcp':'DHCP','static':'Static IP','pppoe':'PPPoE','pptp':'PPTP','l2tp':'L2TP'
-/* USB-BEGIN */
-			                                    ,'ppp3g':'3G Modem','lte':'4G/LTE'
-/* USB-END */
-			} [nvram['wan'+u+'_proto']] || '-' },
-			{ title: 'IP Address', rid: 'wan'+u+'ip', text: stats.wanip[uidx - 1] },
-			{ title: 'Subnet Mask', rid: 'wan'+u+'netmask', text: stats.wannetmask[uidx - 1] },
-			{ title: 'Gateway', rid: 'wan'+u+'gateway', text: stats.wangateway[uidx - 1] },
-/* IPV6-BEGIN */
-			{ title: 'IPv6 DUID', rid: 'ip6_duid', text: stats.ip6_duid, hidden: (stats.ip6_duid == '') },
-			{ title: 'IPv6 Address', rid: 'ip6_wan', text: stats.ip6_wan, hidden: (stats.ip6_wan == '') },
-			{ title: 'IPv6 DNS1', rid: 'ip6_wan_dns1', text: stats.ip6_wan_dns1, hidden: (stats.ip6_wan_dns1 == '') },
-			{ title: 'IPv6 DNS2', rid: 'ip6_wan_dns2', text: stats.ip6_wan_dns2, hidden: (stats.ip6_wan_dns2 == '') },
-/* IPV6-END */
-			{ title: 'DNS', rid: 'wan'+u+'dns', text: stats.dns[uidx - 1] },
-			{ title: 'MTU', text: nvram['wan'+u+'_run_mtu'] },
-			null,
-			{ title: 'Status', rid: 'wan'+u+'status', text: stats.wanstatus[uidx - 1] },
-			{ title: 'MultiWAN Status', rid: 'wan'+u+'multiwan', text: stats.wanweight[uidx - 1] },
-			{ title: 'Connection Uptime', rid: 'wan'+u+'uptime', text: stats.wanuptime[uidx - 1] },
-			{ title: 'Remaining Lease Time', rid: 'wan'+u+'lease', text: stats.wanlease[uidx - 1], ignore: !show_dhcpc[uidx - 1] }
-/* USB-BEGIN */
-			, { text: 'Please wait... Initial refresh... &nbsp; <img src="spin.svg" alt="" style="vertical-align:middle">', rid: "WanCustomStatus"+u, ignore: !customStatusTimers[uidx - 1] }
-/* USB-END */
-		]);
-		W('<span id="b'+u+'_dhcpc" style="display:none">');
-		W('<input type="button" class="status-controls" onclick="dhcpc(\'renew\',\''+u+'\')" value="Renew" id="b'+u+'_renew"> &nbsp;');
-		W('<input type="button" class="status-controls" onclick="dhcpc(\'release\',\''+u+'\')" value="Release" id="b'+u+'_release"> &nbsp;');
-		W('<\/span>');
-		W('<span id="b'+u+'_codi" style="display:none">');
-		W('<input type="button" class="status-controls" onclick="wan_connect('+uidx+')" value="Connect" id="b'+u+'_connect"> &nbsp;');
-		W('<input type="button" class="status-controls" onclick="wan_disconnect('+uidx+')" value="Disconnect" id="b'+u+'_disconnect"> &nbsp;');
-		W('<\/span>');
-		W('<span id="b'+u+'_multiwan" style="display:none">');
-		W('<input type="button" class="status-controls" onclick="watchdog_check(\''+u+'\')" value="Force Check" id="b'+u+'_check" title="Force MultiWAN availability check">');
-		W('<\/span>');
-		W('<\/div>');
-	}
+foreach_wwan(function(i) {
+W('<div id="WWANStatus'+i+'_overall" style="display:none;">');
+W('<div class="section-title" id="wwan'+i+'-title">WWAN'+(updateWWANTimers > 1 ? i : '')+' Modem Status <small><i><a href="javascript:toggleVisibility(cprefix,\'wwan'+i+'\');" id="toggleLink-wwan'+i+'" class="hide"><span id="sesdiv_wwan'+i+'_showhide">(Hide)<\/span><\/a><\/i><\/small><\/div>');
+W('<div class="section" id="sesdiv_wwan'+i+'">');
+W('<div id="WWANStatus'+i+'">');
+W('<div class="fields">Please wait... Initial refresh... &nbsp; <img src="spin.svg" alt="" style="vertical-align:middle"><\/div>');
+W('<\/div><\/div><\/div>');
+});
+for (var uidx = 1; uidx <= nvram.mwan_num; ++uidx) {
+u = (uidx > 1) ? uidx : '';
+W('<div class="section-title" id="wan'+u+'-title">WAN'+(uidx - 1)+' <small><i><a href="javascript:toggleVisibility(cprefix,\'wan'+u+'\');" id="toggleLink-wan'+u+'" class="hide"><span id="sesdiv_wan'+u+'_showhide">(Hide)<\/span><\/a><\/i><\/small><\/div>');
+W('<div class="section" id="sesdiv_wan'+u+'">');
+createFieldTable('', [
+{ title: 'MAC Address', text: nvram['wan'+u+'_hwaddr'] },
+{ title: 'Connection Type', text: { 'dhcp':'DHCP','static':'Static IP','pppoe':'PPPoE','pptp':'PPTP','l2tp':'L2TP'
+,'ppp3g':'3G Modem','lte':'4G/LTE'
+} [nvram['wan'+u+'_proto']] || '-' },
+{ title: 'IP Address', rid: 'wan'+u+'ip', text: stats.wanip[uidx - 1] },
+{ title: 'Subnet Mask', rid: 'wan'+u+'netmask', text: stats.wannetmask[uidx - 1] },
+{ title: 'Gateway', rid: 'wan'+u+'gateway', text: stats.wangateway[uidx - 1] },
+{ title: 'IPv6 DUID', rid: 'ip6_duid', text: stats.ip6_duid, hidden: (stats.ip6_duid == '') },
+{ title: 'IPv6 Address', rid: 'ip6_wan', text: stats.ip6_wan, hidden: (stats.ip6_wan == '') },
+{ title: 'IPv6 DNS1', rid: 'ip6_wan_dns1', text: stats.ip6_wan_dns1, hidden: (stats.ip6_wan_dns1 == '') },
+{ title: 'IPv6 DNS2', rid: 'ip6_wan_dns2', text: stats.ip6_wan_dns2, hidden: (stats.ip6_wan_dns2 == '') },
+{ title: 'DNS', rid: 'wan'+u+'dns', text: stats.dns[uidx - 1] },
+{ title: 'MTU', text: nvram['wan'+u+'_run_mtu'] },
+null,
+{ title: 'Status', rid: 'wan'+u+'status', text: stats.wanstatus[uidx - 1] },
+{ title: 'MultiWAN Status', rid: 'wan'+u+'multiwan', text: stats.wanweight[uidx - 1] },
+{ title: 'Connection Uptime', rid: 'wan'+u+'uptime', text: stats.wanuptime[uidx - 1] },
+{ title: 'Remaining Lease Time', rid: 'wan'+u+'lease', text: stats.wanlease[uidx - 1], ignore: !show_dhcpc[uidx - 1] }
+, { text: 'Please wait... Initial refresh... &nbsp; <img src="spin.svg" alt="" style="vertical-align:middle">', rid: "WanCustomStatus"+u, ignore: !customStatusTimers[uidx - 1] }
+]);
+W('<span id="b'+u+'_dhcpc" style="display:none">');
+W('<input type="button" class="status-controls" onclick="dhcpc(\'renew\',\''+u+'\')" value="Renew" id="b'+u+'_renew"> &nbsp;');
+W('<input type="button" class="status-controls" onclick="dhcpc(\'release\',\''+u+'\')" value="Release" id="b'+u+'_release"> &nbsp;');
+W('<\/span>');
+W('<span id="b'+u+'_codi" style="display:none">');
+W('<input type="button" class="status-controls" onclick="wan_connect('+uidx+')" value="Connect" id="b'+u+'_connect"> &nbsp;');
+W('<input type="button" class="status-controls" onclick="wan_disconnect('+uidx+')" value="Disconnect" id="b'+u+'_disconnect"> &nbsp;');
+W('<\/span>');
+W('<span id="b'+u+'_multiwan" style="display:none">');
+W('<input type="button" class="status-controls" onclick="watchdog_check(\''+u+'\')" value="Force Check" id="b'+u+'_check" title="Force MultiWAN availability check">');
+W('<\/span>');
+W('<\/div>');
+}
 </script>
-
-<!-- / / / -->
-
 <div class="section-title" id="sesdiv_lan-title">LAN <small><i><a href="javascript:toggleVisibility(cprefix,'lan');" id="toggleLink-lan" class="hide"><span id="sesdiv_lan_showhide">(Hide)</span></a></i></small></div>
 <div class="section" id="sesdiv_lan">
 <script>
-	var s = '';
-	var t = '';
-	for (var i = 0 ; i <= MAX_BRIDGE_ID ; i++) {
-		var j = (i == 0) ? '' : i.toString();
-		if (nvram['lan'+j+'_ifname'].length > 0) {
-			var l2Only = (nvram['lan'+j+'_ipaddr'] == '0.0.0.0');
-			if (!l2Only && (nvram['lan'+j+'_proto'] == 'dhcp')) {
-				if ((!fixIP(nvram.dhcpd_startip)) || (!fixIP(nvram.dhcpd_endip))) {
-					var x = nvram['lan'+j+'_ipaddr'].split('.').splice(0, 3).join('.')+'.';
-					nvram['dhcpd'+j+'_startip'] = x + 2;
-					nvram['dhcpd'+j+'_endip'] = x + 50;
-				}
-				s += ((s.length > 0) && (s.charAt(s.length - 1) != ' ')) ? '<br>' : '';
-				s += '<b>br'+i+'<\/b> (LAN'+i+') - '+nvram['dhcpd'+j+'_startip']+' - '+nvram['dhcpd'+j+'_endip'];
-			}
-			else {
-				s += ((s.length > 0) && (s.charAt(s.length - 1) != ' ')) ? '<br>' : '';
-				s += '<b>br'+i+'<\/b> (LAN'+i+') - '+(l2Only ? 'Disabled (L2 only)' : 'Disabled');
-			}
-			t += ((t.length > 0) && (t.charAt(t.length - 1) != ' ')) ? '<br>' : '';
-			t += '<b>br'+i+'<\/b> (LAN'+i+') - ';
-			if (l2Only)
-				t += 'L2 only';
-			else {
-				t += nvram['lan'+j+'_ipaddr'];
-				if (fixIP(nvram['lan'+j+'_netmask']))
-					t += '/'+numberOfBitsOnNetMask(nvram['lan'+j+'_netmask']);
-			}
-		}
-	}
-
-	var lanFields = [
-		{ title: 'Router MAC Address', text: nvram.lan_hwaddr },
-		{ title: 'Router IP Addresses', text: t },
-		{ title: 'Gateway', text: nvram.lan_gateway, ignore: nvram.wan_proto != 'disabled' }
-	];
-/* IPV6-BEGIN */
-	for (var i = 0 ; i <= MAX_BRIDGE_ID; i++) {
-		var j = (i == 0) ? '' : i.toString();
-		var ip6Rid = 'ip6_lan'+j;
-		var ip6LlRid = ip6Rid+'_ll';
-		var ip6Address = stats[ip6Rid] || '';
-		var ip6LlAddress = stats[ip6LlRid] || '';
-		var l2Only = (nvram['lan'+j+'_ipaddr'] == '0.0.0.0');
-		var title = 'LAN'+j+' (br'+i+') IPv6';
-
-		lanFields.push({ title: title+' Address', rid: ip6Rid, text: ip6Address, hidden: (ip6Address == '') || l2Only });
-		lanFields.push({ title: title+' LL Address', rid: ip6LlRid, text: ip6LlAddress, hidden: (ip6LlAddress == '') || l2Only });
-	}
-/* IPV6-END */
-	lanFields.push(
-		{ title: 'DNS', rid: 'dns', text: nvram.wan_dns, ignore: nvram.wan_proto != 'disabled' },
-		{ title: 'DHCP', text: s }
-	);
-	createFieldTable('', lanFields);
+var s = '';
+var t = '';
+for (var i = 0 ; i <= MAX_BRIDGE_ID ; i++) {
+var j = (i == 0) ? '' : i.toString();
+if (nvram['lan'+j+'_ifname'].length > 0) {
+var l2Only = (nvram['lan'+j+'_ipaddr'] == '0.0.0.0');
+if (!l2Only && (nvram['lan'+j+'_proto'] == 'dhcp')) {
+if ((!fixIP(nvram.dhcpd_startip)) || (!fixIP(nvram.dhcpd_endip))) {
+var x = nvram['lan'+j+'_ipaddr'].split('.').splice(0, 3).join('.')+'.';
+nvram['dhcpd'+j+'_startip'] = x + 2;
+nvram['dhcpd'+j+'_endip'] = x + 50;
+}
+s += ((s.length > 0) && (s.charAt(s.length - 1) != ' ')) ? '<br>' : '';
+s += '<b>br'+i+'<\/b> (LAN'+i+') - '+nvram['dhcpd'+j+'_startip']+' - '+nvram['dhcpd'+j+'_endip'];
+}
+else {
+s += ((s.length > 0) && (s.charAt(s.length - 1) != ' ')) ? '<br>' : '';
+s += '<b>br'+i+'<\/b> (LAN'+i+') - '+(l2Only ? 'Disabled (L2 only)' : 'Disabled');
+}
+t += ((t.length > 0) && (t.charAt(t.length - 1) != ' ')) ? '<br>' : '';
+t += '<b>br'+i+'<\/b> (LAN'+i+') - ';
+if (l2Only)
+t += 'L2 only';
+else {
+t += nvram['lan'+j+'_ipaddr'];
+if (fixIP(nvram['lan'+j+'_netmask']))
+t += '/'+numberOfBitsOnNetMask(nvram['lan'+j+'_netmask']);
+}
+}
+}
+var lanFields = [
+{ title: 'Router MAC Address', text: nvram.lan_hwaddr },
+{ title: 'Router IP Addresses', text: t },
+{ title: 'Gateway', text: nvram.lan_gateway, ignore: nvram.wan_proto != 'disabled' }
+];
+for (var i = 0 ; i <= MAX_BRIDGE_ID; i++) {
+var j = (i == 0) ? '' : i.toString();
+var ip6Rid = 'ip6_lan'+j;
+var ip6LlRid = ip6Rid+'_ll';
+var ip6Address = stats[ip6Rid] || '';
+var ip6LlAddress = stats[ip6LlRid] || '';
+var l2Only = (nvram['lan'+j+'_ipaddr'] == '0.0.0.0');
+var title = 'LAN'+j+' (br'+i+') IPv6';
+lanFields.push({ title: title+' Address', rid: ip6Rid, text: ip6Address, hidden: (ip6Address == '') || l2Only });
+lanFields.push({ title: title+' LL Address', rid: ip6LlRid, text: ip6LlAddress, hidden: (ip6LlAddress == '') || l2Only });
+}
+lanFields.push(
+{ title: 'DNS', rid: 'dns', text: nvram.wan_dns, ignore: nvram.wan_proto != 'disabled' },
+{ title: 'DHCP', text: s }
+);
+createFieldTable('', lanFields);
 </script>
 </div>
-
-<!-- / / / -->
-
 <script>
-	for (var uidx = 0; uidx < wl_ifaces.length; ++uidx) {
-		u = wl_fface(uidx);
-/* TOMATO64-REMOVE-BEGIN */
-		W('<div class="section-title" id="wl'+u+'-title">Wireless');
-/* TOMATO64-REMOVE-END */
-/* TOMATO64-BEGIN */
-		var sid = wl_sid(uidx);
-		W('<div class="section-title" id="wl'+sid+'-title">Wireless');
-/* TOMATO64-END */
-		if (wl_ifaces.length > 0)
-			W(' '+wl_display_ifname(uidx));
-
-/* TOMATO64-REMOVE-BEGIN */
-		W(' <small><i><a href="javascript:toggleVisibility(cprefix,\'wl_'+u+'\');" id="toggleLink-wl_'+u+'" class="hide"><span id="sesdiv_wl_'+u+'_showhide">(Hide)<\/span><\/a><\/i><\/small>');
-		W('<\/div>');
-		W('<div class="section" id="sesdiv_wl_'+u+'">');
-/* TOMATO64-REMOVE-END */
-/* TOMATO64-BEGIN */
-		W(' <small><i><a href="javascript:toggleVisibility(cprefix,\'wl_'+sid+'\');" id="toggleLink-wl_'+sid+'" class="hide"><span id="sesdiv_wl_'+sid+'_showhide">(Hide)<\/span><\/a><\/i><\/small>');
-		W('<\/div>');
-		W('<div class="section" id="sesdiv_wl_'+sid+'">');
-/* TOMATO64-END */
-		var sec = auth[nvram['wl'+u+'_security_mode']]+'';
-		if (sec.indexOf('WPA') != -1)
-			sec += ' + '+enc[nvram['wl'+u+'_crypto']];
-
-		var wmode = wmo[nvram['wl'+u+'_mode']]+'';
-		if ((nvram['wl'+u+'_mode'] == 'ap') && (nvram['wl'+u+'_wds_enable'] * 1))
-			wmode += ' + WDS';
-
-		createFieldTable('', [
-/* BCM53XX-NO-BEGIN */
-			{ title: 'MAC Address', text: wl_ifaces[uidx][5] },
-			{ title: 'Wireless Mode', text: wl_info[uidx][0] },
-			{ title: 'Wireless Network Mode', text: wl_info[uidx][2], ignore: (wl_sunit(uidx) >= 0) },
-/* BCM53XX-NO-END */
-/* BCM53XX-BEGIN */
-			{ title: 'MAC Address', text: nvram['wl'+u+'_hwaddr'] },
-			{ title: 'Wireless Mode', text: wmode },
-			{ title: 'Wireless Network Mode', text: bgmo[nvram['wl'+u+'_net_mode']], ignore: (wl_sunit(uidx) >= 0) },
-/* BCM53XX-END */
-			{ title: 'Interface Status', rid: 'ifstatus'+uidx, text: wlstats[uidx].ifstatus },
-			{ title: 'Radio', rid: 'radio'+uidx, text: (wlstats[uidx].radio == 0) ? '<b>Disabled<\/b>' : 'Enabled', ignore: (wl_sunit(uidx) >= 0) },
-/* BCM53XX-NO-BEGIN */
-			{ title: 'SSID', text: wl_ifaces[uidx][4] },
-			{ title: 'Broadcast', text: (wl_info[uidx][5] == 1) ? 'Enabled' : '<b>Disabled<\/b>', ignore: (wl_info[uidx][0] != 'Access Point') },
-			{ title: 'Security', text: wl_info[uidx][1] },
-/* BCM53XX-NO-END */
-/* BCM53XX-BEGIN */
-			{ title: 'SSID', text: nvram['wl'+u+'_ssid'] },
-			{ title: 'Broadcast', text: (nvram['wl'+u+'_closed'] == 0) ? 'Enabled' : '<b>Disabled<\/b>', ignore: (nvram['wl'+u+'_mode'] != 'ap') },
-			{ title: 'Security', text: sec },
-/* BCM53XX-END */
-			{ title: 'Control Channel', rid: 'channel'+uidx, text: stats.channel[uidx], ignore: (wl_sunit(uidx) >= 0) },
-/* RTNPLUS-BEGIN */
-			{ title: 'Control Sideband', rid: 'ctrlsb'+uidx, text: wlstats[uidx].ctrlsb, ignore: ((!nphy) || (wl_sunit(uidx) >= 0)) },
-/* RTNPLUS-END */
-/* BCM53XX-NO-BEGIN */
-			{ title: 'Channel Width', rid: 'nbw'+uidx, text: wl_info[uidx][3], ignore: (wl_sunit(uidx) >= 0) },
-			{ title: 'QR code', rid: 'qr-code'+uidx, text: '<a href="tools-qr.asp?wl='+wl_ifaces[uidx][0]+'"><span class="qriconsvg">&nbsp;<\/span><\/a>', ignore: (wl_ifaces[uidx][8] != 'ap') },
-/* BCM53XX-NO-END */
-/* BCM53XX-BEGIN */
-			{ title: 'Channel Width', rid: 'nbw'+uidx, text: wlstats[uidx].nbw, ignore: ((!nphy) || (wl_sunit(uidx) >= 0)) },
-			{ title: 'Interference Level', rid: 'interference'+uidx, text: stats.interference[uidx], ignore: (wl_sunit(uidx) >= 0) },
-			{ title: 'Rate', rid: 'rate'+uidx, text: wlstats[uidx].rate, ignore: (wl_sunit(uidx) >= 0) },
-/* QRCODE-BEGIN */
-			{ title: 'QR code', rid: 'qr-code'+uidx, text: '<a href="tools-qr.asp?wl='+wl_unit(uidx)+(wl_sunit(uidx) >= 0 ? '.'+wl_sunit(uidx) : '')+'"><span class="qriconsvg">&nbsp;<\/span><\/a>' },
-/* QRCODE-END */
-/* BCM53XX-END */
-			{ title: 'RSSI', rid: 'rssi'+uidx, text: wlstats[uidx].rssi || '', ignore: ((!wlstats[uidx].client) || (wl_sunit(uidx) >= 0)) },
-			{ title: 'Noise', rid: 'noise'+uidx, text: wlstats[uidx].noise || '', ignore: ((!wlstats[uidx].client) || (wl_sunit(uidx) >= 0)) },
-			{ title: 'Signal Quality', rid: 'qual'+uidx, text: stats.qual[uidx] || '', ignore: ((!wlstats[uidx].client) || (wl_sunit(uidx) >= 0)) }
-		]);
-
-		W('<input type="button" class="status-controls" onclick="wlenable('+uidx+', 1)" id="b_wl'+uidx+'_enable" title="Enable temporary this WL (up to the router\'s reboot)" value="Enable" style="display:none">');
-		W('<input type="button" class="status-controls" onclick="wlenable('+uidx+', 0)" id="b_wl'+uidx+'_disable" title="Disable temporary this WL (up to the router\'s reboot)" value="Disable" style="display:none">');
-		W('<\/div>');
-	}
+for (var uidx = 0; uidx < wl_ifaces.length; ++uidx) {
+u = wl_fface(uidx);
+var sid = wl_sid(uidx);
+W('<div class="section-title" id="wl'+sid+'-title">Wireless');
+if (wl_ifaces.length > 0)
+W(' '+wl_display_ifname(uidx));
+W(' <small><i><a href="javascript:toggleVisibility(cprefix,\'wl_'+sid+'\');" id="toggleLink-wl_'+sid+'" class="hide"><span id="sesdiv_wl_'+sid+'_showhide">(Hide)<\/span><\/a><\/i><\/small>');
+W('<\/div>');
+W('<div class="section" id="sesdiv_wl_'+sid+'">');
+var sec = auth[nvram['wl'+u+'_security_mode']]+'';
+if (sec.indexOf('WPA') != -1)
+sec += ' + '+enc[nvram['wl'+u+'_crypto']];
+var wmode = wmo[nvram['wl'+u+'_mode']]+'';
+if ((nvram['wl'+u+'_mode'] == 'ap') && (nvram['wl'+u+'_wds_enable'] * 1))
+wmode += ' + WDS';
+createFieldTable('', [
+{ title: 'MAC Address', text: wl_ifaces[uidx][5] },
+{ title: 'Wireless Mode', text: wl_info[uidx][0] },
+{ title: 'Wireless Network Mode', text: wl_info[uidx][2], ignore: (wl_sunit(uidx) >= 0) },
+{ title: 'Interface Status', rid: 'ifstatus'+uidx, text: wlstats[uidx].ifstatus },
+{ title: 'Radio', rid: 'radio'+uidx, text: (wlstats[uidx].radio == 0) ? '<b>Disabled<\/b>' : 'Enabled', ignore: (wl_sunit(uidx) >= 0) },
+{ title: 'SSID', text: wl_ifaces[uidx][4] },
+{ title: 'Broadcast', text: (wl_info[uidx][5] == 1) ? 'Enabled' : '<b>Disabled<\/b>', ignore: (wl_info[uidx][0] != 'Access Point') },
+{ title: 'Security', text: wl_info[uidx][1] },
+{ title: 'Control Channel', rid: 'channel'+uidx, text: stats.channel[uidx], ignore: (wl_sunit(uidx) >= 0) },
+{ title: 'Control Sideband', rid: 'ctrlsb'+uidx, text: wlstats[uidx].ctrlsb, ignore: ((!nphy) || (wl_sunit(uidx) >= 0)) },
+{ title: 'Channel Width', rid: 'nbw'+uidx, text: wl_info[uidx][3], ignore: (wl_sunit(uidx) >= 0) },
+{ title: 'QR code', rid: 'qr-code'+uidx, text: '<a href="tools-qr.asp?wl='+wl_ifaces[uidx][0]+'"><span class="qriconsvg">&nbsp;<\/span><\/a>', ignore: (wl_ifaces[uidx][8] != 'ap') },
+{ title: 'RSSI', rid: 'rssi'+uidx, text: wlstats[uidx].rssi || '', ignore: ((!wlstats[uidx].client) || (wl_sunit(uidx) >= 0)) },
+{ title: 'Noise', rid: 'noise'+uidx, text: wlstats[uidx].noise || '', ignore: ((!wlstats[uidx].client) || (wl_sunit(uidx) >= 0)) },
+{ title: 'Signal Quality', rid: 'qual'+uidx, text: stats.qual[uidx] || '', ignore: ((!wlstats[uidx].client) || (wl_sunit(uidx) >= 0)) }
+]);
+W('<input type="button" class="status-controls" onclick="wlenable('+uidx+', 1)" id="b_wl'+uidx+'_enable" title="Enable temporary this WL (up to the router\'s reboot)" value="Enable" style="display:none">');
+W('<input type="button" class="status-controls" onclick="wlenable('+uidx+', 0)" id="b_wl'+uidx+'_disable" title="Disable temporary this WL (up to the router\'s reboot)" value="Disable" style="display:none">');
+W('<\/div>');
+}
 </script>
-
-<!-- / / / -->
-
 <div id="footer">
-	<script>genStdRefresh(1,0,'onRefToggle()');</script>
+<script>genStdRefresh(1,0,'onRefToggle()');</script>
 </div>
-
 </td></tr>
 </table>
 <script>earlyInit();</script>
 </form>
 </body>
 </html>
+<!-- GL_PORTS_STYLE -->
+<style>
+  .gl-ports-hdr-legend { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 11.5px; color: #94a3b8; margin-bottom: 13px; padding-bottom: 9px; border-bottom: 1px solid rgba(0, 210, 255, 0.14); }
+  .gl-leg-group { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .gl-leg-item { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+  .gl-leg-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .ports-state-container { display: flex; flex-wrap: wrap; gap: 10px; padding: 2px 0 6px 0; justify-content: space-between; width: 100%; }
+  .gl-port-card { background: rgba(18, 23, 34, 0.9); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 11px; padding: 13px 10px; min-width: 108px; flex: 1 1 112px; text-align: center; transition: all 0.2s ease; }
+  .gl-port-card:hover { border-color: rgba(0, 210, 255, 0.38); transform: translateY(-2px); }
+  .gl-port-card.active { background: linear-gradient(180deg, rgba(0, 210, 255, 0.14) 0%, rgba(12, 16, 24, 0.97) 100%); border-color: rgba(0, 210, 255, 0.5); box-shadow: 0 5px 16px rgba(0, 210, 255, 0.15); }
+  .gl-port-card.wan { background: linear-gradient(180deg, rgba(59, 130, 246, 0.2) 0%, rgba(12, 16, 24, 0.97) 100%); border-color: rgba(59, 130, 246, 0.55); box-shadow: 0 5px 16px rgba(59, 130, 246, 0.18); }
+  .gl-port-name { font-size: 10.5px; font-weight: 700; color: #64748b; margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .gl-port-role { font-size: 12.5px; font-weight: 700; color: #f8fafc; margin-bottom: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gl-port-icon { margin: 4px auto 8px auto; width: 40px; height: 34px; display: flex; align-items: center; justify-content: center; }
+  .gl-port-icon svg { width: 40px !important; height: 34px !important; }
+  .gl-port-speed { font-size: 11.5px; font-weight: 700; margin-top: 6px; color: #64748b; }
+  .gl-port-card.active .gl-port-speed { color: #00e5ff; }
+  .gl-port-card.wan .gl-port-speed { color: #60a5fa; }
+  .gl-port-if { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 5px; font-size: 10px; font-weight: 700; background: rgba(255,255,255,0.06); color: #94a3b8; text-transform: uppercase; }
+  .gl-port-card.active .gl-port-if { background: rgba(0, 210, 255, 0.16); color: #00e5ff; }
+  .gl-port-card.wan .gl-port-if { background: rgba(59, 130, 246, 0.24); color: #60a5fa; }
+</style>
+<!-- END_GL_PORTS_STYLE -->
+<!-- GL_LEDS_BLINK -->
+<style>
+  @keyframes gl-led-yellow {
+    0%, 100% { opacity: 1; filter: drop-shadow(0 0 4px #facc15); }
+    25% { opacity: 0.25; filter: none; }
+    50% { opacity: 1; filter: drop-shadow(0 0 5px #f59e0b); }
+    75% { opacity: 0.35; filter: none; }
+  }
+  @keyframes gl-led-red {
+    0%, 100% { opacity: 1; filter: drop-shadow(0 0 4px #ef4444); }
+    40% { opacity: 0.3; filter: none; }
+    65% { opacity: 1; filter: drop-shadow(0 0 5px #dc2626); }
+  }
+  .gl-port-card.active circle:nth-of-type(1),
+  .gl-port-card.wan circle:nth-of-type(1) {
+    fill: #facc15 !important;
+    animation: gl-led-yellow 0.85s infinite ease-in-out !important;
+  }
+  .gl-port-card.active circle:nth-of-type(2),
+  .gl-port-card.wan circle:nth-of-type(2) {
+    fill: #ef4444 !important;
+    animation: gl-led-red 1.15s infinite ease-in-out !important;
+  }
+</style>
+<!-- END_GL_LEDS_BLINK -->
+<style>
+  .gl-port-icon {
+    width: 60px !important;
+    height: 50px !important;
+    margin: 6px auto 10px auto !important;
+  }
+  .gl-port-icon svg {
+    width: 58px !important;
+    height: 48px !important;
+    min-width: 58px !important;
+    min-height: 48px !important;
+  }
+</style>
+<!-- GL_PORTS_POLISH -->
+<style>
+  .gl-port-card {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  }
+  .gl-port-card.active, .gl-port-card.wan {
+    box-shadow: 0 6px 22px rgba(0, 210, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  }
+  .gl-port-speed {
+    display: inline-block !important;
+    padding: 2px 9px !important;
+    border-radius: 12px !important;
+    font-size: 11px !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  }
+  .gl-port-card.active .gl-port-speed {
+    background: rgba(0, 229, 255, 0.12) !important;
+    border-color: rgba(0, 229, 255, 0.35) !important;
+    color: #00e5ff !important;
+  }
+  .gl-port-card.wan .gl-port-speed {
+    background: rgba(59, 130, 246, 0.15) !important;
+    border-color: rgba(59, 130, 246, 0.4) !important;
+    color: #60a5fa !important;
+  }
+  .gl-port-if {
+    display: block !important;
+    width: fit-content !important;
+    margin: 6px auto 0 auto !important;
+    letter-spacing: 0.5px !important;
+  }
+</style>
+<!-- END_GL_PORTS_POLISH -->

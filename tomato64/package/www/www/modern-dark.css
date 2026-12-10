@@ -1,0 +1,504 @@
+@import url('at.css');
+
+:root {
+  --tomato-background: #0b1120;
+  --tomato-panel-background: #131c31;
+  --tomato-container-background: #070b14;
+  --tomato-color: #e2e8f0;
+  --tomato-accent-color: #38bdf8;
+  --tomato-shadow-color: 56, 189, 248;
+  --tomato-controls-border: 1px solid #1e293b;
+  --tomato-controls-border-radius: 8px;
+  --tomato-controls-size: 22px;
+}
+
+/* Font modern și claritate */
+body, td, input, select, textarea, button {
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Antet (Header) modern cu gradient subtil */
+#header {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
+  border-bottom: 1px solid #1e293b !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4) !important;
+}
+
+#header .title {
+  font-weight: 700 !important;
+  letter-spacing: -0.3px;
+  color: #f8fafc !important;
+}
+
+#header .version {
+  color: #38bdf8 !important;
+  font-weight: 500;
+}
+
+/* Meniu lateral (Sidebar) */
+td#navi {
+  background-color: #0f172a !important;
+  border-right: 1px solid #1e293b !important;
+}
+
+td#navi a {
+  border-radius: 8px !important;
+  margin: 2px 8px !important;
+  transition: all 0.2s ease !important;
+  color: #94a3b8 !important;
+}
+
+td#navi a:hover {
+  background-color: rgba(56, 189, 248, 0.12) !important;
+  color: #38bdf8 !important;
+  transform: translateX(2px);
+}
+
+td#navi a.active {
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.2) 0%, rgba(56, 189, 248, 0.05) 100%) !important;
+  color: #38bdf8 !important;
+  border-left: 3px solid #38bdf8 !important;
+  font-weight: 600 !important;
+}
+
+td#navi a.indent1[href*=about]:hover:after {
+  content: 'Tomato64 Modern Dark 2026';
+  left: -210px;
+}
+
+/* Panouri / Carduri de conținut */
+.section-title {
+  background-color: #162038 !important;
+  color: #38bdf8 !important;
+  font-weight: 600 !important;
+  font-size: 14px !important;
+  border-radius: 10px 10px 0 0 !important;
+  border: 1px solid #1e293b !important;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.2) !important;
+  padding: 12px 16px !important;
+}
+
+.section {
+  background-color: #131c31 !important;
+  border-radius: 0 0 10px 10px !important;
+  border: 1px solid #1e293b !important;
+  border-top: none !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25) !important;
+  margin-bottom: 20px !important;
+}
+
+/* Tabele (Device List, DHCP, etc.) */
+.tomato-grid {
+  border-radius: 8px !important;
+  overflow: hidden;
+  border: 1px solid #1e293b !important;
+}
+
+.tomato-grid .header td, .tomato-grid th {
+  background-color: #1e293b !important;
+  color: #f1f5f9 !important;
+  font-weight: 600 !important;
+  text-transform: uppercase;
+  font-size: 11px !important;
+  letter-spacing: 0.5px;
+}
+
+.tomato-grid .odd td {
+  background-color: #131c31 !important;
+}
+
+.tomato-grid .even td {
+  background-color: #0f172a !important;
+}
+
+.tomato-grid .odd:hover td, .tomato-grid .even:hover td {
+  background-color: rgba(56, 189, 248, 0.08) !important;
+}
+
+/* Câmpuri Input, Select și Butoane */
+input[type="text"], input[type="password"], select, textarea {
+  background-color: #090e1a !important;
+  color: #f1f5f9 !important;
+  border: 1px solid #283548 !important;
+  border-radius: 8px !important;
+  padding: 6px 10px !important;
+  transition: border-color 0.2s, box-shadow 0.2s !important;
+}
+
+input[type="text"]:focus, input[type="password"]:focus, select:focus, textarea:focus {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15) !important;
+  outline: none !important;
+}
+
+input[type="button"], input[type="submit"], button {
+  background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%) !important;
+  color: #090e1a !important;
+  font-weight: 700 !important;
+  border: none !important;
+  border-radius: 8px !important;
+  padding: 8px 18px !important;
+  cursor: pointer !important;
+  box-shadow: 0 2px 10px rgba(56, 189, 248, 0.25) !important;
+  transition: all 0.2s ease !important;
+}
+
+input[type="button"]:hover, input[type="submit"]:hover, button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 15px rgba(56, 189, 248, 0.4) !important;
+  filter: brightness(1.08);
+}
+
+/* Grafice SVG și Log-uri */
+img[src^="rp"] {
+  filter: grayscale(1) invert(1) brightness(3) contrast(.7);
+}
+.loglevel-1 { background: #7c2d12 !important; }
+.loglevel-2 { background: #713f12 !important; }
+.loglevel-3 { background: #78350f !important; }
+.loglevel-4 { background: #701a75 !important; }
+.loglevel-5 { background: #134e4a !important; }
+.loglevel-6 { background: #164e63 !important; }
+.loglevel-7 { background: #14532d !important; }
+.loglevel-8 { background: #365314 !important; }
+
+#overlay-content {
+  background-color: #131c31 !important;
+  border: 1px solid #38bdf8 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7) !important;
+}
+
+#svg text, .svg-text, .svg-ssid { fill: #e2e8f0 !important; }
+.svg-line { stroke: #334155 !important; }
+.svg-line.a { stroke: #1e293b !important; }
+.svg-tickH { fill: #f8fafc !important; }
+.svg-textback, .svg-textback-vertical { fill: #0b1120 !important; opacity: 0.75; }
+.svg-rect { fill: #131c31 !important; }
+
+/* Fix 1: Butoanele din colțul dreapta-sus (About, Reboot, Shutdown, Logout) */
+#header button, #header a.button, .header-buttons button, #top-buttons button {
+  background: rgba(30, 41, 59, 0.85) !important;
+  color: #f1f5f9 !important;
+  border: 1px solid #334155 !important;
+  box-shadow: none !important;
+}
+
+#header button:hover, #header a.button:hover, .header-buttons button:hover, #top-buttons button:hover {
+  background: #38bdf8 !important;
+  color: #090e1a !important;
+  border-color: #38bdf8 !important;
+}
+
+/* Fix 2: Spațiere corectă pentru textele explicative de lângă câmpuri */
+select + small, input + small {
+  display: inline-block;
+  margin-left: 8px;
+}
+
+/* Fix 3: Bifele verzi să se potrivească cu accentul cyan-albastru al temei */
+input[type="checkbox"]:checked {
+  accent-color: #38bdf8 !important;
+}
+
+/* Fix 4: Corecție completă pentru butoanele din dreapta-sus (About, Reboot, Shutdown, Logout) */
+td#navi a.indent1[href^="about"],
+td#navi a.indent1[href*=":reboot"],
+td#navi a.indent1[href*=":fastreboot"],
+td#navi a.indent1[href*=":halt"],
+td#navi a.indent1[href*=":logout"] {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+  border: 1px solid #334155 !important;
+  border-radius: 8px !important;
+  height: 36px !important;
+  line-height: 36px !important;
+  max-height: 36px !important;
+  top: 12px !important;
+  margin: 0 !important;
+  padding: 0 12px 0 32px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+  transform: none !important;
+}
+
+td#navi a.indent1[href^="about"]:hover,
+td#navi a.indent1[href*=":logout"]:hover {
+  background-color: #38bdf8 !important;
+  color: #090e1a !important;
+  border-color: #38bdf8 !important;
+}
+
+td#navi a.indent1[href*=":reboot"]:hover,
+td#navi a.indent1[href*=":fastreboot"]:hover,
+td#navi a.indent1[href*=":halt"]:hover {
+  background-color: #ef4444 !important;
+  color: #ffffff !important;
+  border-color: #ef4444 !important;
+}
+
+/* Fix 5: Barele de progres CPU / RAM / Disk */
+.progress-bar, div[id^="cpu"], div[id^="ram"], div[id^="disk"] {
+  border-radius: 6px !important;
+  overflow: hidden !important;
+}
+
+/* Fix 6: Integrare porturi Ethernet în Dark Mode */
+#eth-svg img, img[src^="eth_"] {
+  border-radius: 6px !important;
+  filter: invert(0.88) hue-rotate(180deg) brightness(1.05) !important;
+}
+
+/* Fix 7: Distanțare și aliniere perfectă pentru butoanele din colțul dreapta-sus */
+td#navi a.indent1[href^="about"] {
+  right: 430px !important;
+}
+td#navi a.indent1[href*=":reboot"],
+td#navi a.indent1[href*=":fastreboot"] {
+  right: 315px !important;
+}
+td#navi a.indent1[href*=":halt"] {
+  right: 185px !important;
+}
+td#navi a.indent1[href*=":logout"] {
+  right: 75px !important;
+}
+
+/* Fix 8: Porturi Ethernet cristal (elimină efectul încețoșat/umbrit) */
+#eth-svg img, img[src^="eth_"], .eth-icon {
+  filter: contrast(1.15) brightness(1.1) !important;
+  opacity: 1 !important;
+  background-color: #1e293b !important;
+  padding: 4px !important;
+  border-radius: 6px !important;
+  border: 1px solid #334155 !important;
+}
+
+/* Mărește claritatea textelor de sub porturi (viteză și bridge) */
+#eth-svg td, #eth-svg span, #eth-svg div {
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+
+/* Fix 9: Carduri moderne individuale pentru fiecare port Ethernet */
+#eth-svg table td {
+  background-color: #0f172a !important;
+  border: 1px solid #1e293b !important;
+  border-radius: 10px !important;
+  padding: 10px 8px !important;
+  transition: transform 0.15s ease, border-color 0.15s ease !important;
+}
+
+#eth-svg table td:hover {
+  border-color: #38bdf8 !important;
+  transform: translateY(-2px);
+}
+
+/* Culori naturale, clare pentru iconițele RJ45 / SFP */
+#eth-svg img, img[src^="eth_"] {
+  filter: none !important;
+  background-color: #1e293b !important;
+  padding: 5px !important;
+  border-radius: 8px !important;
+  border: 1px solid #334155 !important;
+}
+
+/* Estompare subtilă doar pentru porturile deconectate (eth_off) */
+img[src*="eth_off"] {
+  opacity: 0.45 !important;
+}
+
+/* Fix 10: Tab-uri moderne (Bandwidth, IP Traffic, Forward, etc.) */
+ul.tabs, #tabs {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+  padding: 8px 0 12px 0 !important;
+  border-bottom: 1px solid #1e293b !important;
+  margin-bottom: 15px !important;
+}
+
+ul.tabs li, #tabs li {
+  margin: 0 !important;
+}
+
+ul.tabs a, #tabs a {
+  background-color: #0f172a !important;
+  color: #94a3b8 !important;
+  border: 1px solid #1e293b !important;
+  border-radius: 8px !important;
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  transition: all 0.2s ease !important;
+  display: inline-block !important;
+}
+
+ul.tabs a:hover, #tabs a:hover {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: #38bdf8 !important;
+}
+
+ul.tabs a.active, #tabs a.active {
+  background: linear-gradient(135deg, #0284c7 0%, #38bdf8 100%) !important;
+  color: #090e1a !important;
+  font-weight: 700 !important;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 2px 10px rgba(56, 189, 248, 0.3) !important;
+}
+
+/* Fix 11: Încadrare și claritate pentru Graficele SVG (Bandwidth & Wireless Survey) */
+embed[src*=".svg"], object[data*=".svg"], #svg, svg {
+  background-color: #0f172a !important;
+  border: 1px solid #1e293b !important;
+  border-radius: 10px !important;
+  padding: 8px !important;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* Fix 12: Menține titlul Tomato64 vizibil pe toate paginile */
+#header .title {
+  position: relative !important;
+  z-index: 10 !important;
+  line-height: 1.2 !important;
+}
+
+/* Fix 14: Suprascriere directă pe TR:HOVER (elimină complet banda albă pe orice tabel) */
+tr:hover,
+table tr:hover,
+table.tomato-grid tr:hover,
+table.bwmg tr:hover,
+.tomato-grid tr.odd:hover,
+.tomato-grid tr.even:hover {
+  background: rgba(56, 189, 248, 0.12) !important;
+  background-color: rgba(56, 189, 248, 0.12) !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+/* Păstrează header-ul tabelelor nemodificat la hover */
+table.tomato-grid tr.header:hover,
+table.bwmg tr.header:hover {
+  background: #1e293b !important;
+  background-color: #1e293b !important;
+}
+
+/* Fix 15: Logo și titlu Tomato64 în roșu aprins (Tomato Red) */
+#header .title {
+  color: #ef4444 !important;
+  text-shadow: 0 0 12px rgba(239, 68, 68, 0.35) !important;
+}
+
+#header .title::before {
+  filter: hue-rotate(140deg) saturate(2) brightness(1.1) !important;
+}
+
+/* Fix 16: Iconița Roșie (Tomato) colorată natural (roșu aprins + codiță verde) */
+#header .title {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 24 24'%3E%3Cpath fill='%23ef4444' d='M12 4.5c-4.5 0-8.5 3.1-8.5 7.8 0 4.8 3.8 8.2 8.5 8.2s8.5-3.4 8.5-8.2c0-4.7-4-7.8-8.5-7.8z'/%3E%3Cpath fill='%2322c55e' d='M12 5.5c-.6-1.8-2.2-3-4-3.2 1.2 1.2 2 2.4 2.2 3.6-1.5-.3-3-.1-4.2.7 1.6.3 3 .2 4.3-.3-.4 1-.6 2.1-.4 3.2.8-1 1.5-2 2.1-3.1.6 1.1 1.3 2.1 2.1 3.1.2-1.1 0-2.2-.4-3.2 1.3.5 2.7.6 4.3.3-1.2-.8-2.7-1-4.2-.7.2-1.2 1-2.4 2.2-3.6-1.8.2-3.4 1.4-4 3.2z'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: left center !important;
+  background-size: 24px 24px !important;
+  padding-left: 32px !important;
+}
+
+#header .title::before,
+#header .title::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* Fix 17: Readuce iconița originală Tomato64 și o colorează în roșu aprins */
+#header .title {
+  background-image: none !important;
+  padding-left: 0 !important;
+}
+
+#header .title::before {
+  display: inline-block !important;
+  content: "" !important;
+  background-color: #ef4444 !important;
+  filter: none !important;
+}
+
+/* Fix 18: Readuce iconița originală Tomato64 (content: "*") în roșu aprins */
+table#container td#header div.title {
+  padding-left: 18px !important;
+  color: #ef4444 !important;
+}
+
+table#container td#header div.title::before {
+  content: "*" !important;
+  display: inline-block !important;
+  color: #ef4444 !important;
+  background-color: transparent !important;
+  filter: none !important;
+}
+
+/* Fix 19: Roșia Tomato64 colorată în roșu aprins folosind mask-image nativ */
+table#container td#header div.title::before {
+  content: "*" !important;
+  display: inline-block !important;
+  background-color: #ef4444 !important;
+  color: transparent !important;
+}
+
+/* Fix 20: Aliniere verticală perfectă pentru logo și titlul Tomato64 */
+table#container td#header div.title {
+  top: 6px !important;
+  line-height: 44px !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+/* Fix 21: Delimitări și borduri permanent vizibile între carduri și secțiuni */
+hr,
+#content hr,
+.section hr {
+  border: 0 !important;
+  height: 1px !important;
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.35) 0%, #334155 50%, rgba(56, 189, 248, 0.15) 100%) !important;
+  margin: 18px 0 !important;
+  opacity: 1 !important;
+  display: block !important;
+}
+
+.section-title {
+  border: 1px solid #2d3d54 !important;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.35) !important;
+}
+
+.section {
+  border: 1px solid #2d3d54 !important;
+  border-top: none !important;
+}
+
+
+/* Fix stabilitate si vizibilitate tooltip About */
+table#container td#navi a.indent1[href*="about"]:hover::after,
+table#container td#navi a.indent1[href*="about"]:hover:after {
+  content: "Modern Dark UI • by oliver44" !important;
+  position: absolute !important;
+  top: 40px !important;
+  left: 0 !important;
+  right: auto !important;
+  width: max-content !important;
+  max-width: none !important;
+  height: auto !important;
+  padding: 6px 12px !important;
+  border-radius: 7px !important;
+  background: #0f172a !important;
+  color: #f8fafc !important;
+  border: 1px solid #38bdf8 !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+  white-space: nowrap !important;
+  pointer-events: none !important;
+  z-index: 99999 !important;
+  opacity: 1 !important;
+  display: block !important;
+  visibility: visible !important;
+}
