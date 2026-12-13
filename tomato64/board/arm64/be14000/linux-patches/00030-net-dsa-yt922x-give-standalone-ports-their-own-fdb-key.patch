@@ -1,0 +1,141 @@
+Subject: [PATCH] net: dsa: yt922x: give standalone ports their own FDB key
+
+A standalone YT9224 port and a port of the VLAN-unaware hardware bridge
+both used PVID 1, so they shared one FDB key. The isolation matrix lets a
+standalone port reach only the CPU, but the chip still looks up the
+destination of that port's frames among the addresses learned on the
+hardware-bridged ports. A frame to a host behind a hardware-bridged port
+finds that host's entry, hits a port the matrix forbids, and is dropped
+instead of being trapped to the CPU.
+
+This breaks every port that is bridged in software next to
+hardware-bridged ports. The members of a bond are one such case: DSA
+falls back to software bonding, the members become standalone ports, and
+a server on a bond in br0 can reach the router but not the other LAN
+hosts. Broadcasts and frames to the router itself still work, which hides
+the problem (GitHub tomato64/tomato64#113).
+
+Put standalone ports on VID 4095, which no bridge can use. Nothing is
+learned or installed under it, every unicast lookup from a standalone
+port misses, and unknown unicast is already trapped to the CPU. All ports
+are untagged members of VLAN 4095, so the CPU receives these frames as
+before. A port moves to VID 1 when it joins a VLAN-unaware bridge and
+back to 4095 when it leaves; ports of a VLAN-aware bridge keep the PVID
+the bridge gives them.
+
+Tagged frames are still looked up under their own VID, so the rule from
+"no hardware bridge while ports carry VLAN subinterfaces" stays.
+
+Not yet tested on hardware.
+---
+--- a/drivers/net/dsa/yt921x.c
++++ b/drivers/net/dsa/yt921x.c
+@@ -4182,6 +4182,8 @@
+ 	}
+ }
+ 
++static int yt922x_port_standalone(struct yt921x_priv *priv, int port);
++
+ static int yt922x_port_setup(struct yt921x_priv *priv, int port)
+ {
+ 	struct dsa_switch *ds = &priv->ds;
+@@ -4200,6 +4202,12 @@
+ 	if (res)
+ 		return res;
+ 
++	if (dsa_is_user_port(ds, port)) {
++		res = yt922x_port_standalone(priv, port);
++		if (res)
++			return res;
++	}
++
+ 	if (dsa_is_cpu_port(ds, port)) {
+ 		ctrl = ~(u32)0;
+ 		res = yt921x_reg_write(priv, YT922X_PORTn_ISOLATION(port),
+@@ -4527,6 +4535,8 @@
+ #define YT922X_FDB_PENDING	BIT(19)
+ #define YT922X_FDB_PORT		GENMASK(15, 12)
+ #define YT922X_BRIDGE_VID		1
++/* Never used by a bridge; see yt922x_port_standalone(). */
++#define YT922X_STANDALONE_VID		4095
+ 
+ struct yt922x_vlan {
+ 	u16 members;
+@@ -5099,7 +5109,11 @@
+ {
+ 	int ret;
+ 
+-	ret = yt922x_vlan_pvid_set(priv, port, enable ? 0 : YT922X_BRIDGE_VID);
++	/* Only standalone ports leave VLAN filtering: a bridged port cannot
++	 * change it, and bridge_leave detaches the port before calling here.
++	 */
++	ret = yt922x_vlan_pvid_set(priv, port,
++				   enable ? 0 : YT922X_STANDALONE_VID);
+ 	if (!ret)
+ 		ret = yt921x_reg_update_bits(priv, YT922X_VLAN_EGRESS(port),
+ 					     YT922X_VLAN_EGRESS_MODE | BIT(30),
+@@ -5116,6 +5130,41 @@
+ 	return ret;
+ }
+ 
++/* A standalone port and a port of the VLAN-unaware hardware bridge must not
++ * share an FDB key. The chip looks up a frame's destination under its VID
++ * even when the ingress port may only reach the CPU. If a standalone port
++ * used the bridge's VID, a frame to a host behind a hardware-bridged port
++ * would find that host's learned entry, hit the isolation matrix and be
++ * dropped instead of being trapped to the CPU. This happens to the members
++ * of a bond, or to any other port that is bridged in software next to
++ * hardware-bridged ports.
++ *
++ * So give standalone ports a VID that no bridge can use. Nothing is ever
++ * learned or installed under it, every unicast lookup misses, and unknown
++ * unicast is trapped to the CPU. Every port is a member of that VLAN and
++ * untagged in it, so the CPU receives these frames exactly as before.
++ *
++ * Tagged frames are still looked up under their own VID; a port with VLAN
++ * subinterfaces still keeps the whole switch out of the hardware bridge.
++ *
++ * Caller holds reg_lock.
++ */
++static int yt922x_port_standalone(struct yt921x_priv *priv, int port)
++{
++	u32 ports = GENMASK(priv->series_info->ports - 1, 0);
++	int ret;
++
++	ret = yt921x_reg_write(priv, YT922X_VLAN_MEMBERS(YT922X_STANDALONE_VID),
++			       ports);
++	if (!ret)
++		ret = yt921x_reg_write(priv,
++				       YT922X_VLAN_UNTAGGED(YT922X_STANDALONE_VID),
++				       ports);
++	if (!ret)
++		ret = yt922x_vlan_pvid_set(priv, port, YT922X_STANDALONE_VID);
++	return ret;
++}
++
+ static int yt922x_vlan_write(struct yt921x_priv *priv, u16 vid,
+ 			     const struct yt922x_vlan *vlan)
+ {
+@@ -5331,6 +5380,13 @@
+ 			yt922x_bridge_quarantine(priv, ret);
+ 			goto out;
+ 		}
++	} else {
++		/* Leave the standalone VID for the bridge's FDB key. */
++		ret = yt922x_vlan_pvid_set(priv, port, YT922X_BRIDGE_VID);
++		if (ret) {
++			yt922x_bridge_quarantine(priv, ret);
++			goto out;
++		}
+ 	}
+ 	p->yt922x_bridge = bridge.dev;
+ 	p->yt922x_stp_state = BR_STATE_DISABLED;
+@@ -5370,6 +5426,8 @@
+ 		ret = yt922x_bridge_fast_age(priv, port);
+ 	if (!ret && priv->yt922x_vlan_filtering[port])
+ 		ret = yt922x_vlan_port_mode(priv, port, false);
++	else if (!ret)
++		ret = yt922x_vlan_pvid_set(priv, port, YT922X_STANDALONE_VID);
+ 	if (ret)
+ 		yt922x_bridge_quarantine(priv, ret);
+ 	mutex_unlock(&priv->reg_lock);
