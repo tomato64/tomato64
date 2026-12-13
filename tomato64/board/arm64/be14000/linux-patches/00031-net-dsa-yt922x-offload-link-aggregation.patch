@@ -1,23 +1,31 @@
-Subject: [PATCH] net: dsa: yt922x: offload link aggregation
+Subject: [PATCH] net: dsa: yt922x: offload static link aggregation
 
 GL's YT9224 driver sets num_lag_ids but has no LAG operations, so DSA
 refuses to offload a bond ("Offloading not supported") and the members
 run as standalone ports with bonding in software. All traffic between
 the bond and the rest of the LAN then crosses the CPU.
 
-Offload hash-based LAGs, as upstream does for the YT9215. The YT9224
-layout differs from the YT9215's and comes from Motorcomm's yt92xx
-switch SDK (yt_lag.c, yt_reg_922x.h): each member port carries its group
-in its parser control register (0x210014 + 4 * port, enable bit 11,
-group in bits 14:12), each group lists its ports in LINK_AGG_GROUPn
-(0x80530 + 4 * n), and the hash selection in 0x210090 bits 7:0 applies
-to all four groups. Addresses learned on a member then point at the group.
+Offload static hash bonds (balance-xor). The YT9224 layout differs from
+the YT9215's and comes from Motorcomm's yt92xx switch SDK (yt_lag.c,
+yt_reg_922x.h): each member port carries its group in its parser control
+register (0x210014 + 4 * port, enable bit 11, group in bits 14:12), each
+group lists its ports in LINK_AGG_GROUPn (0x80530 + 4 * n), and the hash
+selection in 0x210090 bits 7:0 applies to all four groups. Addresses
+learned on a member then point at the group.
 
-On top of what upstream does:
+802.3ad is not offloaded. The switch hashes every frame bound for a
+group member, including frames the CPU tags for one member, so each
+member's LACPDUs leave on both links and LACP flaps (tested: 11-15%
+loss under load, partner states 143/135). Neither the four-byte nor the
+eight-byte CPU tag, with or without its force-destination bit, pins a
+frame to one member. An 802.3ad bond, or a team, therefore runs in
+software on standalone ports, which work since the previous patch.
+
+On top of what upstream does for the YT9215:
 
 - Implement port_lag_change. The group lists only the members that the
-  bond lets transmit, so the switch stops sending on a link that is down
-  or not yet distributing. Every member keeps its parser group.
+  bond lets transmit, so the switch stops sending on a link that is down.
+  Every member keeps its parser group.
 - Flush the group's learned entries when a member is aged, because they
   do not belong to the member port.
 - Keep members of one LAG out of each other's isolation mask.
@@ -30,11 +38,20 @@ On top of what upstream does:
 Static FDB entries on the LAG device (lag_fdb_add) are not offloaded.
 Learned entries are, and are still left out of the FDB dump.
 
-Not yet tested on hardware.
+Tested on a GL-BE14000 against a Linux bond: balance-xor layer3+4 is
+offloaded, 0% loss under load, both links carry traffic, failover works.
 ---
 --- a/drivers/net/dsa/yt921x.c
 +++ b/drivers/net/dsa/yt921x.c
-@@ -4976,19 +4976,22 @@
+@@ -20,6 +20,7 @@
+ #include <linux/of_mdio.h>
+ #include <linux/of_net.h>
+ 
++#include <net/bonding.h>
+ #include <net/dsa.h>
+ #include <linux/unaligned.h>
+ 
+@@ -4976,19 +4977,22 @@
  	return 0;
  }
  
@@ -61,7 +78,7 @@ Not yet tested on hardware.
  		if (ret)
  			return ret;
  	}
-@@ -5001,6 +5004,20 @@
+@@ -5001,6 +5005,20 @@
  	return yt921x_reg_wait(priv, YT922X_FDB_RESULT, YT922X_FDB_DONE, &done);
  }
  
@@ -82,7 +99,7 @@ Not yet tested on hardware.
  /* An isolation bit blocks an egress port. Use the matrix for STP as well:
   * non-forwarding ports cannot exchange frames with any user port, while
   * BPDUs and other control traffic can still reach the software bridge.
-@@ -5020,9 +5037,13 @@
+@@ -5020,9 +5038,13 @@
  			dsa_switch_for_each_user_port(other, &priv->ds) {
  				struct yt921x_port *q = &priv->ports[other->index];
  
@@ -97,7 +114,7 @@ Not yet tested on hardware.
  					allowed |= BIT(other->index);
  			}
  		}
-@@ -5293,8 +5314,10 @@
+@@ -5293,8 +5315,10 @@
  {
  	struct dsa_port *dp;
  
@@ -109,7 +126,7 @@ Not yet tested on hardware.
  			return true;
  
  	return false;
-@@ -5307,6 +5330,7 @@
+@@ -5307,6 +5331,7 @@
  {
  	struct yt921x_priv *priv = to_yt921x_priv(ds);
  	struct yt921x_port *p = &priv->ports[port];
@@ -117,7 +134,7 @@ Not yet tested on hardware.
  	struct dsa_port *dp;
  	u16 proto;
  	int ret = 0;
-@@ -5325,10 +5349,14 @@
+@@ -5325,10 +5350,14 @@
  	/* DSA does not inherit every bridge flag after joining. Validate the
  	 * pre-existing settings too, before opening any forwarding path.
  	 */
@@ -136,7 +153,7 @@ Not yet tested on hardware.
  		NL_SET_ERR_MSG_MOD(extack, "Unsupported YT9224 bridge port flags");
  		return -EOPNOTSUPP;
  	}
-@@ -5469,6 +5497,187 @@
+@@ -5469,6 +5498,202 @@
  	mutex_unlock(&priv->reg_lock);
  }
  
@@ -225,6 +242,21 @@ Not yet tested on hardware.
 +	if (info->tx_type != NETDEV_LAG_TX_TYPE_HASH) {
 +		NL_SET_ERR_MSG_MOD(extack,
 +				   "YT9224 can only offload a LAG with a hash TX type");
++		return -EOPNOTSUPP;
++	}
++
++	/* The switch hashes every frame bound for a group member, including
++	 * frames the CPU tags for one particular member. LACPDUs must leave
++	 * on the link they describe; spread over the group they make the
++	 * partner see each member on the wrong link, and LACP never settles.
++	 * Neither CPU tag format can pin a frame to one member, so offload
++	 * only static hash bonds, which send nothing per link. 802.3ad, and
++	 * a team that may run LACP, stay in software.
++	 */
++	if (!netif_is_bond_master(lag.dev) ||
++	    BOND_MODE((struct bonding *)netdev_priv(lag.dev)) != BOND_MODE_XOR) {
++		NL_SET_ERR_MSG_MOD(extack,
++				   "YT9224 can only offload a static (balance-xor) bond");
 +		return -EOPNOTSUPP;
 +	}
 +
@@ -324,7 +356,7 @@ Not yet tested on hardware.
  static int
  yt922x_dsa_port_pre_bridge_flags(struct dsa_switch *ds, int port,
  				 struct switchdev_brport_flags flags,
-@@ -5584,6 +5793,9 @@
+@@ -5584,6 +5809,9 @@
  	.port_bridge_leave	= yt922x_dsa_port_bridge_leave,
  	.port_stp_state_set	= yt922x_dsa_port_stp_state_set,
  	.port_fast_age		= yt922x_dsa_port_fast_age,
