@@ -377,8 +377,14 @@ static int mdu_route_add(const char *ip, mdu_route_t *route)
 	n = mdu_route_lock(ip, route);
 	if (n != 0)
 		return n;
-	/* A route from another service is never our property. */
-	if (mdu_route_conflict(ip) != 0) {
+	/* Reclaim an orphaned MDU route under the destination lock */
+	n = mdu_route_conflict(ip);
+	if (n > 0) {
+		snprintf(args, sizeof(args), "ip -4 route flush table main exact %s/32 proto 98", ip);
+		n = (mdu_eval(args, NULL) == 0) ? mdu_route_conflict(ip) : -1;
+	}
+	/* Never replace routes owned by another protocol */
+	if (n != 0) {
 		logmsg(LOG_WARNING, "%s: conflicting/unknown host route to %s", __FUNCTION__, ip);
 		mdu_route_unlock(route);
 		return -1;
