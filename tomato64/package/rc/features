@@ -153,6 +153,10 @@ ifeq ($(BR2_PACKAGE_RC_TOR),y)
 export TCONFIG_TOR=y
 endif
 
+ifeq ($(BR2_PACKAGE_RC_UPNP),y)
+export TCONFIG_UPNP=y
+endif
+
 ifeq ($(BR2_PACKAGE_RC_UPS),y)
 export TCONFIG_UPS=y
 endif

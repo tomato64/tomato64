@@ -154,7 +154,11 @@ void asp_jsdefaults(int argc, char **argv)
 static const char *chk_wan_vars[]  = { "wan_", "dr_wan_" };
 static const char *skip_wan_vars[] = { "wan_dhcp_pass", "wan_domain", "wan_hostname", "wan_speed", "wan_wins" };
 
-static const char *chk_lan_vars[]  = { "lan_", "dhcpd_", "udpxy_lan", "upnp_lan", "multicast_lan", "dr_lan_", "bwl_lan_", "dhcp_lease", "dnsmasq_pxelan" };
+static const char *chk_lan_vars[]  = { "lan_", "dhcpd_", "udpxy_lan",
+#ifdef TCONFIG_UPNP
+	"upnp_lan",
+#endif /* TCONFIG_UPNP */
+	"multicast_lan", "dr_lan_", "bwl_lan_", "dhcp_lease", "dnsmasq_pxelan" };
 static const char *skip_lan_vars[] = { "lan_hwaddr", "lan_hwnames", "lan_dhcp", "lan_gateway", "lan_state", "lan_desc", "lan_invert", "lan_access", "dhcpd_static", "dhcpd_slt", "dhcpd_dmdns", "dhcpd_lmax", "dhcpd_gwmode" };
 
 /* <% nvram("x,y,z"); %> ---> nvram = {'x': '1','y': '2','z': '3'};
@@ -307,8 +311,10 @@ list:
 					snprintf(buf, sizeof(buf), "lan%u%s", i, k + 3);
 				else if (strncmp(k, "udpxy_lan", 9) == 0)
 					snprintf(buf, sizeof(buf), "udpxy_lan%u", i);
+#ifdef TCONFIG_UPNP
 				else if (strncmp(k, "upnp_lan", 8) == 0)
 					snprintf(buf, sizeof(buf), "upnp_lan%u", i);
+#endif /* TCONFIG_UPNP */
 				else if (strncmp(k, "multicast_lan", 13) == 0)
 					snprintf(buf, sizeof(buf), "multicast_lan%u", i);
 				else if (strncmp(k, "dr_lan_", 7) == 0)

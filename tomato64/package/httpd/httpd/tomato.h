@@ -204,9 +204,11 @@ extern void wo_asp(char *path);
 /* blackhole.c */
 extern void wi_blackhole(char *url, int len, char *boundary);
 
+#ifdef TCONFIG_UPNP
 /* upnp.c */
 extern void asp_upnpinfo(int argc, char **argv);
 extern void wo_upnp(char *url);
+#endif /* TCONFIG_UPNP */
 
 /* bwm.c */
 extern void wo_statsbackup(char *url);

@@ -32,7 +32,9 @@
 extern struct nvram_tuple router_defaults[];
 extern struct nvram_tuple rstats_defaults[];
 extern struct nvram_tuple cstats_defaults[];
+#ifdef TCONFIG_UPNP
 extern struct nvram_tuple upnp_defaults[];
+#endif /* TCONFIG_UPNP */
 
 #ifdef TCONFIG_FTP
 extern struct nvram_tuple ftp_defaults[];

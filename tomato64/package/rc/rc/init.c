@@ -11045,7 +11045,9 @@ static void sysinit(void)
 #ifdef TCONFIG_SNMP
 	del_snmp_defaults(); /* remove snmp nvram values if feature is disabled! */
 #endif /* TCONFIG_SNMP */
+#ifdef TCONFIG_UPNP
 	del_upnp_defaults(); /* remove upnp nvram values if feature is disabled! */
+#endif /* TCONFIG_UPNP */
 #ifdef TCONFIG_BCMBSD
 	del_bsd_defaults(); /* remove BSD (smart connect / band steering) nvram values if feature is disabled! */
 #endif /* TCONFIG_BCMBSD */

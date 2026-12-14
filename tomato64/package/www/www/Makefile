@@ -239,6 +239,12 @@ ifneq ($(TCONFIG_NOCAT),y)
 	sed -i $(INSTALLDIR)/www/about.asp -e "/NOCAT-BEGIN/,/NOCAT-END/d"
 endif
 
+# Only include UPnP IGD and PCP when configured.
+ifneq ($(TCONFIG_UPNP),y)
+	rm -f $(INSTALLDIR)/www/forward-upnp.asp $(INSTALLDIR)/www/upnp.jsx
+	sed -i $(INSTALLDIR)/www/tomato.js -e "/UPNP-BEGIN/,/UPNP-END/d"
+endif
+
 # Only include DMZ forwarding when configured.
 ifneq ($(TCONFIG_DMZ),y)
 	rm -f $(INSTALLDIR)/www/forward-dmz.asp
@@ -1010,6 +1016,7 @@ endif
 		-e "/RTAC-BEGIN/d"	-e "/RTAC-END/d" \
 		-e "/RTAC-NO-BEGIN/d"	-e "/RTAC-NO-END/d" \
 		-e "/PROXY-BEGIN/d"	-e "/PROXY-END/d" \
+		-e "/UPNP-BEGIN/d"	-e "/UPNP-END/d" \
 		-e "/TFTP-BEGIN/d"	-e "/TFTP-END/d" \
 		-e "/WIREGUARD-BEGIN/d"	-e "/WIREGUARD-END/d" \
 		-e "/DDNS4CLS-BEGIN/d"	-e "/DDNS4CLS-END/d" \

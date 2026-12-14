@@ -1341,8 +1341,10 @@ void start_wan_done(char *wan_ifname, char *prefix)
 #endif
 		}
 
+#ifdef TCONFIG_UPNP
 		stop_upnp();
 		start_upnp();
+#endif /* TCONFIG_UPNP */
 		start_bwlimit();
 	} /* is_primary */
 
@@ -1360,12 +1362,14 @@ void stop_wan_if(char *prefix)
 
 	char tmp[100];
 
+#ifdef TCONFIG_UPNP
 	int mwan_num = mwan_active_num();
 
 	if ((strcmp(prefix, "wan") == 0) && (mwan_num <= 1)) { /* check for "wan" prefix AND zero/one active wan */
 		stop_upnp();
 		logmsg(LOG_DEBUG, "*** %s: stop miniupnp (Case: Single-WAN)", __FUNCTION__);
 	}
+#endif /* TCONFIG_UPNP */
 
 	mwan_table_del(prefix);
 
@@ -1444,7 +1448,9 @@ void stop_wan(void)
 	stop_tinc();
 #endif
 	stop_bwlimit();
+#ifdef TCONFIG_UPNP
 	stop_upnp(); /* miniupnp - case: stop always (x wan(s)/restart) */
+#endif /* TCONFIG_UPNP */
 
 #ifdef TCONFIG_OPENVPN
 	stop_ovpn_all();

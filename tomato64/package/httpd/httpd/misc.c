@@ -269,7 +269,9 @@ void asp_psup(int argc, char **argv)
 		/* always */
 		web_printf("\n%sdropbear%s%d%s", isup, c, pidof("dropbear") > 0, e);
 		web_printf("%stelnetd%s%d%s", isup, c, pidof("telnetd") > 0, e);
+#ifdef TCONFIG_UPNP
 		web_printf("%sminiupnpd%s%d%s", isup, c, pidof("miniupnpd") > 0, e);
+#endif /* TCONFIG_UPNP */
 		web_printf("%sdnsmasq%s%d%s", isup, c, pidof("dnsmasq") > 0, e);
 		web_printf("%sqos%s%d%s", isup, c, qos_status(), e);
 		web_printf("%sbwl%s%d%s", isup, c, bwlimit_status(), e);

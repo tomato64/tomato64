@@ -824,8 +824,10 @@ int dhcp6c_state_main(int argc, char **argv)
 		start_dnsmasq();
 		stop_httpd();
 		start_httpd();
+#ifdef TCONFIG_UPNP
 		stop_upnp();
 		start_upnp();
+#endif /* TCONFIG_UPNP */
 		start_arpbind(); /* refresh static IPv6 neighbor bindings with the new prefix */
 		file_unlock(lock);
 	}

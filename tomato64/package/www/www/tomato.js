@@ -2688,7 +2688,9 @@ function navi() {
 /* IPV6-END */
 			['DMZ',				'dmz.asp'],
 			['Triggered',			'triggered.asp'],
+/* UPNP-BEGIN */
 			['UPnP IGD & PCP',		'upnp.asp'],
+/* UPNP-END */
 		]],
 		['<span class="arrow">›</span> QoS',				'qos', 0, [
 			['Basic Settings',		'settings.asp'],

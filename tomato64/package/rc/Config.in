@@ -25,7 +25,6 @@ menuconfig BR2_PACKAGE_RC
 	select BR2_PACKAGE_IPROUTE2
 	select BR2_PACKAGE_IPTABLES
 	select BR2_PACKAGE_JQ
-	select BR2_PACKAGE_MINIUPNPD
 	select BR2_PACKAGE_NDPI
 	select BR2_PACKAGE_BRIDGE_UTILS
 	select BR2_PACKAGE_HOTPLUG2
@@ -428,6 +427,14 @@ config BR2_PACKAGE_RC_TOR
 	bool "Enable Tor"
 	default y
 	select BR2_PACKAGE_TOR
+
+config BR2_PACKAGE_RC_UPNP
+	bool "Enable UPnP IGD, NAT-PMP and PCP"
+	default y
+	select BR2_PACKAGE_MINIUPNPD
+	help
+	  miniupnpd: UPnP IGD, NAT-PMP and PCP port mapping for LAN
+	  clients.
 
 config BR2_PACKAGE_RC_USB
 	bool "Enable USB"

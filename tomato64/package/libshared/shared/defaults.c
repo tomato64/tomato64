@@ -120,6 +120,7 @@ struct nvram_tuple snmp_defaults[] = {
 };
 #endif /* TCONFIG_SNMP */
 
+#ifdef TCONFIG_UPNP
 #define BRIDGE_BLOCK_UPNP(i) \
 	{ "upnp_lan" #i,		""				},
 
@@ -180,6 +181,7 @@ struct nvram_tuple upnp_defaults[] = {
 #endif
 	{ NULL, NULL }
 };
+#endif /* TCONFIG_UPNP */
 
 #ifdef TCONFIG_BCMBSD
 struct nvram_tuple bsd_defaults[] = {
@@ -1404,9 +1406,11 @@ struct nvram_tuple router_defaults[] = {
 	{ "dmz_ra",			"1"				},
 #endif /* TCONFIG_DMZ */
 
+#ifdef TCONFIG_UPNP
 /* forward-upnp */
 	{ "upnp_enable",		"0"				},
 	/* all other upnp_xyz variables, see upnp_defaults */
+#endif
 
 /* qos */
 	{ "qos_enable",			"0"				},
