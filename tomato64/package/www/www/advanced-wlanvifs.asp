@@ -17,7 +17,7 @@
 <script src="tomato.js?r=@GIT_HASH@"></script>
 <script src="md5.js?r=@GIT_HASH@"></script>
 <script src="interfaces.js?r=@GIT_HASH@"></script>
-<script src="wireless.js?r=@GIT_HASH@"></script>
+<script src="wireless.js?r=@GIT_HASH@&scan=4"></script>
 <script src="wireless.jsx?_http_id=<% nv(http_id); %>"></script>
 <!-- BCMARM-BEGIN -->
 <script>
@@ -28,7 +28,7 @@ var lastjiffiestotal = 0, lastjiffiesidle = 0, lastjiffiesusage = 100;
 
 <script>
 
-//	<% nvram("wl_auth,wl_auth_mode,wl_ap_isolate,wl_bss_enabled,wl_channel,wl_closed,wl_corerev,wl_crypto,wl_hwaddr,wl_ifname,wl_key,wl_key1,wl_key2,wl_key3,wl_key4,wl_lazywds,wl_mode,wl_nband,wl_nbw_cap,wl_nctrlsb,wl_net_mode,wl_passphrase,wl_phytype,wl_radio,wl_radius_ipaddr,wl_radius_key,wl_radius_port,wl_security_mode,wl_ssid,wl_vifs,wl_wds,wl_wds_enable,wl_wep_bit,wl_wpa_gtk_rekey,wl_wpa_psk,wl_bss_maxassoc,wl_wme,lan_ifname,lan_ifnames,t_features,wl_macmode,wl_maclist");%>
+//	<% nvram("wl_auth,wl_auth_mode,wl_ap_isolate,wl_bss_enabled,wl_channel,wl_clap_hwaddr,wl_closed,wl_corerev,wl_crypto,wl_hwaddr,wl_ifname,wl_key,wl_key1,wl_key2,wl_key3,wl_key4,wl_lazywds,wl_mode,wl_nband,wl_nbw_cap,wl_nctrlsb,wl_net_mode,wl_passphrase,wl_phytype,wl_radio,wl_radius_ipaddr,wl_radius_key,wl_radius_port,wl_security_mode,wl_ssid,wl_vifs,wl_wds,wl_wds_enable,wl_wep_bit,wl_wpa_gtk_rekey,wl_wpa_psk,wl_bss_maxassoc,wl_wme,lan_ifname,lan_ifnames,t_features,wl_macmode,wl_maclist");%>
 
 var cprefix = 'advanced_wlanvifs';
 var vifs_possible = [];
@@ -118,7 +118,7 @@ wlg.populate = function() {
 			if (typeof(vifs_defined[uidx][0]) == 'undefined')
 				continue;
 
-			var wmode = (((vifs_defined[uidx][7]) == 'ap') && ((nvram['wl'+u+'_wds_enable']) == '1')) ? 'apwds': (vifs_defined[uidx][7]);
+			var wmode = vifs_defined[uidx][7];
 			this.insertData(-1, [
 				vifs_defined[uidx][0],
 				vifs_defined[uidx][4],
@@ -164,7 +164,6 @@ REMOVE-END */
 		var p = 'lan'+(i ? i : '')+'_ifname';
 		f[4].options[i].disabled = ((nvram[p] || '').length < 1);
 	}
-
 	f[4].value = bridgeNone;
 	f[5].selectedIndex = 0;
 	ferror.clearAll(fields.getAll(this.newEditor));
@@ -181,7 +180,7 @@ wlg.dataToView = function(data) {
 	return ([escapeHTML(''+ifname),(data[1] == 1) ? '&#x2b50' : '',
 	                 data[2] ? escapeHTML(''+data[2]) : '<small><i>(unset)<\/i><\/small>',
 	                 wmo[data[3]] || '<small><i>(unset)<\/i><\/small>',
-	                 bridgeNames[data[4]],
+	                 data[3] == 'sta' ? '&mdash;' : bridgeNames[data[4]],
 	                 macmode[data[5]] || macmode[nvram['wl'+data[0].toString()+'_macmode']]
 	       ]);
 }
@@ -210,6 +209,7 @@ wlg.onDelete = function() {
 
 	this.disableNewEditor(false);
 	this.resetNewEditor();
+	refreshVifTabs();
 }
 
 wlg.onCancel = function() {
@@ -350,6 +350,7 @@ wlg.verifyFields = function(row, quiet) {
 		var p = 'lan'+(i ? i : '')+'_ifname';
 		f[4].options[i].disabled = ((nvram[p] || '').length < 1);
 	}
+	f[4].style.visibility = f[3].value == 'sta' ? 'hidden' : '';
 
 	if (f[0].value.indexOf('.') < 0) {
 /* REMOVE-BEGIN
@@ -390,10 +391,19 @@ function definedVIFidx(vif) {
 	return -1;
 }
 
+function refreshVifTabs() {
+	for (var i = 1; i < tabs.length; ++i) {
+		var u = tabs[i][0];
+		E(u).parentNode.style.display = definedVIFidx(u) >= 0 && E('_f_wl'+u+'_radio').checked ? '' : 'none';
+	}
+}
+
 function tabSelect(name) {
 	if (wlg.isEditing())
 		return;
 
+	refreshVifTabs();
+	if (!E(name) || E(name).parentNode.style.display == 'none') name = 'overview';
 	tgHideIcons();
 	tabHigh(name);
 
@@ -556,6 +566,8 @@ function post_pre_submit_form(s) {
 }
 
 function verifyFields(focused, quiet) {
+	defaultWdsPolicy(focused);
+	refreshVifTabs();
 	var i;
 	var ok = 1;
 	var a, b, c, d, e;
@@ -711,6 +723,8 @@ REMOVE-END */
 			case 'sta':
 				wl_vis[vidx]._f_wl_bcast = 0;
 				if (u.toString().indexOf('.') < 0) {
+					E('_wl'+u+'_net_mode').value = 'mixed';
+					wl_vis[vidx]._wl_net_mode = 0;
 					wl_vis[vidx]._wl_channel = 0;
 					wl_vis[vidx]._wl_nbw_cap = 0;
 				}
@@ -720,6 +734,17 @@ REMOVE-END */
 			break;
 		}
 
+		scanNetworkState(u);
+/* RTNPLUS-BEGIN */
+		a = E('_f_wl'+u+'_clap_hwaddr');
+		a.disabled = !E('_f_wl'+u+'_radio').checked || !/^(sta|wet|psta)$/.test(wmode);
+		PR(a).style.display = /^(sta|wet|psta)$/.test(wmode) ? 'table-row' : 'none';
+/* RTNPLUS-END */
+/* RTNPLUS-NO-BEGIN */
+		a = E('_wl'+u+'_security_mode');
+		for (i = 2; i <= 5; ++i) a.options[i].disabled = wmode == 'sta';
+		if (wmode == 'sta' && /^(wpa|wpa2)_/.test(a.value)) a.value = a.value.replace(/^wpa2?_/, 'wpaX_');
+/* RTNPLUS-NO-END */
 		sm2 = E('_wl'+u+'_security_mode').value;
 		switch (sm2) {
 			case 'disabled':
@@ -855,6 +880,11 @@ REMOVE-END */
 
 		wmode = E('_f_wl'+u+'_mode').value;
 		sm2 = E('_wl'+u+'_security_mode').value;
+/* RTNPLUS-BEGIN */
+		a = E('_f_wl'+u+'_clap_hwaddr');
+		ferror.clear(a);
+		if (!a.disabled && a.value && !v_mac(a, quiet || !ok)) ok = 0;
+/* RTNPLUS-END */
 
 		/* --- N standard does not support WPA+TKIP --- */
 		if (u.toString().indexOf('.') < 0) {
@@ -969,7 +999,8 @@ REMOVE-END */
 		}
 
 		/* length */
-		a = [['_ssid', 1], ['_radius_key', 1]];
+		if (wl_vis[vidx]._wl_ssid && !v_ssid(E('_wl'+u+'_ssid'), quiet || !ok)) ok = 0;
+		a = [['_radius_key', 1]];
 		for (i = a.length - 1; i >= 0; --i) {
 			v = a[i];
 			if ((wl_vis[vidx]['_wl'+v[0]]) && (!v_length('_wl'+u+v[0], quiet || !ok, v[1], E('_wl'+u+v[0]).maxlength)))
@@ -1027,6 +1058,8 @@ REMOVE-END */
 				vifs_defined[w][12] = focused.value;
 		}
 	}
+
+	if (wirelessScan) scanNetworkState(wirelessScan.unit);
 
 	return ok;
 }
@@ -1100,7 +1133,7 @@ REMOVE-END */
 			continue;
 		}
 
-		if (vifs_defined[vif][11]*1 != bridgeNone) {
+		if (E('_f_wl'+u+'_mode').value != 'sta' && vifs_defined[vif][11]*1 != bridgeNone) {
 			var x = (vifs_defined[vif][11] == '0') ? '' : vifs_defined[vif][11].toString();
 			fom['lan'+x+'_ifnames'].value += ' '+vifs_defined[vif][1];
 			fom['lan'+x+'_ifnames'].value = fom['lan'+x+'_ifnames'].value.trim();
@@ -1127,6 +1160,9 @@ REMOVE-END */
 		wmode = E('_f_wl'+u+'_mode').value;
 		sm2 = E('_wl'+u+'_security_mode').value;
 		wradio = E('_f_wl'+u+'_radio').checked;
+/* RTNPLUS-BEGIN */
+		E('_wl'+u+'_clap_hwaddr').value = /^(sta|wet|psta)$/.test(wmode) ? E('_f_wl'+u+'_clap_hwaddr').value : '';
+/* RTNPLUS-END */
 
 		/* Also clear disabled inputs: the VIF pre-submit stage reads them. */
 		if (sm2 == 'disabled') {
@@ -1197,6 +1233,11 @@ REMOVE-END */
 
 /* primary VIF */
 		if (u.indexOf('.') < 0) {
+			if (/^(sta|wet|psta)$/.test(wmode)) {
+				E('_wl'+u+'_net_mode').value = 'mixed';
+				E('_wl'+u+'_channel').value = '0';
+				E('_wl'+u+'_net_mode').disabled = E('_wl'+u+'_channel').disabled = false;
+			}
 			E('_wl'+u+'_nreqd').value = 0;
 			E('_wl'+u+'_gmode').value = 1;
 			E('_wl'+u+'_nmode').value = 0;
@@ -1347,7 +1388,6 @@ function earlyInit() {
 		}
 	}
 
-	W('<style>\n');
 	for (var uidx in vifs_defined) {
 		if (typeof(vifs_defined[uidx][0]) == 'undefined')
 			continue;
@@ -1355,8 +1395,6 @@ function earlyInit() {
 		var total = vifs_defined[uidx][10] * 1;
 		if (isNaN(total))
 			continue;
-
-		W('#spin'+vifs_defined[uidx][2]+', \n');
 
 		for (var i = 0; i < total; ++i) {
 			var u = vifs_defined[uidx][2].toString();
@@ -1368,8 +1406,6 @@ function earlyInit() {
 			tabs.push([t, w]);
 		}
 	}
-
-	W('#spin {\ndisplay:none;\nvertical-align:middle;\n}\n<\/style>\n');
 }
 
 function init() {
@@ -1512,6 +1548,9 @@ for (var i = 0; i <= MAX_BRIDGE_ID; ++i) {
 				W('<input type="hidden" id="_wl'+u+'_radio" name="wl'+u+'_radio">');
 				W('<input type="hidden" id="_wl'+u+'_ap_isolate" name="wl'+u+'_ap_isolate">');
 				W('<input type="hidden" id="_wl'+u+'_mode" name="wl'+u+'_mode">');
+/* RTNPLUS-BEGIN */
+				W('<input type="hidden" id="_wl'+u+'_clap_hwaddr" name="wl'+u+'_clap_hwaddr">');
+/* RTNPLUS-END */
 				W('<input type="hidden" id="_wl'+u+'_closed" name="wl'+u+'_closed">');
 				W('<input type="hidden" id="_wl'+u+'_key" name="wl'+u+'_key">');
 				W('<input type="hidden" id="_wl'+u+'_akm" name="wl'+u+'_akm">');
@@ -1544,7 +1583,7 @@ for (var i = 0; i <= MAX_BRIDGE_ID; ++i) {
 /* common to all VIFs */
 				var f = [];
 				f.push (
-					{ title: 'Enable Interface', name: 'f_wl'+u+'_radio', type: 'checkbox', value: (nvram['wl'+u+'_radio'] == '1' && nvram['wl'+u+'_net_mode'] != 'disabled') },
+					{ title: 'Enable', name: 'f_wl'+u+'_radio', type: 'checkbox', value: (nvram['wl'+u+'_radio'] == '1' && nvram['wl'+u+'_net_mode'] != 'disabled') },
 					{ title: 'AP Isolation', name: 'f_wl'+u+'_ap_isolate', type: 'checkbox', value: nvram['wl'+u+'_ap_isolate'] == '1' },
 					{ title: 'MAC Address', text: '<a href="advanced-mac.asp">'+(nvram['wl'+u+'_hwaddr'] || mac_null)+'<\/a>'+' &nbsp; <b id="wl'+u+'_hwaddr_msg" style="display:none"><small>(warning: WL driver reports BSSID <a href="advanced-mac.asp">'+((typeof(wl_ifaces[wl_ifidxx(u)]) != 'undefined') ? wl_ifaces[wl_ifidxx(u)][9] : '')+'<\/a>)<\/small><\/b>' },
 					{ title: 'Wireless Mode', name: 'f_wl'+u+'_mode', type: 'select', options: wl_modes_available, value: (nvram['wl'+u+'_mode'] == 'ap' && nvram['wl'+u+'_wds_enable'] == '1') ? 'apwds' : nvram['wl'+u+'_mode'], suffix: ' &nbsp; <b id="wl'+u+'_mode_msg" style="display:none"><small>(note: you might wish to cross-check settings later on <a href="basic-network.asp">Basic/Network<\/a>)<\/small><\/b>' }
@@ -1559,7 +1598,7 @@ for (var i = 0; i <= MAX_BRIDGE_ID; ++i) {
 /* TOMATO64-BEGIN */
 						{ title: 'Radio Band', name: 'f_wl'+u+'_nband', type: 'select', options: bands[uidx], value: ((nvram['wl'+u+'_nband'] || '0') == '0') ? (bands[uidx][0] ? bands[uidx][0][0] : '0') : nvram['wl'+u+'_nband'] },
 /* TOMATO64-END */
-						{ title: 'Wireless Network Mode', name: 'wl'+u+'_net_mode', type: 'select', value: (nvram['wl'+u+'_net_mode'] == 'disabled') ? 'mixed' : nvram['wl'+u+'_net_mode'], options: [], prefix: '<span id="__wl'+u+'_net_mode">', suffix: '<\/span>' }
+						{ title: 'Wireless Network Mode', indent: 2, name: 'wl'+u+'_net_mode', type: 'select', value: (nvram['wl'+u+'_net_mode'] == 'disabled') ? 'mixed' : nvram['wl'+u+'_net_mode'], options: [], prefix: '<span id="__wl'+u+'_net_mode">', suffix: '<\/span>' }
 					);
 				}
 
@@ -1567,16 +1606,20 @@ for (var i = 0; i <= MAX_BRIDGE_ID; ++i) {
 					nvram['wl'+u+'_closed'] = '0';
 
 				f.push (
-					{ title: 'SSID', name: 'wl'+u+'_ssid', type: 'text', maxlen: 32, size: 34, value: nvram['wl'+u+'_ssid'] },
-					{ title: 'Broadcast', indent: 2, name: 'f_wl'+u+'_bcast', type: 'checkbox', value: nvram['wl'+u+'_closed'] == '0' }
+					{ title: 'Broadcast SSID', indent: 2, name: 'f_wl'+u+'_bcast', type: 'checkbox', value: nvram['wl'+u+'_closed'] == '0' },
+					{ title: 'SSID', indent: 2, name: 'wl'+u+'_ssid', type: 'text', maxlen: 32, size: 34, attrib: 'oninput="scanNetworkState(\''+u+'\')"', value: nvram['wl'+u+'_ssid'], prefix: '<span style="display:inline-block;position:relative;vertical-align:middle">', suffix: scanNetworkControls(u, false) }
 				);
+
+/* RTNPLUS-BEGIN */
+				f.push({ title: 'BSSID lock', indent: 2, name: 'f_wl'+u+'_clap_hwaddr', type: 'text', maxlen: 17, size: 20, value: nvram['wl'+u+'_clap_hwaddr'] || '', prefix: '<span style="display:inline-block;position:relative;vertical-align:middle">', suffix: scanNetworkControls(u, true) });
+/* RTNPLUS-END */
 
 /* only if primary VIF */
 				if (u.toString().indexOf('.') < 0) {
 					f.push (
-						{ title: 'Channel', name: 'wl'+u+'_channel', type: 'select', options: ghz[uidx], prefix: '<span id="__wl'+u+'_channel">', suffix: '<\/span> <input type="button" id="_f_wl'+u+'_scan" value="Scan" onclick="scanButton('+u+')"> <img src="spin.svg" alt="" id="spin'+u+'">', value: nvram['wl'+u+'_channel'] },
-						{ title: 'Channel Width', name: 'wl'+u+'_nbw_cap', type: 'select', options: [], value: nvram['wl'+u+'_nbw_cap'], prefix: '<span id="__wl'+u+'_nbw_cap">', suffix: '<\/span>' },
-						{ title: 'Control Sideband', name: 'f_wl'+u+'_nctrlsb', type: 'select', options: [['lower','Lower'],['upper','Upper']], value: (nvram['wl'+u+'_nctrlsb'] == 'none') ? 'lower' : nvram['wl'+u+'_nctrlsb'] }
+						{ title: 'Channel', indent: 2, name: 'wl'+u+'_channel', type: 'select', options: ghz[uidx], prefix: '<span style="display:inline-block;position:relative;vertical-align:middle"><span id="__wl'+u+'_channel">', suffix: '<\/span><select id="_f_wl'+u+'_channel-list" class="wireless-scan" style="display:none"><\/select><\/span> <input type="button" style="vertical-align:middle" id="_f_wl'+u+'_scan" value="Scan" onclick="scanButton('+u+')">'+scanSpinner('spin'+u), value: nvram['wl'+u+'_channel'] },
+						{ title: 'Channel Width', indent: 2, name: 'wl'+u+'_nbw_cap', type: 'select', options: [], value: nvram['wl'+u+'_nbw_cap'], prefix: '<span id="__wl'+u+'_nbw_cap">', suffix: '<\/span>' },
+						{ title: 'Control Sideband', indent: 2, name: 'f_wl'+u+'_nctrlsb', type: 'select', options: [['lower','Lower'],['upper','Upper']], value: (nvram['wl'+u+'_nctrlsb'] == 'none') ? 'lower' : nvram['wl'+u+'_nctrlsb'] }
 					);
 				}
 
@@ -1615,7 +1658,7 @@ for (var i = 0; i <= MAX_BRIDGE_ID; ++i) {
 						{ title: ('Key '+j), indent: 2, name: ('wl'+u+'_key'+j), type: 'text', maxlen: 26, size: 34, suffix: '&nbsp;<input type="radio" onchange="verifyFields(this,1)" onclick="verifyFields(this,1)" name="f_wl'+u+'_wepidx" id="_f_wl'+u+'_wepidx_'+j+'" value="'+j+'"'+((nvram['wl'+u+'_key'] == j) ? ' checked>' : '>'), value: nvram['wl'+u+'_key'+j] });
 				}
 
-				f.push(null, { title: 'WDS', name: 'f_wl'+u+'_lazywds', type: 'select', options: [['0','Link With...'],['1','Automatic']], value: nvram['wl'+u+'_lazywds'] } );
+				f.push(null, { title: 'WDS Peering Policy', name: 'f_wl'+u+'_lazywds', type: 'select', options: [['1','Open'],['0','Restricted']], value: nvram['wl'+u+'_lazywds'] } );
 
 				var wds = nvram['wl'+u+'_wds'];
 				if (typeof(wds) == 'undefined')

@@ -149,6 +149,15 @@ input[type="submit"]:hover {
 	cursor: pointer;
 }
 
+.wireless-scan {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	z-index: 2;
+}
+
 input[type="number"][disabled],
 input[type="button"][disabled],
 input[type="text"][disabled],

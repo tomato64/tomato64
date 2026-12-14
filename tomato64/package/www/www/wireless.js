@@ -111,7 +111,7 @@ function refreshChannels(uidx) {
 
 			for (i = 0; i < wl_channels.length; ++i) {
 				ghz[uidx].push([wl_channels[i][0] + '',
-					(wl_channels[i][0]) ? ((wl_channels[i][1]) ? wl_channels[i][0] + ' - ' + (wl_channels[i][1] / 1000.0).toFixed(3) + ' GHz' : wl_channels[i][0] + '') : 'Auto']);
+					(wl_channels[i][0]) ? ((wl_channels[i][1]) ? wl_channels[i][0] + ' - ' + (wl_channels[i][1] / 1000.0).toFixed(3) + ' GHz' : wl_channels[i][0] + '') : 'Auto (deprecated)']);
 				max_channel[uidx] = wl_channels[i][0] * 1;
 			}
 
@@ -122,6 +122,8 @@ function refreshChannels(uidx) {
 				buf += '<option value="' + ghz[uidx][i][0] + '"' + ((ghz[uidx][i][0] == val) ? ' selected="selected"' : '') + '>' + ghz[uidx][i][1] + '<\/option>';
 
 			e = E('__wl'+u+'_channel');
+			var oldChannel = E('_wl'+u+'_channel');
+			if (oldChannel.scanMenu) oldChannel.scanMenu.remove();
 			buf = '<select name="wl'+u+'_channel" onchange="verifyFields(this, 1)" id = "_wl'+u+'_channel">' + buf + '<\/select>';
 			elem.setInnerHTML(e, buf);
 			ch_loaded[uidx] = 1;
@@ -158,100 +160,412 @@ function refreshChannels(uidx) {
 	refresher[uidx].post('update.cgi', 'exec=wlchannels&arg0=' + u + '&arg1=' + (nphy || acphy ? '1' : '0') + '&arg2=' + bw + '&arg3=' + selectedBand(uidx) + '&arg4=' + sb);
 }
 
-function scan() {
-	if (xob) return;
+/* One scan at a time; cancelling ignores the result while the router finishes scanning. */
+var wirelessScan = null;
+var wirelessScanBars = [];
 
-	var unit = wscan.unit;
-	var uidx = wl_uidx(unit);
-
-	xob = new XmlHttp();
-	xob.onCompleted = function(text, xml) {
-		try {
-			var i;
-
-			wlscandata = [];
-			eval(text);
-
-			for (i = 0; i < wlscandata.length; ++i) {
-				var data = wlscandata[i];
-				var ch = data[3];
-				var mac = data[0];
-
-				if (!wscan.inuse[ch]) {
-					wscan.inuse[ch] = {
-						count: 0,
-						rssi: -999,
-						ssid: ''
-					};
-				}
-
-				if (!wscan.seen[mac]) {
-					wscan.seen[mac] = 1;
-					++wscan.inuse[ch].count;
-				}
-
-				if (data[4] > wscan.inuse[ch].rssi) {
-					wscan.inuse[ch].rssi = data[2];
-					wscan.inuse[ch].ssid = data[1];
-					wscan.inuse[ch].quality = data[5];
-				}
-			}
-			var e = E('_wl'+unit+'_channel');
-			for (i = 1; i < ghz[uidx].length; ++i) {
-				var s = ghz[uidx][i][1];
-				var u = wscan.inuse[ghz[uidx][i][0]];
-				if (u) s += ' (' + u.count + ' AP' + (u.count == 1 ? '' : 's') + '; strongest: "' + escapeHTML(ellipsis(u.ssid, 30)) + '", RSSI: ' + u.rssi + ' dBm, Quality: ' + u.quality + ' %)';
-				e.options[i].innerHTML = s;
-			}
-			e.style.width = '400px';
-
-			xob = null;
-
-			if (wscan.tries < 4) {
-				++wscan.tries;
-				setTimeout(scan, 1000);
-				return;
-			}
-		}
-		catch (x) {
-		}
-		spin(0, unit);
-	}
-	xob.onError = function(x) {
-		alert('error: ' + x);
-		spin(0, unit);
-		xob = null;
-	}
-
-	spin(1, unit);
-	xob.post('update.cgi', 'exec=wlscan&arg0='+unit);
+function updateWirelessScanButtons() {
+	var buttons = document.querySelectorAll('input[id^="_f_wl"][id$="_ssidscan"]');
+	Array.prototype.forEach.call(buttons, function(button) {
+		var match = button.id.match(/^_f_wl([0-9.]+)_ssidscan$/);
+		if (match) scanNetworkState(match[1]);
+	});
 }
 
-function spin(x, unit) {
-	for (var u = 0; u < wl_ifaces.length; ++u) {
-		E('_f_wl'+wl_unit(u)+'_scan').disabled = x;
+function wirelessScanMenu(list, channels) {
+	if (list.scanMenu) list.scanMenu.remove();
+	var menu = document.createElement('div');
+	var style = window.getComputedStyle(list.options[0]);
+	menu.setAttribute('role', 'listbox');
+	menu.style.cssText = 'display:none;position:absolute;top:100%;left:0;z-index:10;box-sizing:border-box;min-width:100%;width:max-content;max-width:calc(100vw - 20px);border:1px solid;box-shadow:0 2px 5px rgba(0,0,0,.25)';
+	if (!channels) { menu.style.maxHeight = '40vh'; menu.style.overflow = 'auto'; }
+	menu.style.color = window.getComputedStyle(list).color;
+	menu.style.backgroundColor = /^(transparent|rgba\(0, 0, 0, 0\))$/.test(style.backgroundColor) ? 'Canvas' : style.backgroundColor;
+	list.parentNode.appendChild(menu);
+
+	function close() {
+		menu.style.display = 'none';
+		document.removeEventListener('mousedown', outside, true);
+		document.removeEventListener('touchstart', outside, true);
+		list.setAttribute('aria-expanded', 'false');
 	}
-	var e = E('_f_wl'+unit+'_scan');
+	function outside(event) {
+		if (!menu.contains(event.target) && event.target !== list) close();
+	}
+	function open() {
+		menu.style.display = '';
+		list.setAttribute('aria-expanded', 'true');
+		document.addEventListener('mousedown', outside, true);
+		document.addEventListener('touchstart', outside, true);
+	}
+	function toggle(event) {
+		event.preventDefault();
+		if (menu.style.display === 'none') open();
+		else close();
+	}
+	function focusout(event) {
+		if (event.relatedTarget && !menu.contains(event.relatedTarget)) close();
+	}
+	menu.remove = function() {
+		close();
+		list.removeEventListener('mousedown', toggle);
+		list.removeEventListener('touchstart', toggle);
+		list.removeEventListener('keydown', keydown);
+		list.removeEventListener('focusout', focusout);
+		list.removeAttribute('aria-expanded');
+		list.removeAttribute('aria-haspopup');
+		if (menu.parentNode) menu.parentNode.removeChild(menu);
+		list.scanMenu = null;
+	};
+	function keydown(event) {
+		if (event.key === 'Escape') {
+			close();
+			list.focus();
+		}
+		else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+			open();
+			(menu.querySelector('[tabindex="0"]') || menu.firstElementChild).focus();
+		}
+		else if (event.key === 'Enter' || event.key === ' ') toggle(event);
+		else return;
+		event.preventDefault();
+	}
+	menu.onkeydown = function(event) {
+		if (event.key === 'Escape') { close(); list.focus(); }
+		else if (event.key === 'ArrowDown') (event.target.nextElementSibling || menu.firstElementChild).focus();
+		else if (event.key === 'ArrowUp') (event.target.previousElementSibling || menu.lastElementChild).focus();
+		else return;
+		event.preventDefault();
+	};
+	menu.onfocusout = function(event) {
+		if (event.relatedTarget && event.relatedTarget !== list && !menu.contains(event.relatedTarget)) close();
+	};
+	var selectedRow = null;
+	Array.prototype.forEach.call(list.options, function(option, index) {
+		if (option.disabled || (!option.scanLabel && !option.value)) return;
+		var row = document.createElement('div');
+		row.setAttribute('role', 'option');
+		row.tabIndex = 0;
+		if (index === list.selectedIndex) selectedRow = row;
+		row.style.cssText = 'display:flex;align-items:center;padding:3px 6px;white-space:nowrap;cursor:pointer';
+		var label = document.createElement('span');
+		label.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis' + (channels ? '' : ';margin-right:1em');
+		label.textContent = (option.scanLabel || option.text) + (channels && option.scanQuality != null ? '\u00a0\u00a0\u00a0' : '');
+		row.appendChild(label);
+		if (option.scanQuality != null) {
+			var bar = document.createElement('img');
+			bar.src = 'bar' + option.scanBar + '.gif';
+			bar.alt = '';
+			row.appendChild(bar);
+			var percent = document.createElement('span');
+			percent.style.cssText = 'width:4ch;margin-left:0.25em;text-align:right;flex:none;font-variant-numeric:tabular-nums';
+			percent.textContent = option.scanQuality + '%';
+			row.appendChild(percent);
+		}
+		row.onmouseover = row.onfocus = function() { row.style.backgroundColor = 'Highlight'; row.style.color = 'HighlightText'; };
+		row.onmouseout = row.onblur = function() { row.style.backgroundColor = ''; row.style.color = ''; };
+		row.onclick = function() {
+			close();
+			list.selectedIndex = index;
+			list.dispatchEvent(new Event('change', { bubbles: true }));
+			if (list.offsetWidth && !list.disabled) list.focus();
+		};
+		row.onkeypress = function(event) {
+			if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); row.click(); }
+		};
+		menu.appendChild(row);
+	});
+	list.scanMenu = menu;
+	list.setAttribute('aria-haspopup', 'listbox');
+	list.addEventListener('mousedown', toggle);
+	list.addEventListener('touchstart', toggle, { passive: false });
+	list.addEventListener('keydown', keydown);
+	list.addEventListener('focusout', focusout);
+	open();
+	if (channels && selectedRow) selectedRow.focus();
+	else list.focus();
+}
 
-	if (x)
-		e.value = 'Scan ' + (wscan.tries + 1);
-	else
-		e.value = 'Scan';
+function startWirelessScan(u, button, spinner, completed, showScanning, hideScanning) {
+	if (wirelessScan && wirelessScan.button === button) {
+		wirelessScan.cancelled = true;
+		button.value = button.scanLabel || 'Scan';
+		button.style.opacity = '';
+		if (hideScanning) hideScanning();
+		button.disabled = true;
+		spinner.style.visibility = 'hidden';
+		updateWirelessScanButtons();
+		return;
+	}
+	if (xob) return;
+	var task = wirelessScan = { unit: u, button: button, cancelled: false };
+	button.scanLabel = button.value;
+	button.value = 'Stop';
+	button.style.opacity = '';
+	button.disabled = false;
+	try {
+		if (showScanning) showScanning();
+		spinner.style.visibility = 'visible';
+	}
+	catch (e) {
+		wirelessScan = null; button.value = button.scanLabel; button.disabled = false;
+		try { if (hideScanning) hideScanning(); } catch (ignore) {}
+		alert('Unable to start wireless scan: ' + (e.message || e));
+		return;
+	}
+	xob = new XmlHttp();
+	xob.onCompleted = function(text) {
+		var error = '', changed = null;
+		if (!task.cancelled) {
+			try {
+				var wlscandata = [];
+				eval(text);
+				if (wlscandata.length && wlscandata[0][0] === null) throw new Error(wlscandata[0][1]);
+				changed = completed(wlscandata);
+			}
+			catch (e) { error = e.message || String(e); }
+		}
+		xob = null;
+		wirelessScan = null;
+		button.value = button.scanLabel;
+		button.style.opacity = '';
+		if (hideScanning) hideScanning();
+		button.disabled = button.id === '_f_wl' + u + '_scan' && (!E('_f_wl' + u + '_radio').checked || E('_wl' + u + '_channel').disabled);
+		spinner.style.visibility = 'hidden';
+		updateWirelessScanButtons();
+		if (error) alert('Unable to scan wireless networks: ' + error);
+		else if (changed) changed.dispatchEvent(new Event('change', { bubbles: true }));
+		if (!error && !task.cancelled) {
+			var list = changed || E(button.id + '-list');
+			if (list && !list.disabled && list.offsetWidth) wirelessScanMenu(list, !!changed);
+		}
+	};
+	xob.onError = function(error) {
+		var cancelled = task.cancelled;
+		xob = null;
+		wirelessScan = null;
+		button.value = button.scanLabel;
+		button.style.opacity = '';
+		if (hideScanning) hideScanning();
+		button.disabled = button.id === '_f_wl' + u + '_scan' && (!E('_f_wl' + u + '_radio').checked || E('_wl' + u + '_channel').disabled);
+		spinner.style.visibility = 'hidden';
+		updateWirelessScanButtons();
+		if (!cancelled) alert('Unable to scan wireless networks: ' + error);
+	};
+	updateWirelessScanButtons();
+	xob.post('update.cgi', 'exec=wlscan&arg0=' + String(u).split('.')[0]);
+}
 
-	E('spin'+unit).style.display = (x ? 'inline' : 'none');
+/* Install missing controls when a cached page still has the original channel markup. */
+function ensureChannelScan(u) {
+	var scan = E('_f_wl' + u + '_scan'), channel = E('__wl' + u + '_channel');
+	if (!scan || !channel || !scan.parentNode || !channel.parentNode) return;
+	var oldBest = E('_f_wl' + u + '_best');
+	if (oldBest) oldBest.style.display = 'none';
+	if (!E('_f_wl' + u + '_channel-list')) {
+		var wrap = document.createElement('span');
+		wrap.style.cssText = 'display:inline-block;position:relative;vertical-align:middle';
+		channel.parentNode.insertBefore(wrap, channel);
+		wrap.appendChild(channel);
+		var list = document.createElement('select');
+		list.id = '_f_wl' + u + '_channel-list'; list.className = 'wireless-scan'; list.style.display = 'none';
+		wrap.appendChild(list);
+	}
+	var spinner = E('spin' + u);
+	if (!spinner) {
+		spinner = document.createElement('img');
+		spinner.id = 'spin' + u; spinner.src = 'spin.svg'; spinner.alt = '';
+		spinner.style.cssText = 'display:inline-block;visibility:hidden;width:16px;height:16px;box-sizing:border-box;vertical-align:middle';
+	}
+	spinner.style.display = 'inline-block';
+	if (scan.nextElementSibling !== spinner) scan.parentNode.insertBefore(spinner, scan.nextSibling);
 }
 
 function scanButton(u) {
-	if (xob) return;
+	ensureChannelScan(u);
+	var button = E('_f_wl' + u + '_scan');
+	var overlay = E('_f_wl' + u + '_channel-list');
+	var channelSelect = E('_wl' + u + '_channel');
+	if (!button || !overlay || !channelSelect || !E('spin' + u)) {
+		alert('Unable to initialize channel scan. Reload the page and try again.');
+		return;
+	}
+	if (channelSelect.scanMenu) channelSelect.scanMenu.remove();
+	startWirelessScan(u, button, E('spin' + u), function(data) {
+		var channels = E('_wl' + u + '_channel'), networks = Object.create(null);
+		data.forEach(function(ap) {
+			var channel = Number(ap[3]), rssi = Number(ap[2]), mac = String(ap[0] || '').toUpperCase();
+			if (!mac || !channel || ap[2] === null || ap[2] === '' || !isFinite(rssi)) return;
+			if (!networks[mac] || rssi > networks[mac].rssi)
+				networks[mac] = { channel: channel, rssi: rssi, width: Number(ap[4]), centre: Number(ap[10]) };
+		});
+		var aps = Object.keys(networks).map(function(mac) { return networks[mac]; });
+		var bw = E('_wl' + u + '_nbw_cap'), side = E('_f_wl' + u + '_nctrlsb');
+		var width = bw && bw.value === '3' ? 80 : bw && bw.value === '1' ? 40 : 20;
+		var centres = width === 80 ? [42, 58, 106, 122, 138, 155, 171] : null;
+		var results = [], best = 0;
+		for (var i = 0; i < channels.options.length; ++i) {
+			var option = channels.options[i], channel = Number(option.value), load = 0;
+			if (!channel) continue;
+			var centre = channel;
+			if (width === 40) centre += side && side.value === 'upper' ? -2 : 2;
+			else if (width === 80) {
+				centre = centres.filter(function(c) { return Math.abs(c - channel) === 2 || Math.abs(c - channel) === 6; })[0] || channel;
+			}
+			aps.forEach(function(ap) {
+				var overlap = 0;
+				if ((channel <= 14) === (ap.channel <= 14)) {
+					var f1 = centre === 14 ? 2484 : (channel <= 14 ? 2407 : 5000) + centre * 5;
+					var apWidth = [20, 40, 80, 160].indexOf(ap.width) >= 0 ? ap.width : 20;
+					var apCentre = ap.centre && Math.abs(ap.channel - ap.centre) * 5 < apWidth / 2 ? ap.centre : ap.channel;
+					var f2 = apCentre === 14 ? 2484 : (ap.channel <= 14 ? 2407 : 5000) + apCentre * 5;
+					var overlapWidth = (width + apWidth) / 2 - Math.abs(f1 - f2);
+					if (channel <= 14) overlapWidth += 5;
+					overlap = Math.max(0, Math.min(width, apWidth, overlapWidth) / 20);
+				}
+				load += overlap * Math.max(0, Math.min(1, (ap.rssi + 90) / 50));
+			});
+			var quality = Math.round(100 / (1 + load / 2));
+			best = Math.max(best, quality);
+			results.push({ option: option, channel: channel, quality: quality });
+		}
+		results.forEach(function(item) {
+			item.option.scanLabel = item.option.scanLabel || item.option.text.replace(/ - (.+)$/, ' ($1)');
+			item.option.scanQuality = item.quality;
+			item.option.scanBar = item.quality >= best - 5 ? 6 : Math.min(Math.max(Math.ceil(item.quality / 20), 1), 5);
+			item.option.textContent = String(item.channel);
+		});
+		if (!channels.options[0].scanPlaceholder) {
+			var placeholder = new Option('Scan Results', '');
+			placeholder.disabled = true; placeholder.scanPlaceholder = true;
+			channels.add(placeholder, channels.options[0]);
+		}
+		if (results.length) {
+			var chosen = results.filter(function(item) { return item.quality === best; })[0];
+			channels.value = String(chosen.channel);
+		}
+		channels.title = 'Estimated quality for the selected channel width and sideband from detected AP signals and overlap. Not measured airtime or interference; full bars mark scores within 5 points of the best.';
+		if (results.length) return channels;
+	}, function() {
+		overlay.options.length = 0; overlay.add(new Option('Scanning...', ''));
+		overlay.disabled = true; overlay.style.display = ''; channelSelect.style.visibility = 'hidden';
+	}, function() {
+		overlay.style.display = 'none'; channelSelect.style.visibility = '';
+	});
+}
 
-	wscan = {
-		unit: u,
-		seen: [],
-		inuse: [],
-		tries: 0
+/* Keep the text input intact so scanning never changes what Save submits. */
+function v_ssid(e, quiet) {
+	if (!e.value.length || e.value.length > 32) {
+		ferror.set(e, 'SSID must contain 1 to 32 characters.', quiet);
+		return 0;
+	}
+	ferror.clear(e);
+	return 1;
+}
+
+function scanSpinner(id) {
+	return ' <img src="spin.svg" alt="" id="'+id+'" style="display:inline-block;visibility:hidden;width:16px;height:16px;box-sizing:border-box;vertical-align:middle;margin:0 4px">';
+}
+
+function defaultWdsPolicy(focused) {
+	if (focused && /^_f_wl[0-9.]+_mode$/.test(focused.id) && /^(apwds|wds)$/.test(focused.value))
+		E(focused.id.replace('_mode', '_lazywds')).value = '1';
+}
+
+function scanNetworkControls(u, bssid) {
+	if (!wirelessScanBars.length) {
+		for (var i = 1; i <= 6; ++i) {
+			var image = new Image();
+			image.src = 'bar' + i + '.gif';
+			wirelessScanBars.push(image);
+		}
+	}
+	var id = '_f_wl'+u+(bssid ? '_bssidscan' : '_ssidscan');
+	var button = '<input type="button" id="'+id+'" value="Scan" onclick="scanNetwork(\''+u+'\','+(bssid ? 'true' : 'false')+')" style="display:none;vertical-align:middle">';
+	var note = bssid ? ' <small>(optional; matches SSID)<\/small> ' : '';
+	return '<select id="'+id+'-list" class="wireless-scan" style="display:none"><\/select><\/span> ' +
+		button + note + scanSpinner(id+'-spin');
+}
+
+function scanNetworkState(u) {
+	var client = /^(sta|wet|psta)$/.test(E('_f_wl'+u+'_mode').value);
+	['_ssidscan', '_bssidscan'].forEach(function(suffix) {
+		var button = E('_f_wl'+u+suffix);
+		if (!button) return;
+		button.style.display = client ? '' : 'none';
+		button.disabled = wirelessScan && wirelessScan.button === button ? wirelessScan.cancelled :
+			!E('_f_wl'+u+'_radio').checked || (suffix == '_bssidscan' && !E('_wl'+u+'_ssid').value.length) || !!xob;
+		var list = E(button.id+'-list');
+		if ((!client || button.disabled) && list.style.display != 'none') list.closeScan();
+	});
+	ensureChannelScan(u);
+	var channelButton = E('_f_wl'+u+'_scan');
+	if (channelButton) {
+		var channel = E('_wl'+u+'_channel');
+		if (channel && channel.scanMenu && (!E('_f_wl'+u+'_radio').checked || channel.disabled)) channel.scanMenu.remove();
+		channelButton.disabled = wirelessScan ? wirelessScan.cancelled || wirelessScan.button !== channelButton :
+			!E('_f_wl'+u+'_radio').checked || !channel || channel.disabled;
+	}
+}
+
+function scanNetwork(u, bssid) {
+	var input = E('_wl'+u+'_ssid');
+/* RTNPLUS-BEGIN */
+	if (bssid) input = E('_f_wl'+u+'_clap_hwaddr');
+/* RTNPLUS-END */
+	var ssid = E('_wl'+u+'_ssid').value;
+	var button = E('_f_wl'+u+(bssid ? '_bssidscan' : '_ssidscan'));
+	var list = E(button.id+'-list');
+	if (list.closeScan) list.closeScan();
+	list.closeScan = function() {
+		if (list.scanMenu) list.scanMenu.remove();
+		list.style.display = 'none';
+		input.style.visibility = '';
 	};
-
-	scan();
+	startWirelessScan(u, button, E(button.id+'-spin'), function(wlscandata) {
+		var seen = Object.create(null);
+		list.options.length = 0;
+		list.disabled = false;
+		list.add(new Option('Scan Results', ''));
+		wlscandata.sort(function(a, b) { return b[5] - a[5]; }).forEach(function(data) {
+			var value = bssid ? data[0] : data[1];
+			if (!value || seen[value] || (bssid && data[1] !== ssid)) return;
+			seen[value] = true;
+			var option = new Option(value + '  |  ' + Number(data[5]) + '%', value);
+			option.scanLabel = value;
+			option.scanQuality = Number(data[5]);
+			option.scanBar = Math.min(Math.max(Math.floor(option.scanQuality / 12), 1), 6);
+			list.add(option);
+		});
+		list.add(new Option('[ Enter Manually ]', '__manual__'));
+		list.onchange = function() {
+			if (list.selectedIndex === list.options.length - 1) {
+				input.value = '';
+				list.closeScan();
+				input.focus();
+			}
+			else if (list.value && !input.disabled && (!bssid || E('_wl'+u+'_ssid').value === ssid)) {
+/* RTNPLUS-BEGIN */
+				if (!bssid && input.value !== list.value && E('_f_wl'+u+'_clap_hwaddr')) E('_f_wl'+u+'_clap_hwaddr').value = '';
+/* RTNPLUS-END */
+				input.value = list.value;
+				list.closeScan();
+				verifyFields(input, 1);
+			}
+		};
+		if (!input.disabled && button.style.display != 'none' && (!bssid || E('_wl'+u+'_ssid').value === ssid)) {
+			input.style.visibility = 'hidden';
+			list.style.display = '';
+			list.focus();
+		}
+		else list.closeScan();
+	}, function() {
+		list.options.length = 0; list.add(new Option('Scanning...', ''));
+		list.disabled = true; input.style.visibility = 'hidden'; list.style.display = '';
+	}, function() {
+		if (list.disabled) { list.disabled = false; list.closeScan(); }
+	});
 }
 
 function joinAddr(a) {
@@ -364,4 +678,20 @@ function generate_wep(u) {
 	pass += '%&^';
 	E('_wl'+u+'_key4').value = _wepgen(pass, 6);
 	verifyFields(null, 1);
+}
+
+// Independent bridge uplinks require separate LAN bridges.
+function wirelessClientConflict(clients) {
+	if (clients.length < 2) return '';
+	if (clients.some(function(client) { return !client.physical; }))
+		return 'Wireless uplinks must use physical radios.';
+	if (clients.every(function(client) { return client.mode == 'sta'; })) return '';
+	if (clients.some(function(client) { return client.mode == 'sta'; }))
+		return 'Wireless WAN cannot be combined with a wireless bridge.';
+	if (clients.some(function(client) { return client.mode == 'psta' && client.hasVifs; }))
+		return 'Disable virtual interfaces on Media Bridge radios before using multiple wireless bridges.';
+	var bridges = clients.map(function(client) { return client.bridge; });
+	if (bridges.indexOf('') >= 0 || new Set(bridges).size != bridges.length)
+		return 'Assign each wireless bridge radio to a separate LAN bridge.';
+	return '';
 }
