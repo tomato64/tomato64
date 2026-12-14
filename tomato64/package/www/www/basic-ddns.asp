@@ -501,7 +501,10 @@ REMOVE-END */
 		} /* -> if (data[0] != '') */
 		s = s.join('<');
 		fom['ddnsx'+i].value = s;
-		fom['ddnsx'+i+'_cache'].disabled = (!fom['_f_force'+i].checked) && (s == nvram['ddnsx'+i]); /* disable cache if force is not checked _and_ no changes in ddnsxX */
+		/* Keep the cache only if the account and address source are unchanged */
+		fom['ddnsx'+i+'_cache'].disabled = (!fom['_f_force'+i].checked) && (s == nvram['ddnsx'+i])
+			&& (fom['ddnsx'+i+'_ip'].value == eval('ddnsx'+i+'_ip_get'))
+			&& (fom['ddnsx'+i+'_ip'].value.charAt(0) != '@' || fom.ddnsx_custom_if.value == nvram.ddnsx_custom_if);
 
 		fom['_f_force'+i].checked = 0; /* reset */
 		nvram['ddnsx'+i] = s; /* update */
