@@ -120,7 +120,15 @@ static void update(int num, int *dirty, int force)
 
 	strlcpy(ip, prefix_nvram_get(ddnsx, "ip", s, sizeof(s)), sizeof(ip));
 
-	if (!check_wanup(prefix)) {
+	if (ip[0] == '@' && (wan = mwan_active_num()) > 0) {
+		n = ip[1] ? atoi(ip + 1) : 1;
+		if (n < 1 || n > wan)
+			goto CLEANUP;
+		get_wan_prefix(n, prefix, sizeof(prefix));
+		if (!check_wanup(prefix))
+			goto CLEANUP;
+	}
+	else if (!check_wanup(prefix)) {
 		if ((get_wanx_proto(prefix) != WP_DISABLED) || (ip[0] == 0)) {
 			logmsg(LOG_DEBUG, "*** %s: !check_wanup", __FUNCTION__);
 			goto CLEANUP;

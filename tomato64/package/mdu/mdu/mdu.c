@@ -2852,7 +2852,7 @@ static void save_cookie(void)
 int main(int argc, char *argv[])
 {
 	const char *p, *c;
-	unsigned int mwan_num;
+	unsigned int mwan_num, wan_unit;
 
 	g_argc = argc;
 	g_argv = argv;
@@ -2889,12 +2889,15 @@ int main(int argc, char *argv[])
 	/* addr (@...) is present in the config */
 	if (((c = get_option("addr")) != NULL) && *c == '@') {
 		mwan_num = mwan_active_num();
+		wan_unit = c[1] ? atoi(c + 1) : 1;
+		if (mwan_num && (wan_unit < 1 || wan_unit > mwan_num))
+			error(M_INVALID_PARAM__S, "addr");
 		if (mwan_num > 1) {
 			/* via what WAN check external IP? */
-			snprintf(sPrefix, sizeof(sPrefix), (atoi(c + 1) == 1 ? "wan": "wan%s"), c + 1);
+			get_wan_prefix(wan_unit, sPrefix, sizeof(sPrefix));
 			snprintf(ifname, sizeof(ifname), "%s", get_wanface(sPrefix));
-			if ((strcmp(ifname, "none") == 0) || (get_wanx_proto(sPrefix) == WP_DISABLED)) /* in some cases */
-				ifname[0] = '\0';
+			if (!ifname[0] || !strcmp(ifname, "none") || get_wanx_proto(sPrefix) == WP_DISABLED)
+				error(M_ERROR_GET_IP);
 		}
 		if (mwan_num == 0) {
 			logmsg(LOG_DEBUG, "*** %s: checking for no WAN mode - true, using custom interface: %s", __FUNCTION__, nvram_safe_get("ddnsx_custom_if"));
