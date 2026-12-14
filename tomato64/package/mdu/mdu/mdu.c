@@ -329,20 +329,18 @@ static int mdu_route_conflict(const char *ip)
 /* Returns 1 if pinned, 0 if not required, -1 if routing failed. */
 static int mdu_route_add(const char *ip, mdu_route_t *route)
 {
-	char add_cmd[256], args[160], key[32], ppp_file[64];
+	char add_cmd[256], args[160], key[32];
 	const char *gateway;
 	struct in_addr addr;
-	int n;
+	int n, proto;
 
 	memset(route, 0, sizeof(*route));
 	route->lock_fd = -1;
 	if (!mdu_mwan_route_enabled() || mdu_addr_family(ip, NULL, 0) != AF_INET)
 		return 0;
 
-	n = snprintf(ppp_file, sizeof(ppp_file), "/tmp/ppp/pppd%s", sPrefix);
-	if ((n < 0) || ((size_t)n >= sizeof(ppp_file)))
-		return -1;
-	if (f_exists(ppp_file) || !sPrefix[0]) {
+	proto = sPrefix[0] ? get_wanx_proto(sPrefix) : WP_DISABLED;
+	if (!sPrefix[0] || proto == WP_PPPOE || proto == WP_PPTP || proto == WP_L2TP || proto == WP_PPP3G) {
 		n = snprintf(args, sizeof(args), "dev %s metric 50000 proto 98", ifname);
 	}
 	else {
@@ -358,7 +356,7 @@ static int mdu_route_add(const char *ip, mdu_route_t *route)
 		}
 		if ((inet_pton(AF_INET, gateway, &addr) == 1) && (addr.s_addr != INADDR_ANY))
 			n = snprintf(args, sizeof(args), "via %s dev %s metric 50000 proto 98", gateway, ifname);
-		else if (get_wanx_proto(sPrefix) == WP_LTE)
+		else if (proto == WP_LTE)
 			n = snprintf(args, sizeof(args), "dev %s metric 50000 proto 98", ifname);
 		else {
 			logmsg(LOG_ERR, "%s: no usable gateway for %s on %s", __FUNCTION__, sPrefix, ifname);
