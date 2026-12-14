@@ -127,7 +127,7 @@ static const char services6[][2][23] = {
 
 static int mdu_mwan_route_enabled(void)
 {
-	return (ifname[0] != '\0') && (nvram_get_int("mwan_num") > 1);
+	return (ifname[0] != '\0') && (mwan_active_num() > 1);
 }
 
 #if defined(USE_LIBCURL) || defined(TCONFIG_IPV6)
@@ -2852,9 +2852,7 @@ static void save_cookie(void)
 int main(int argc, char *argv[])
 {
 	const char *p, *c;
-	char tmp[16];
-	int mwan_num, wan_unit;
-	unsigned int no_wan_mode = 1;
+	unsigned int mwan_num;
 
 	g_argc = argc;
 	g_argv = argv;
@@ -2890,31 +2888,20 @@ int main(int argc, char *argv[])
 
 	/* addr (@...) is present in the config */
 	if (((c = get_option("addr")) != NULL) && *c == '@') {
-		if (nvram_get_int("mwan_num") > 1) {
+		mwan_num = mwan_active_num();
+		if (mwan_num > 1) {
 			/* via what WAN check external IP? */
 			snprintf(sPrefix, sizeof(sPrefix), (atoi(c + 1) == 1 ? "wan": "wan%s"), c + 1);
 			snprintf(ifname, sizeof(ifname), "%s", get_wanface(sPrefix));
 			if ((strcmp(ifname, "none") == 0) || (get_wanx_proto(sPrefix) == WP_DISABLED)) /* in some cases */
 				ifname[0] = '\0';
 		}
-		/* check if it's no WAN mode, if so - add custom interface */
-		mwan_num = nvram_get_int("mwan_num");
-		if (mwan_num > MWAN_MAX)
-			mwan_num = MWAN_MAX;
-
-		for (wan_unit = 1; wan_unit <= mwan_num; ++wan_unit) {
-			memset(tmp, 0, sizeof(tmp)); /* reset */
-			get_wan_prefix(wan_unit, tmp, sizeof(tmp));
-			if (get_wanx_proto(tmp) != WP_DISABLED) {
-				logmsg(LOG_DEBUG, "*** %s: checking for no WAN mode - false, using default interface: %s", __FUNCTION__, ifname[0] != '\0' ? ifname : get_wanface("wan"));
-				no_wan_mode = 0;
-				break;
-			}
-		}
-		if (no_wan_mode == 1) {
+		if (mwan_num == 0) {
 			logmsg(LOG_DEBUG, "*** %s: checking for no WAN mode - true, using custom interface: %s", __FUNCTION__, nvram_safe_get("ddnsx_custom_if"));
 			snprintf(ifname, sizeof(ifname), "%s", nvram_safe_get("ddnsx_custom_if"));
 		}
+		else
+			logmsg(LOG_DEBUG, "*** %s: checking for no WAN mode - false, using default interface: %s", __FUNCTION__, ifname[0] != '\0' ? ifname : get_wanface("wan"));
 	}
 
 	check_cookie();
