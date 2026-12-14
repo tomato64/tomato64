@@ -341,20 +341,12 @@ int ddns_update_main(int argc, char **argv)
 	umask(077);
 
 	if (argc == 1) {
-		update(0, &dirty, 0);
-		update(1, &dirty, 0);
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
-		update(2, &dirty, 0);
-		update(3, &dirty, 0);
-#endif
+		for (num = 0; num < DDNS_MAX; ++num)
+			update(num, &dirty, 0);
 	}
 	else if ((argc == 2) || (argc == 3)) {
 		num = atoi(argv[1]);
-		if ((num == 0) || (num == 1)
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
-		    || (num == 2) || (num == 3)
-#endif
-		   )
+		if (num >= 0 && num < DDNS_MAX)
 			update(num, &dirty, ((argc == 3) && (strcmp(argv[2], "force") == 0)));
 	}
 	if (dirty)
@@ -373,11 +365,7 @@ void ddns_wan_changed(void)
 	if (!nvram_get_int("ntp_ready"))
 		return;
 
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
-	for (i = 0; i < 4; ++i) {
-#else
-	for (i = 0; i < 2; ++i) {
-#endif
+	for (i = 0; i < DDNS_MAX; ++i) {
 		snprintf(key, sizeof(key), "ddnsx%d", i);
 		p = nvram_safe_get(key);
 		if (!*p || *p == '<')
@@ -394,24 +382,23 @@ void ddns_wan_changed(void)
 
 void start_ddns(void)
 {
+	int i;
+	char s[16];
+
 	logmsg(LOG_DEBUG, "*** %s: IN", __FUNCTION__);
 
 	if ((pidof("ddns-update") > 0) || (pidof("mdu") > 0) || (eval("sh", "-c", "cru l | grep -q ddns-update") == 0))
 		stop_ddns();
 
 	/* cleanup */
-	simple_unlock("ddns0");
-	simple_unlock("ddns1");
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
-	simple_unlock("ddns2");
-	simple_unlock("ddns3");
-#endif
-	nvram_unset("ddnsx0_errors");
-	nvram_unset("ddnsx1_errors");
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
-	nvram_unset("ddnsx2_errors");
-	nvram_unset("ddnsx3_errors");
-#endif
+	for (i = 0; i < DDNS_MAX; ++i) {
+		snprintf(s, sizeof(s), "ddns%d", i);
+		simple_unlock(s);
+	}
+	for (i = 0; i < DDNS_MAX; ++i) {
+		snprintf(s, sizeof(s), "ddnsx%d_errors", i);
+		nvram_unset(s);
+	}
 
 	xstart("ddns-update");
 
@@ -420,22 +407,19 @@ void start_ddns(void)
 
 void stop_ddns(void)
 {
-	int m = 15;
+	int i, m = 15;
+	char s[16];
 
 	logmsg(LOG_DEBUG, "*** %s: IN", __FUNCTION__);
 
-	eval("cru", "d", "ddns0");
-	eval("cru", "d", "ddns1");
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
-	eval("cru", "d", "ddns2");
-	eval("cru", "d", "ddns3");
-#endif
-	eval("cru", "d", "ddnsf0");
-	eval("cru", "d", "ddnsf1");
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
-	eval("cru", "d", "ddnsf2");
-	eval("cru", "d", "ddnsf3");
-#endif
+	for (i = 0; i < DDNS_MAX; ++i) {
+		snprintf(s, sizeof(s), "ddns%d", i);
+		eval("cru", "d", s);
+	}
+	for (i = 0; i < DDNS_MAX; ++i) {
+		snprintf(s, sizeof(s), "ddnsf%d", i);
+		eval("cru", "d", s);
+	}
 
 	killall("ddns-update", SIGKILL);
 

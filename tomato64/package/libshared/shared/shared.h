@@ -140,6 +140,12 @@ extern const char *tomato_nightly;
 
 #define MWAN_MAX		TCONFIG_MWAN_MAX
 
+#if defined(TCONFIG_NVRAM_32K) || defined(TCONFIG_OPTIMIZE_SIZE)
+ #define DDNS_MAX		2
+#else
+ #define DDNS_MAX		4
+#endif
+
 #ifndef TOMATO64
 #ifdef TCONFIG_EXTSW
 #define MAX_PORT_ID		5

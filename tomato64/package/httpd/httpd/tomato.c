@@ -621,43 +621,43 @@ static const nvset_t nvset_list[] = {
 /* basic-ddns */
 	{ "ddnsx0",			V_LENGTH(0, 2048)		},
 	{ "ddnsx1",			V_LENGTH(0, 2048)		},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2",			V_LENGTH(0, 2048)		},
 	{ "ddnsx3",			V_LENGTH(0, 2048)		},
 #endif
 	{ "ddnsx0_cache",		V_LENGTH(0, 1)			},	/* only to clear */
 	{ "ddnsx1_cache",		V_LENGTH(0, 1)			},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_cache",		V_LENGTH(0, 1)			},	/* only to clear */
 	{ "ddnsx3_cache",		V_LENGTH(0, 1)			},
 #endif
 	{ "ddnsx0_ip",			V_LENGTH(0, 32)			},
 	{ "ddnsx1_ip",			V_LENGTH(0, 32)			},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_ip",			V_LENGTH(0, 32)			},
 	{ "ddnsx3_ip",			V_LENGTH(0, 32)			},
 #endif
 	{ "ddnsx0_save",		V_01				},
 	{ "ddnsx1_save",		V_01				},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_save",		V_01				},
 	{ "ddnsx3_save",		V_01				},
 #endif
 	{ "ddnsx0_refresh",		V_RANGE(0, 365)			},
 	{ "ddnsx1_refresh",		V_RANGE(0, 365)			},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_refresh",		V_RANGE(0, 365)			},
 	{ "ddnsx3_refresh",		V_RANGE(0, 365)			},
 #endif
 	{ "ddnsx0_cktime",		V_RANGE(5, 99999)		},
 	{ "ddnsx1_cktime",		V_RANGE(5, 99999)		},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_cktime",		V_RANGE(5, 99999)		},
 	{ "ddnsx3_cktime",		V_RANGE(5, 99999)		},
 #endif
 	{ "ddnsx0_opendns",		V_RANGE(0, 15)			},	/* enable opendns as DNS for Dynamic DNS Client 1: bit 0 = WAN0, bit 1 = WAN1, bit 2 = WAN2, bit 3 = WAN3 */
 	{ "ddnsx1_opendns",		V_RANGE(0, 15)			},	/* enable opendns as DNS for Dynamic DNS Client 2: bit 0 = WAN0, bit 1 = WAN1, bit 2 = WAN2, bit 3 = WAN3 */
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_opendns",		V_RANGE(0, 15)			},	/* enable opendns as DNS for Dynamic DNS Client 3: bit 0 = WAN0, bit 1 = WAN1, bit 2 = WAN2, bit 3 = WAN3 */
 	{ "ddnsx3_opendns",		V_RANGE(0, 15)			},	/* enable opendns as DNS for Dynamic DNS Client 4: bit 0 = WAN0, bit 1 = WAN1, bit 2 = WAN2, bit 3 = WAN3 */
 #endif
