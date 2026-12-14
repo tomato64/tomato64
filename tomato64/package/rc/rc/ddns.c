@@ -47,7 +47,7 @@ static void update(int num, int *dirty, int force)
 	char *serv, *user, *pass, *host, *wild, *mx, *bmx, *cust;
 	time_t t;
 	struct tm *tm;
-	int n, wan;
+	int n, wan, failover = 0;
 	char ddnsx[16];
 	char ddnsx_path[32];
 	char s[128];
@@ -119,7 +119,26 @@ static void update(int num, int *dirty, int force)
 
 	strlcpy(ip, prefix_nvram_get(ddnsx, "ip", s, sizeof(s)), sizeof(ip));
 
-	if (ip[0] == '@' && (wan = mwan_active_num()) > 0) {
+	if (!strcmp(ip + (ip[0] == '@'), "failover")) {
+		failover = mwan_active_unit();
+		if (!failover) {
+			if (mwan_active_num())
+				goto RETRY;
+			goto CLEANUP;
+		}
+
+		get_wan_prefix(failover, prefix, sizeof(prefix));
+		if (ip[0] == '@')
+			snprintf(ip, sizeof(ip), "@%d", failover);
+		else {
+			struct in_addr addr;
+
+			strlcpy(ip, get_wanip(prefix), sizeof(ip));
+			if (inet_pton(AF_INET, ip, &addr) != 1 || addr.s_addr == INADDR_ANY || addr.s_addr == INADDR_NONE)
+				goto RETRY;
+		}
+	}
+	else if (ip[0] == '@' && (wan = mwan_active_num()) > 0) {
 		n = ip[1] ? atoi(ip + 1) : 1;
 		if (n < 1 || n > wan)
 			goto CLEANUP;
@@ -185,6 +204,9 @@ static void update(int num, int *dirty, int force)
 	           cache_fn,
 	           s);
 
+	if (failover)
+		fprintf(f, "failover %d\n", failover);
+
 	if (nvram_get_int("debug_ddns"))
 		fprintf(f, "dump /tmp/mdu%d-%s.txt\n", num, serv);
 
@@ -199,14 +221,8 @@ static void update(int num, int *dirty, int force)
 	 * Another mdu process is using this destination. Retry once next
 	 * minute without changing the account's error count or cookie.
 	 */
-	if (exitcode == MDU_EXIT_BUSY) {
-		t = time(0) + 60;
-		tm = localtime(&t);
-		snprintf(s, sizeof(s), "ddns%d", num);
-		snprintf(v, sizeof(v), "%d * * * * ddns-update %d", tm->tm_min, num);
-		eval("cru", "a", s, v);
-		goto CLEANUP;
-	}
+	if (exitcode == MDU_EXIT_BUSY)
+		goto RETRY;
 	if ((exitcode == 1) || (exitcode == 2)) {
 		if (force)
 			errors = 0;
@@ -297,6 +313,16 @@ SCHED:
 		eval("cru", "a", s, v);
 	}
 
+	goto CLEANUP;
+
+RETRY:
+	/* No usable WAN/address yet, or another MDU holds the route lock */
+	t = time(0) + 60;
+	tm = localtime(&t);
+	snprintf(s, sizeof(s), "ddns%d", num);
+	snprintf(v, sizeof(v), "%d * * * * ddns-update %d", tm->tm_min, num);
+	eval("cru", "a", s, v);
+
 CLEANUP:
 	snprintf(s, sizeof(s), "ddns%d", num);
 	simple_unlock(s);
@@ -335,6 +361,35 @@ int ddns_update_main(int argc, char **argv)
 		nvram_commit_x();
 
 	return 0;
+}
+
+/* Called by mwanroute after the selected WAN changes */
+void ddns_wan_changed(void)
+{
+	char key[16];
+	const char *p;
+	int i;
+
+	if (!nvram_get_int("ntp_ready"))
+		return;
+
+#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+	for (i = 0; i < 4; ++i) {
+#else
+	for (i = 0; i < 2; ++i) {
+#endif
+		snprintf(key, sizeof(key), "ddnsx%d", i);
+		p = nvram_safe_get(key);
+		if (!*p || *p == '<')
+			continue;
+
+		strlcat(key, "_ip", sizeof(key));
+		p = nvram_safe_get(key);
+		if (!strcmp(p + (*p == '@'), "failover")) {
+			xstart("service", "ddns", "restart");
+			break;
+		}
+	}
 }
 
 void start_ddns(void)

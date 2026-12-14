@@ -83,6 +83,7 @@ char ifname[16];
 static int mdu_http_force_af = 0;
 static int mdu_addr_cache_cold = 0;
 static int mdu_checking_ip = 0;
+static int mdu_failover = 0;
 char sPrefix[8];
 int error_exitcode = 1;
 int g_argc;
@@ -136,7 +137,7 @@ static int mdu_http_af(void)
 	if (mdu_http_force_af)
 		return mdu_http_force_af;
 
-	if (mdu_mwan_route_enabled())
+	if (mdu_failover || mdu_mwan_route_enabled())
 		return AF_INET;
 
 	return 0;
@@ -186,7 +187,7 @@ static int mdu_ipv6_ddns_allowed(void)
 
 static int mdu_ddns_auto_af(void)
 {
-	if (get_ipv6_service() && mdu_ipv6_ddns_allowed())
+	if (!mdu_failover && get_ipv6_service() && mdu_ipv6_ddns_allowed())
 		return AF_INET6;
 
 	return AF_INET;
@@ -1689,6 +1690,10 @@ static const char *get_address_checked(int want_af)
 #endif
 	size_t len;
 
+	/* Failover uses one fresh IPv4 checker result per invocation */
+	if (mdu_failover && addr[0])
+		return addr;
+
 #ifdef USE_LIBCURL
 	curl_err_str[0] = '\0';
 #endif
@@ -1714,18 +1719,20 @@ static const char *get_address_checked(int want_af)
 	}
 #endif
 
-	set_addr_cache_name(cache_name, sizeof(cache_name), want_af);
-	if (!f_exists(cache_name))
-		mdu_addr_cache_cold = 1;
+	if (!mdu_failover) {
+		set_addr_cache_name(cache_name, sizeof(cache_name), want_af);
+		if (!f_exists(cache_name))
+			mdu_addr_cache_cold = 1;
 
-	if (read_tmaddr(cache_name, &et, addr, sizeof(addr))) {
-		if ((et > ut) && ((et - ut) <= DDNS_IP_CACHE) && (mdu_addr_family(addr, NULL, 0) == want_af)) {
+		if (read_tmaddr(cache_name, &et, addr, sizeof(addr))) {
+			if ((et > ut) && ((et - ut) <= DDNS_IP_CACHE) && (mdu_addr_family(addr, NULL, 0) == want_af)) {
 #ifdef TCONFIG_IPV6
-			if (saved_ifname[0] != '\0')
-				strlcpy(ifname, saved_ifname, sizeof(ifname));
+				if (saved_ifname[0] != '\0')
+					strlcpy(ifname, saved_ifname, sizeof(ifname));
 #endif
-			logmsg(LOG_DEBUG, "*** %s: OUT using cached address %s from %s (expires in %ld s)", __FUNCTION__, addr, cache_name, (et - ut));
-			return addr;
+				logmsg(LOG_DEBUG, "*** %s: OUT using cached address %s from %s (expires in %ld s)", __FUNCTION__, addr, cache_name, (et - ut));
+				return addr;
+			}
 		}
 	}
 
@@ -1796,17 +1803,20 @@ static const char *get_address_checked(int want_af)
 			/* validate, normalize and keep only the requested family */
 			af = mdu_addr_family(addr, normalized, sizeof(normalized));
 			if (af == want_af) {
-				expire = ut + DDNS_IP_CACHE;
-				snprintf(s, sizeof(s), "%ld,%s", expire, normalized);
-				f_write_string(cache_name, s, 0, 0);
+				if (!mdu_failover) {
+					expire = ut + DDNS_IP_CACHE;
+					snprintf(s, sizeof(s), "%ld,%s", expire, normalized);
+					f_write_string(cache_name, s, 0, 0);
+					logmsg(LOG_DEBUG, "*** %s: detected %s via %s, cached as %s until %ld", __FUNCTION__, normalized, services[service_num][0], s, expire);
+				}
+				else
+					logmsg(LOG_DEBUG, "*** %s: detected %s via %s", __FUNCTION__, normalized, services[service_num][0]);
 
 				strlcpy(addr, normalized, sizeof(addr));
 #ifdef TCONFIG_IPV6
 				if (saved_ifname[0] != '\0')
 					strlcpy(ifname, saved_ifname, sizeof(ifname));
 #endif
-				logmsg(LOG_DEBUG, "*** %s: detected %s via %s, cached as %s until %ld", __FUNCTION__, normalized, services[service_num][0], s, expire);
-
 				return addr;
 			}
 
@@ -1877,6 +1887,9 @@ static const char *get_address4(int required)
 #ifdef TCONFIG_IPV6
 static const char *get_address6(void)
 {
+	if (mdu_failover)
+		error("IPv6 is not supported with MultiWAN failover.");
+
 	if (!get_ipv6_service())
 		error("IPv6 DDNS is disabled.");
 
@@ -2861,7 +2874,7 @@ static void save_cookie(void)
 
 int main(int argc, char *argv[])
 {
-	const char *p, *c;
+	const char *p, *c, *fo;
 	unsigned int mwan_num, wan_unit;
 
 	g_argc = argc;
@@ -2896,17 +2909,19 @@ int main(int argc, char *argv[])
 	eval("rm", "-f", MDU_STOP_FN); /* remove stop file on start */
 
 
-	/* addr (@...) is present in the config */
-	if (((c = get_option("addr")) != NULL) && *c == '@') {
+	/* Bind failover requests and external checkers to the selected WAN */
+	fo = get_option("failover");
+	c = get_option("addr");
+	mdu_failover = (fo != NULL);
+	if (mdu_failover || (c && *c == '@')) {
 		mwan_num = mwan_active_num();
-		wan_unit = c[1] ? atoi(c + 1) : 1;
-		if (mwan_num && (wan_unit < 1 || wan_unit > mwan_num))
-			error(M_INVALID_PARAM__S, "addr");
-		if (mwan_num > 1) {
-			/* via what WAN check external IP? */
+		wan_unit = mdu_failover ? atoi(fo) : (c[1] ? atoi(c + 1) : 1);
+		if ((mdu_failover || mwan_num) && (wan_unit < 1 || wan_unit > mwan_num))
+			error(M_INVALID_PARAM__S, mdu_failover ? "failover" : "addr");
+		if (mdu_failover || mwan_num > 1) {
 			get_wan_prefix(wan_unit, sPrefix, sizeof(sPrefix));
 			snprintf(ifname, sizeof(ifname), "%s", get_wanface(sPrefix));
-			if (!ifname[0] || !strcmp(ifname, "none") || get_wanx_proto(sPrefix) == WP_DISABLED)
+			if (!ifname[0] || !strcmp(ifname, "none") || get_wanx_proto(sPrefix) == WP_DISABLED || (mdu_failover && !check_wanup(sPrefix)))
 				error(M_ERROR_GET_IP);
 		}
 		if (mwan_num == 0) {

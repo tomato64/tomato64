@@ -480,6 +480,21 @@ void mwan_status_update(void)
 	logmsg(LOG_DEBUG, "*** %s: OUT, mwan_curr=%s", __FUNCTION__, mwan_curr);
 }
 
+#ifdef TCONFIG_DDNS
+/* Return the first actively routing WAN, or zero if none is available */
+int mwan_active_unit(void)
+{
+	const char *p;
+
+	if (mwan_active_num() <= 1)
+		return check_wanup("wan") ? 1 : 0;
+
+	mwan_status_update();
+	p = strchr(mwan_curr, '2');
+	return p ? (int)(p - mwan_curr) + 1 : 0;
+}
+#endif
+
 void mwan_load_balance(void)
 {
 	int mwan_num, wan_unit, proto, wan_default, wan_weight = 0, not_allwan_down = 0;
@@ -688,6 +703,11 @@ int mwan_route_main(int argc, char **argv)
 
 			stop_dnsmasq();
 			start_dnsmasq();
+
+#ifdef TCONFIG_DDNS
+			if (strcspn(mwan_last, "2") != strcspn(mwan_curr, "2"))
+				ddns_wan_changed();
+#endif
 		}
 		strlcpy(mwan_last, mwan_curr, sizeof(mwan_last));
 		sleep(check_time);
