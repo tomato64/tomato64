@@ -1124,7 +1124,6 @@ static void handle_request(void)
 	}
 
 	file = &(path[1]);
-	len = strlen(file);
 
 	logmsg(LOG_DEBUG, "*** %s: file: %s", __FUNCTION__, file);
 
@@ -1136,7 +1135,8 @@ static void handle_request(void)
 
 	logmsg(LOG_DEBUG, "*** %s: url : %s", __FUNCTION__, file);
 
-	if ((file[0] == '/') || (strncmp(file, "..", 2) == 0) || (strncmp(file, "../", 3) == 0) || (strstr(file, "/../") != NULL) || (strcmp(&(file[len - 3]), "/..") == 0)) {
+	len = strlen(file);
+	if ((file[0] == '/') || (strncmp(file, "..", 2) == 0) || (strstr(file, "/../") != NULL) || ((len >= 3) && (strcmp(file + len - 3, "/..") == 0))) {
 		send_error(400, NULL, NULL);
 		return;
 	}

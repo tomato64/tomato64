@@ -26,7 +26,7 @@ void wi_uploadsplash(char *url, int len, char *boundary)
 	const char *error;
 	int n, blen, total;
 
-	//check_id();
+	check_id(url);
 
 	tmp[0] = 0;
 	buf = NULL;

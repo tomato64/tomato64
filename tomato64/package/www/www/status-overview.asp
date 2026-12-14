@@ -82,7 +82,7 @@ for (var uidx = 1; uidx <= nvram.mwan_num; uidx++) {
 	u = (uidx > 1) ? uidx : '';
 
 	if (nvram['wan'+u+'_status_script'] == 1) {
-		customStatusTimers[uidx - 1] = new TomatoRefresh('/user/cgi-bin/wan'+u+'_status.sh', null, 15, '', 1);
+		customStatusTimers[uidx - 1] = new TomatoRefresh('/user/cgi-bin/wan'+u+'_status.sh?_http_id='+escapeCGI(nvram.http_id), null, 15, '', 1);
 		customStatusTimers[uidx - 1].refresh = (function(u) {
 			return function(text) {
 				try {

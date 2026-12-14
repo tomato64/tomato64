@@ -17,7 +17,7 @@
 
 //	<% nvram("usb_apcupsd"); %>
 
-var ref = new TomatoRefresh('/ext/cgi-bin/tomatoups.cgi', '', 3, 'nas_ups');
+var ref = new TomatoRefresh('/ext/cgi-bin/tomatoups.cgi?_http_id='+escapeCGI(nvram.http_id), '', 3, 'nas_ups');
 
 ref.refresh = function(text) {
 	E('ups-status').innerHTML = text;

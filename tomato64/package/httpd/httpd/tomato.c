@@ -2156,6 +2156,15 @@ void wi_generic(char *url, int len, char *boundary)
 
 static void wi_cgi_bin(char *url, int len, char *boundary)
 {
+	/* Check the query token before reading the raw CGI request body */
+	check_id(url);
+
+	/* The shell wrapper uses this relative path as a command name */
+	if (url[strspn(url, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._/-")]) {
+		send_error(400, NULL, NULL);
+		exit(1);
+	}
+
 	if (post_buf)
 		free(post_buf);
 
