@@ -2312,6 +2312,13 @@ static void wo_nvram(char *url)
 	web_pipecmd("nvram show", WOF_NONE);
 }
 
+#ifdef TCONFIG_TINC
+static void wo_tinc_topology(char *url)
+{
+	web_pipecmd("/usr/sbin/tinc dump topology && echo .", WOF_NONE);
+}
+#endif
+
 static void wo_iptables(char *url)
 {
 	web_pipecmd("iptables -nvL; echo; iptables -t nat -nvL; echo; iptables -t mangle -nvL", WOF_NONE);
@@ -2973,6 +2980,9 @@ const struct mime_handler mime_handlers[] = {
 
 	{ "cfe/*.bin",			mime_binary,				0,	wi_generic,		wo_cfe,			1 },
 	{ "nvram/*.txt",		mime_binary,				0,	wi_generic,		wo_nvram,		1 },
+#ifdef TCONFIG_TINC
+	{ "tinc-topology.cgi",		mime_plain,				0,	wi_generic,		wo_tinc_topology,	1 },
+#endif
 	{ "ipt/*.txt",			mime_binary,				0,	wi_generic,		wo_iptables,		1 },
 #ifdef TCONFIG_IPV6
 	{ "ip6t/*.txt",			mime_binary,				0,	wi_generic,		wo_ip6tables,		1 },

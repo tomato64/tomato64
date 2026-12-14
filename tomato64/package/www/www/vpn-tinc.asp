@@ -26,14 +26,19 @@
 //	<% nvram("tinc_enable,tinc_name,tinc_devicetype,tinc_mode,tinc_vpn_netmask,tinc_private_rsa,tinc_private_ed25519,tinc_custom,tinc_hosts,tinc_firewall,tinc_manual_firewall,tinc_manual_tinc_up,tinc_poll,tinc_tinc_up,tinc_tinc_down,tinc_host_up,tinc_host_down,tinc_subnet_up,tinc_subnet_down"); %>
 
 var cprefix = 'vpn_tinc';
-var tabs = [['config','Config'],['hosts','Hosts'],['scripts','Scripts'],['keys','Generate Keys'],['status','Status']];
+var tabs = [['config','Config'],['hosts','Hosts'],['scripts','Scripts'],['keys','Generate Keys'],['status','Status'],['topology','Topology']];
 var tinc_compression = [['0','0 - None'],['1','1 - Fast zlib'],['2','2'],['3','3'],['4','4'],['5','5'],['6','6'],['7','7'],['8','8'],['9','9 - Best zlib'],['10','10 - Fast lzo'],['11','11 - Best lzo'],['12','12 - lz4']];
 var cmd = null;
 var cmdresult = '';
 var changed = 0;
+var topologyRequest = null;
+var topologyTimer = new TomatoTimer(updateTopology);
 
 function show() {
 	var d = isup.tincd;
+
+	if (serviceLastUp[0] != d && E('topology-tab').style.display != 'none')
+		updateTopology();
 
 	countButton += 1;
 	var e = E('_tinc_button');
@@ -53,7 +58,7 @@ function show() {
 	E('connections').disabled = !d;
 	E('subnets').disabled = !d;
 	E('nodes').disabled = !d;
-	E('info').disabled = !d;
+	E('info').disabled = !d || !E('hostselect').value;
 	E('hostselect').disabled = !d;
 
 	var fom = E('t_fom');
@@ -62,7 +67,7 @@ function show() {
 	else
 		fom._service.value = '';
 
-	updateNodes();
+	if (E('status-tab').style.display != 'none') updateNodes();
 }
 
 function toggle(service, isup) {
@@ -282,6 +287,17 @@ function displayStatus() {
 }
 
 function updateStatus(type) {
+	var c = '/usr/sbin/tinc ';
+	if (type == 'info') {
+		var host = E('hostselect').value;
+		if (!host || /[^A-Za-z0-9_]/.test(host)) return;
+		c += 'info '+host;
+	}
+	else {
+		if (['nodes','edges','connections','subnets'].indexOf(type) < 0) return;
+		c += 'dump '+type;
+	}
+
 	elem.setInnerHTML(E('status-result'), '');
 	spin(1, 'statusWait');
 
@@ -295,14 +311,7 @@ function updateStatus(type) {
 		displayStatus();
 	}
 
-	if (type != 'info')
-		var c = '/usr/sbin/tinc dump '+type+'\n';
-	else {
-		var selects = E('hostselect');
-		var c = '/usr/sbin/tinc '+type+' '+selects.options[selects.selectedIndex].text+'\n';
-	}
-
-	cmd.post('shell.cgi', 'action=execute&command='+escapeCGI(c.replace(/\r/g, '')));
+	cmd.post('shell.cgi', 'action=execute&command='+escapeCGI(c));
 	updateNodes();
 }
 
@@ -316,12 +325,13 @@ function displayNodes() {
 	var hosts = cmdresult.split('\n');
 
 	for (var i = 0; i < hosts.length; ++i) {
-		if (hosts[i] != '') {
+		if (hosts[i] && !/[^A-Za-z0-9_]/.test(hosts[i])) {
 			hostselect.options[hostselect.options.length] = new Option(hosts[i],hosts[i]);
 			if (hosts[i] == selected)
 				hostselect.value = selected;
 		}
 	}
+	E('info').disabled = !isup.tincd || !hostselect.value;
 	cmdresult = '';
 }
 
@@ -349,6 +359,122 @@ function tabSelect(name) {
 
 	for (var i = 0; i < tabs.length; ++i)
 		elem.display(tabs[i][0]+'-tab', (name == tabs[i][0]));
+	if (name == 'status' && serviceLastUp.length) updateNodes();
+	updateTopology();
+}
+
+function updateTopology() {
+	var chart = E('topology-chart'), summary = E('topology-summary'), button = E('topology-refresh');
+	topologyTimer.stop();
+	if (!isup.tincd || E('topology-tab').style.display == 'none') {
+		if (topologyRequest) topologyRequest.abort();
+		topologyRequest = null;
+		chart.textContent = '';
+		summary.textContent = 'Tinc is stopped.';
+		button.disabled = true;
+		return;
+	}
+	if (topologyRequest) return;
+
+	var request = topologyRequest = new XmlHttp();
+	button.disabled = true;
+	summary.textContent = 'Reading topology...';
+
+	function finish(message) {
+		if (message) chart.textContent = '';
+		summary.textContent = message;
+		button.disabled = false;
+		topologyRequest = null;
+		var seconds = Number(E('topology-time').value);
+		if (seconds > 0) topologyTimer.start(seconds*1000);
+	}
+
+	request.onCompleted = function(text) {
+		if (request != topologyRequest) return;
+		try {
+			chart.innerHTML = topologySVG(text);
+			finish('');
+		}
+		catch (ex) {
+			finish('Incomplete or invalid Tinc topology.');
+		}
+	};
+	request.onError = function() {
+		if (request == topologyRequest) finish('Unable to read Tinc topology.');
+	};
+	request.post('tinc-topology.cgi', '');
+}
+
+function topologySVG(text) {
+	var nodes = Object.create(null), local, ring = [], outside = [];
+	var lines = text.split('\n');
+	if (lines.pop() != '' || lines.pop() != '.') throw Error();
+	lines.forEach(function(line) {
+		var m = /^([A-Za-z0-9_]+) (local|UDP|TCP|unknown|unreachable|via ([A-Za-z0-9_]+))$/.exec(line);
+		if (!m || nodes[m[1]]) throw Error();
+		var n = nodes[m[1]] = { name: m[1], kind: m[2], label: m[2] };
+		if (m[3]) {
+			n.kind = 'via';
+			n.parent = m[3];
+		}
+		else if (n.kind == 'local') {
+			if (local) throw Error();
+			local = n;
+			n.label = 'This router';
+		}
+		else if (n.kind == 'UDP' || n.kind == 'TCP') {
+			n.label = 'Direct '+n.kind;
+			n.kind = 'direct';
+		}
+		else n.label = n.kind == 'unknown' ? 'Key pending' : 'Unreachable';
+	});
+	if (!local) throw Error();
+	nvram.tinc_hosts.split('>').forEach(function(host) {
+		var h = host.split('<');
+		if (h.length == 9 && h[1] && !/[^A-Za-z0-9_]/.test(h[1]) && !nodes[h[1]])
+			nodes[h[1]] = { name: h[1], kind: 'unknown', label: 'Not in live mesh' };
+	});
+
+	/* Cache whether each path reaches the local node. A repeated node on
+	 * the current path marks a cycle, including a self-reference */
+	local.linked = true;
+	Object.keys(nodes).sort().forEach(function(name) {
+		var n = nodes[name], p = n, path = [];
+		while (p && p.linked == null) {
+			path.push(p);
+			p.linked = false;
+			p = p.kind == 'direct' ? local : (p.parent && nodes[p.parent]);
+		}
+		var linked = !!(p && p.linked);
+		path.forEach(function(peer) { peer.linked = linked; });
+		if (n != local) (linked ? ring : outside).push(n);
+	});
+	ring.unshift(local);
+
+	/* A minimum chord length keeps neighbouring boxes apart */
+	var count = ring.length, radius = count > 1 ? Math.ceil(82/Math.sin(Math.PI/count)) : 0;
+	var width = Math.max(2*radius+164, Math.min(4, outside.length)*164);
+	var height = 2*radius+54, links = '', boxes = '';
+	ring.forEach(function(n, i) {
+		n.x = Math.round(width/2+radius*Math.sin(i*2*Math.PI/count));
+		n.y = Math.round(27+radius*(1-Math.cos(i*2*Math.PI/count)));
+	});
+	outside.forEach(function(n, i) {
+		n.x = 82+(i%4)*164;
+		n.y = height+27+Math.floor(i/4)*54;
+	});
+	ring.concat(outside).forEach(function(n) {
+		var parent = n.kind == 'direct' ? local : (n.parent && nodes[n.parent]);
+		if (n.linked && parent)
+			links += '<line x1="'+parent.x+'" y1="'+parent.y+'" x2="'+n.x+'" y2="'+n.y+'"/>';
+		var label = n.kind == 'via' && !n.linked ? 'Path unavailable' : n.label;
+		function shorten(s) {
+			return s.length > 18 ? s.substr(0, 17)+'…' : s;
+		}
+		boxes += '<g transform="translate('+n.x+' '+n.y+')"><title>'+n.name+' — '+n.label+'</title><rect class="'+n.kind+'" x="-76" y="-20" width="152" height="40" rx="5"/><text y="-2">'+shorten(n.name)+'</text><text y="13">'+shorten(label)+'</text></g>';
+	});
+	height += Math.ceil(outside.length/4)*54;
+	return '<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" role="img" aria-label="Tinc paths from this router">'+links+boxes+'</svg>';
 }
 
 function verifyFields(focused, quiet) {
@@ -471,6 +597,7 @@ function save(nomsg) {
 }
 
 function earlyInit() {
+	E('topology-time').onchange = updateTopology;
 	tabSelect(cookie.get(cprefix+'_tab') || 'config');
 	show();
 	verifyFields(null, 1);
@@ -482,7 +609,6 @@ function init() {
 	th.resetNewEditor();
 	restoreVisibility(cprefix, 'hosts');
 
-	updateNodes();
 	up.initPage(250, 5);
 	eventHandler();
 }
@@ -633,6 +759,13 @@ function init() {
 </script>
 
 <!-- / / / -->
+
+<div id="topology-tab" class="section">
+	<span id="topology-summary" role="status"></span>
+	<div id="topology-chart"></div>
+	<label>Refresh interval <script>genStdTimeList('topology-time', 'One off', 2);</script></label>
+	<input type="button" value="Refresh" id="topology-refresh" onclick="updateTopology()">
+</div>
 
 <div class="section-title" id="tinc-tutorial">Tutorial</div>
 <div class="section">

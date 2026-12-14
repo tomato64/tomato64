@@ -2076,6 +2076,35 @@ span.wireguardsvg {
 /* WIREGUARD-END */
 
 /* TINC-BEGIN */
+#topology-chart {
+	width: 0;
+	min-width: 100%;
+	max-height: 640px;
+	overflow: auto;
+	margin: 12px 0;
+}
+#topology-chart svg {
+	display: block;
+	margin: auto;
+}
+#topology-chart line {
+	stroke: currentColor;
+}
+#topology-chart rect {
+	fill: var(--tomato-panel-background, #fff);
+	stroke-width: 2;
+}
+#topology-chart text {
+	fill: var(--tomato-color, #222);
+	font: 12px monospace;
+	text-anchor: middle;
+}
+#topology-chart .local { stroke: #4c85b6; }
+#topology-chart .direct { stroke: #37936b; }
+#topology-chart .via { stroke: #be8a38; }
+#topology-chart .unreachable { stroke: #a94343; }
+#topology-chart .unknown { stroke: #8b929b; }
+
 span.tincsvg {
 	background-image: var(--icon-tinc);
 }
