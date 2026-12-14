@@ -16,7 +16,6 @@
 #include <time.h>
 #include <arpa/inet.h>
 
-#define CRU_TMP_FN	"/tmp/cru-ddns"
 #define MDU_EXIT_BUSY	4
 
 /* needed by logmsg() */
@@ -340,16 +339,9 @@ int ddns_update_main(int argc, char **argv)
 
 void start_ddns(void)
 {
-	char tmp[8];
-
 	logmsg(LOG_DEBUG, "*** %s: IN", __FUNCTION__);
 
-	eval("cru", "l", "|", "grep", "ddns-update", "|", "wc", "-l", ">", CRU_TMP_FN);
-
-	memset(tmp, 0, sizeof(tmp));
-	f_read(CRU_TMP_FN, tmp, sizeof(tmp));
-
-	if ((pidof("ddns-update") > 0) || (pidof("mdu") > 0) || (atoi(tmp) > 0))
+	if ((pidof("ddns-update") > 0) || (pidof("mdu") > 0) || (eval("sh", "-c", "cru l | grep -q ddns-update") == 0))
 		stop_ddns();
 
 	/* cleanup */
