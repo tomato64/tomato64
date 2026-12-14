@@ -1457,10 +1457,6 @@ static long _http_req(const unsigned int ssl, int static_host, const char *host,
 
 			if (mdu_connect_timeout(sockfd, rp->ai_addr, rp->ai_addrlen, 10) == 0) {
 				logmsg(LOG_DEBUG, "*** %s: connected!", __FUNCTION__);
-				/* del route */
-				if (route_status > 0)
-					mdu_route_del(&ddns_route);
-
 				freeaddrinfo(result);
 				goto connected;
 			}
@@ -1498,6 +1494,8 @@ connected:
 	stop = check_stop();
 	if (stop) {
 		close(sockfd);
+		if (route_status > 0)
+			mdu_route_del(&ddns_route);
 		free(request);
 		error("Force stop.");
 	}
@@ -1519,6 +1517,8 @@ connected:
 	if (!f) {
 		logerr(__FUNCTION__, __LINE__, "error opening");
 		close(sockfd);
+		if (route_status > 0)
+			mdu_route_del(&ddns_route);
 		free(request);
 		return -1;
 	}
@@ -1528,6 +1528,8 @@ connected:
 	if (fwrite(request, 1, i, f) != (size_t)i) {
 		logerr(__FUNCTION__, __LINE__, "error writing");
 		fclose(f);
+		if (route_status > 0)
+			mdu_route_del(&ddns_route);
 		free(request);
 		return -1;
 	}
@@ -1538,6 +1540,8 @@ connected:
 	blob[i >= 0 ? i : 0] = '\0'; /* null-terminate the string */
 
 	fclose(f);
+	if (route_status > 0)
+		mdu_route_del(&ddns_route);
 
 	/* make dump */
 	if ((c = get_dump_name()) != NULL) {
