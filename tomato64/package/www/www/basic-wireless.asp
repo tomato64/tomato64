@@ -132,9 +132,30 @@ function wifiScanControls(t, bssid) {
 		(bssid ? ' <small>(optional; matches ESSID)<\/small> ' : '')+scanSpinner(id+'-spin');
 }
 
+/* UTF-8 length of a string: what hostapd/wpa_supplicant count against the 32-byte SSID limit */
+function wifiUtf8Length(s) {
+	try {
+		return encodeURIComponent(s).replace(/%[0-9A-F]{2}/g, 'x').length;
+	}
+	catch (ex) {
+		return -1; /* lone surrogate: cannot be encoded */
+	}
+}
+
 function wifiScanState(t) {
 	var mode = E('_wifi_'+t+'_mode').value;
 	var client = (mode == 'sta' || mode == 'bridge');
+	var essid = E('_wifi_'+t+'_essid'), lock = E('_wifi_'+t+'_bssid');
+
+	/* A BSSID lock belongs to the ESSID it was set for: drop it once the ESSID changes */
+	var previous = (lock.scanSSID === undefined) ? essid.defaultValue : lock.scanSSID;
+	if (essid.value !== previous) {
+		lock.value = '';
+		var bssids = E('_f_wifi_'+t+'_bssidscan-list');
+		if (bssids && bssids.closeScan)
+			bssids.closeScan();
+	}
+	lock.scanSSID = essid.value;
 
 	['_ssidscan', '_bssidscan'].forEach(function(suffix) {
 		var button = E('_f_wifi_'+t+suffix);
@@ -188,6 +209,13 @@ function wifiScan(t, bssid) {
 		list.disabled = false;
 		list.add(new Option('Scan Results', ''));
 		wlscandata.sort(function(a, b) { return b[5] - a[5]; }).forEach(function(data) {
+			/*
+			 * The mac80211 wlscan already decodes SSIDs to Unicode (utf8_to_js_string),
+			 * so unlike wireless.js no octet decoding is needed here. Text inputs strip
+			 * line breaks, so such a name could never be submitted as picked.
+			 */
+			if (/[\r\n]/.test(data[1]))
+				return;
 			var value = bssid ? data[0] : data[1];
 			/* bcm53xx rows have no 13th field: those are all access points */
 			var type = data[12] || 'ap';
@@ -218,13 +246,12 @@ function wifiScan(t, bssid) {
 		list.onchange = function() {
 			if (list.selectedIndex === list.options.length - 1) {
 				input.value = '';
+				wifiScanState(t);
 				list.closeScan();
 				input.focus();
 			}
 			else if (list.value && !input.disabled && (!bssid || E('_wifi_'+t+'_essid').value === ssid)) {
-				/* A BSSID lock for the old ESSID would stop the client from ever joining the new one */
-				if (!bssid && input.value !== list.value)
-					E('_wifi_'+t+'_bssid').value = '';
+				/* verifyFields -> wifiScanState drops the BSSID lock if the ESSID changed */
 				input.value = list.value;
 				list.closeScan();
 				verifyFields(input, 1);
@@ -861,8 +888,12 @@ function verifyFields(focused, quiet) {
 
 			if (E('_f_wifi_'+t+'_enable').checked) {
 
+				var essid_bytes = wifiUtf8Length(E('_wifi_'+t+'_essid').value);
 				if (E('_wifi_'+t+'_essid').value.length == 0 ) {
 					ferror.set(E('_wifi_'+t+'_essid'), 'ESSID cannot be empty', quiet || !ok);
+					ok = 0;
+				} else if (essid_bytes < 1 || essid_bytes > 32) {
+					ferror.set(E('_wifi_'+t+'_essid'), 'ESSID must be at most 32 UTF-8 bytes', quiet || !ok);
 					ok = 0;
 				} else {
 					ferror.clear(E('_wifi_'+t+'_essid'));
