@@ -110,6 +110,145 @@ function show() {}
 
 var bandNames = { '2g': '2.4 GHz', '5g': '5 GHz', '6g': '6 GHz' };
 
+/*
+ * ESSID / BSSID scan for client and bridge interfaces. The picker and the
+ * request handling are wireless.js's (wirelessScanMenu, startWirelessScan);
+ * the rest is here because wireless.js keys its own scan on wlN fields.
+ *
+ * wlscan surveys every radio at once on this stack, so results are filtered
+ * down to the band of the phy the interface sits on (field 9).
+ */
+var xob = null;
+var wlscanmsg = '';
+var wifiScanBands = { '2g': '2.4', '5g': '5', '6g': '6' };
+
+function wifiScanControls(t, bssid) {
+	var id = '_f_wifi_'+t+(bssid ? '_bssidscan' : '_ssidscan');
+
+	return '<select id="'+id+'-list" class="wireless-scan" style="display:none"><\/select><\/span> '+
+		'<input type="button" id="'+id+'" value="Scan" onclick="wifiScan(\''+t+'\','+(bssid ? 'true' : 'false')+')" style="display:none;vertical-align:middle">'+
+		(bssid ? ' <small>(optional; matches ESSID)<\/small> ' : '')+scanSpinner(id+'-spin');
+}
+
+function wifiScanState(t) {
+	var mode = E('_wifi_'+t+'_mode').value;
+	var client = (mode == 'sta' || mode == 'bridge');
+
+	['_ssidscan', '_bssidscan'].forEach(function(suffix) {
+		var button = E('_f_wifi_'+t+suffix);
+		if (!button)
+			return;
+
+		button.style.display = client ? '' : 'none';
+		button.disabled = (wirelessScan && wirelessScan.button === button) ? wirelessScan.cancelled :
+			!client || (suffix == '_bssidscan' && !E('_wifi_'+t+'_essid').value.length) || !!xob;
+
+		var list = E(button.id+'-list');
+		if ((!client || button.disabled) && list.style.display != 'none' && list.closeScan)
+			list.closeScan();
+	});
+}
+
+function wifiScanStateAll() {
+	for (var i = 0; i < devices.length; ++i)
+		for (var j = 0; j < interfaceCount[i]; ++j)
+			wifiScanState('phy'+i+'iface'+j);
+}
+
+function wifiScan(t, bssid) {
+	var phy = t.match(/^phy([0-9]+)iface/)[1];
+	var band = E('_wifi_phy'+phy+'_band').value;
+	var input = E('_wifi_'+t+(bssid ? '_bssid' : '_essid'));
+	var ssid = E('_wifi_'+t+'_essid').value;
+	var button = E('_f_wifi_'+t+(bssid ? '_bssidscan' : '_ssidscan'));
+	var list = E(button.id+'-list');
+
+	if (list.closeScan)
+		list.closeScan();
+
+	list.closeScan = function() {
+		if (list.scanMenu)
+			list.scanMenu.remove();
+		list.style.display = 'none';
+		input.style.visibility = '';
+	};
+
+	wlscanmsg = '';
+	startWirelessScan(phy, button, E(button.id+'-spin'), function(wlscandata) {
+		var seen = Object.create(null);
+		var found = 0;
+
+		list.options.length = 0;
+		list.disabled = false;
+		list.add(new Option('Scan Results', ''));
+		wlscandata.sort(function(a, b) { return b[5] - a[5]; }).forEach(function(data) {
+			var value = bssid ? data[0] : data[1];
+			if (data[9] !== wifiScanBands[band] || !value || seen[value] || (bssid && data[1] !== ssid))
+				return;
+
+			seen[value] = true;
+			var option = new Option(value+'  |  '+Number(data[5])+'%', value);
+			option.scanLabel = value;
+			option.scanQuality = Number(data[5]);
+			option.scanBar = Math.min(Math.max(Math.floor(option.scanQuality / 12), 1), 6);
+			list.add(option);
+			found++;
+		});
+
+		if (!found) {
+			list.closeScan();
+			/* The driver refused to scan this band (most often DFS): say so instead of "nothing found" */
+			if (wlscanmsg.indexOf(wifiScanBands[band]+' GHz') >= 0)
+				throw new Error(wlscanmsg.replace(/<[^>]*>/g, ''));
+
+			alert('No '+(bssid ? 'access points broadcasting "'+ssid+'"' : 'networks')+' found on the '+bandNames[band]+' band.'+
+			      (band != nvram['wifi_phy'+phy+'_band'] ? ' The radio is still on its saved band: save first, then scan.' : ''));
+			return null;
+		}
+
+		list.add(new Option('[ Enter Manually ]', '__manual__'));
+		list.onchange = function() {
+			if (list.selectedIndex === list.options.length - 1) {
+				input.value = '';
+				list.closeScan();
+				input.focus();
+			}
+			else if (list.value && !input.disabled && (!bssid || E('_wifi_'+t+'_essid').value === ssid)) {
+				/* A BSSID lock for the old ESSID would stop the client from ever joining the new one */
+				if (!bssid && input.value !== list.value)
+					E('_wifi_'+t+'_bssid').value = '';
+				input.value = list.value;
+				list.closeScan();
+				verifyFields(input, 1);
+			}
+		};
+
+		if (!input.disabled && button.style.display != 'none' && (!bssid || E('_wifi_'+t+'_essid').value === ssid)) {
+			input.style.visibility = 'hidden';
+			list.style.display = '';
+			list.focus();
+		}
+		else
+			list.closeScan();
+
+		return null;
+	}, function() {
+		list.options.length = 0;
+		list.add(new Option('Scanning...', ''));
+		list.disabled = true;
+		input.style.visibility = 'hidden';
+		list.style.display = '';
+	}, function() {
+		if (list.disabled) {
+			list.disabled = false;
+			list.closeScan();
+		}
+		/* startWirelessScan sets the button state itself after this returns */
+		setTimeout(wifiScanStateAll, 0);
+	});
+	wifiScanStateAll();
+}
+
 /* Wi-Fi 7 MLO: the other logical phys that are radios of the same wiphy as phy i */
 function mloSiblings(i) {
 	var s = [];
@@ -550,6 +689,7 @@ function verifyFields(focused, quiet) {
 			var show_bssid = (iface_mode == 'sta' || iface_mode == 'bridge');
 			b.disabled = show_bssid ? 0 : 1;
 			PR(b).style.display = show_bssid ? '' : 'none';
+			wifiScanState(t);
 
 			// Network/bridge: ap, bridge, mesh (not sta — sta uses routing)
 			var show_network = (iface_mode == 'ap' || iface_mode == 'bridge' || iface_mode == 'mesh');
@@ -1308,8 +1448,10 @@ for (var i = 0; i < devices.length; i++) {
 		createFieldTable('', [
 			{ title: 'Enable', name: 'f_wifi_'+t+'_enable', type: 'checkbox', value: nvram['wifi_'+t+'_enable'] == 1 },
 			{ title: 'Mode', name: 'wifi_'+t+'_mode', type: 'select', options: [['ap', 'Access Point'],['sta','Client'],['bridge','Wireless Ethernet Bridge'],['mesh','802.11s Mesh Point']], value: nvram['wifi_'+t+'_mode'] },
-			{ title: 'ESSID', name: 'wifi_'+t+'_essid', type: 'text', maxlen: 32, size: 34, value: nvram['wifi_'+t+'_essid'] },
-			{ title: 'BSSID', name: 'wifi_'+t+'_bssid', type: 'text', maxlen: 17, size: 34, value: nvram['wifi_'+t+'_bssid'] },
+			{ title: 'ESSID', name: 'wifi_'+t+'_essid', type: 'text', maxlen: 32, size: 34, attrib: 'oninput="wifiScanState(\''+t+'\')"', value: nvram['wifi_'+t+'_essid'],
+				prefix: '<span style="display:inline-block;position:relative;vertical-align:middle">', suffix: wifiScanControls(t, false) },
+			{ title: 'BSSID', name: 'wifi_'+t+'_bssid', type: 'text', maxlen: 17, size: 34, value: nvram['wifi_'+t+'_bssid'],
+				prefix: '<span style="display:inline-block;position:relative;vertical-align:middle">', suffix: wifiScanControls(t, true) },
 			{ title: 'Network', name: 'wifi_'+t+'_network', type: 'select', options: networks, value: nvram['wifi_'+t+'_network'] },
 			{ title: 'Hide ESSID', name: 'f_wifi_'+t+'_hidden', type: 'checkbox', value: nvram['wifi_'+t+'_hidden'] == 1 },
 			{ title: 'WMM Mode', name: 'f_wifi_'+t+'_wmm', type: 'checkbox', value: nvram['wifi_'+t+'_wmm'] == 1 },
