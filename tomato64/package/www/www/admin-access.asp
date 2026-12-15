@@ -106,6 +106,9 @@ function toggle(service, isup) {
 }
 
 function verifyFields(focused, quiet) {
+	if (focused && focused.id == '_web_dir' && focused.value != 'default' &&
+	    !confirm('⚠️ WARNING ⚠️\n\nThis is an advanced setting. Changing the UI files path may result into your router web interface becoming inaccessible. Make sure you read the documentation and have a secondary access (e.g. ssh) into the device in case a recovery is required.\n\nDo you still want to continue?'))
+		focused.value = 'default';
 	var ok = 1;
 	var a, b, c;
 	var i, remoteMode;
@@ -565,7 +568,7 @@ function init() {
 /* HTTPS-END */
 			null,
 			{ title: 'UI files path', name: 'web_dir', type: 'select',
-				options: [['default','Default: /www'], ['jffs', 'Custom: /jffs/www (Experts Only!)'], ['opt', 'Custom: /opt/www (Experts Only!)'], ['tmp', 'Custom: /tmp/www (Experts Only!)']], suffix: '<br>&nbsp;<small>Please be sure of your decision before change this settings!<\/small>', value: nvram.web_dir },
+				options: [['default','Default: /www'], ['jffs', 'Custom: /jffs/www (Experts Only!)'], ['opt', 'Custom: /opt/www (Experts Only!)'], ['tmp', 'Custom: /tmp/www (Experts Only!)']], suffix: '&nbsp;<small style="color:red">Dangerous!<\/small>', value: nvram.web_dir },
 			{ title: 'Theme UI', name: 'web_css', type: 'select',
 /* TOMATO64-REMOVE-BEGIN */
 				options: [
