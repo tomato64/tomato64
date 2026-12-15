@@ -863,6 +863,21 @@ static const char *scan_band_name(const char *band, int mhz)
 }
 
 /*
+ * Map an iwinfo operating mode to the string the web UI expects. A mesh BSS
+ * is reported as "Mesh Point" (its ESSID is then the Mesh ID); anything not
+ * recognised, "Master" included, is treated as an access point.
+ */
+static const char *scan_mode_name(const char *mode)
+{
+	if (strcmp(mode, "Mesh Point") == 0)
+		return "mesh";
+	if (strcmp(mode, "Ad-Hoc") == 0)
+		return "adhoc";
+
+	return "ap";
+}
+
+/*
  * Split an iwinfo encryption string into a security mode and a cipher
  *
  * "none"                             -> "NONE" / "NONE"
@@ -1017,6 +1032,7 @@ static void scan_reset(struct scan_parse_state *st)
 	memset(st, 0, sizeof(*st));
 	st->e.quality = -1;
 	st->e.band = "5";
+	st->e.mode = "ap";
 	st->e.proto = "11a";
 	snprintf(st->e.security, sizeof(st->e.security), "%s", "NONE");
 	snprintf(st->e.cipher, sizeof(st->e.cipher), "%s", "NONE");
@@ -1091,6 +1107,9 @@ static int scan_parse_stream(FILE *fp, FILE *cache, wlhelper_scan_callback callb
 		}
 
 		if (strncmp(line, "Mode:", 5) == 0) {
+			scan_inline_field(line, "Mode:", field, sizeof(field));
+			st.e.mode = scan_mode_name(field);
+
 			scan_inline_field(line, "Frequency:", field, sizeof(field));
 			st.e.mhz = (int)(atof(field) * 1000.0);
 

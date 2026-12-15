@@ -328,6 +328,7 @@ struct wlhelper_scan_entry {
 	int width;                      /* 20, 40, 80, 160 or 320 */
 	int mhz;                        /* frequency of the control channel */
 	const char *band;               /* "2.4", "5" or "6" */
+	const char *mode;               /* "ap", "mesh" or "adhoc" */
 	const char *proto;              /* "11a".."11be", for the 802.11 column */
 	char security[80];              /* e.g. "WPA2-Personal" */
 	char cipher[32];                /* e.g. "AES" */

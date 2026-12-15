@@ -116,7 +116,9 @@ var bandNames = { '2g': '2.4 GHz', '5g': '5 GHz', '6g': '6 GHz' };
  * the rest is here because wireless.js keys its own scan on wlN fields.
  *
  * wlscan surveys every radio at once on this stack, so results are filtered
- * down to the band of the phy the interface sits on (field 9).
+ * down to the band of the phy the interface sits on (field 9), and to the BSS
+ * type the interface can join (field 13: access points for client/bridge,
+ * 802.11s meshes for a mesh point; ad-hoc networks for neither).
  */
 var xob = null;
 var wlscanmsg = '';
@@ -139,12 +141,15 @@ function wifiScanState(t) {
 		if (!button)
 			return;
 
-		button.style.display = client ? '' : 'none';
+		/* A mesh point picks a Mesh ID; there is no BSSID to lock to */
+		var show = client || (mode == 'mesh' && suffix == '_ssidscan');
+
+		button.style.display = show ? '' : 'none';
 		button.disabled = (wirelessScan && wirelessScan.button === button) ? wirelessScan.cancelled :
-			!client || (suffix == '_bssidscan' && !E('_wifi_'+t+'_essid').value.length) || !!xob;
+			!show || (suffix == '_bssidscan' && !E('_wifi_'+t+'_essid').value.length) || !!xob;
 
 		var list = E(button.id+'-list');
-		if ((!client || button.disabled) && list.style.display != 'none' && list.closeScan)
+		if ((!show || button.disabled) && list.style.display != 'none' && list.closeScan)
 			list.closeScan();
 	});
 }
@@ -160,6 +165,7 @@ function wifiScan(t, bssid) {
 	var band = E('_wifi_phy'+phy+'_band').value;
 	var input = E('_wifi_'+t+(bssid ? '_bssid' : '_essid'));
 	var ssid = E('_wifi_'+t+'_essid').value;
+	var mesh = (E('_wifi_'+t+'_mode').value == 'mesh');
 	var button = E('_f_wifi_'+t+(bssid ? '_bssidscan' : '_ssidscan'));
 	var list = E(button.id+'-list');
 
@@ -183,7 +189,9 @@ function wifiScan(t, bssid) {
 		list.add(new Option('Scan Results', ''));
 		wlscandata.sort(function(a, b) { return b[5] - a[5]; }).forEach(function(data) {
 			var value = bssid ? data[0] : data[1];
-			if (data[9] !== wifiScanBands[band] || !value || seen[value] || (bssid && data[1] !== ssid))
+			/* bcm53xx rows have no 13th field: those are all access points */
+			var type = data[12] || 'ap';
+			if (data[9] !== wifiScanBands[band] || type !== (mesh ? 'mesh' : 'ap') || !value || seen[value] || (bssid && data[1] !== ssid))
 				return;
 
 			seen[value] = true;
@@ -201,7 +209,7 @@ function wifiScan(t, bssid) {
 			if (wlscanmsg.indexOf(wifiScanBands[band]+' GHz') >= 0)
 				throw new Error(wlscanmsg.replace(/<[^>]*>/g, ''));
 
-			alert('No '+(bssid ? 'access points broadcasting "'+ssid+'"' : 'networks')+' found on the '+bandNames[band]+' band.'+
+			alert('No '+(bssid ? 'access points broadcasting "'+ssid+'"' : (mesh ? '802.11s meshes' : 'networks'))+' found on the '+bandNames[band]+' band.'+
 			      (band != nvram['wifi_phy'+phy+'_band'] ? ' The radio is still on its saved band: save first, then scan.' : ''));
 			return null;
 		}

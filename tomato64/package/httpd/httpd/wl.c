@@ -1001,14 +1001,16 @@ static int print_wlscan_entry(const struct wlhelper_scan_entry *e, void *user_da
 	ssid = utf8_to_js_string(e->ssid);
 
 	/*
-	 * Same twelve fields as the Broadcom path above. The trailing BSS
-	 * capability bitmap is Broadcom specific and unused by the GUI, so it is
-	 * reported as 0 here.
+	 * Same twelve fields as the Broadcom path above, plus a thirteenth. The
+	 * BSS capability bitmap is Broadcom specific and unused by the GUI, so it
+	 * is reported as 0 here. The thirteenth is the BSS type ("ap", "mesh" or
+	 * "adhoc"); the Broadcom path does not send it, so the GUI must read a
+	 * missing one as "ap".
 	 */
-	web_printf("%c['%s','%s',%d,%d,%d,%d,'%s','%s','%s','%s',%d,0x0]",
+	web_printf("%c['%s','%s',%d,%d,%d,%d,'%s','%s','%s','%s',%d,0x0,'%s']",
 	           ctx->comma, e->bssid, ssid ? ssid : "",
 	           e->signal, e->channel, e->width, (e->quality < 0) ? 0 : e->quality,
-	           e->proto, e->security, e->cipher, e->band, e->center_chan);
+	           e->proto, e->security, e->cipher, e->band, e->center_chan, e->mode);
 	ctx->comma = ',';
 
 	free(ssid);
