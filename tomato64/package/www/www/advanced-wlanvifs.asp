@@ -17,7 +17,7 @@
 <script src="tomato.js?r=@GIT_HASH@"></script>
 <script src="md5.js?r=@GIT_HASH@"></script>
 <script src="interfaces.js?r=@GIT_HASH@"></script>
-<script src="wireless.js?r=@GIT_HASH@&scan=4"></script>
+<script src="wireless.js?r=@GIT_HASH@"></script>
 <script src="wireless.jsx?_http_id=<% nv(http_id); %>"></script>
 <!-- BCMARM-BEGIN -->
 <script>
@@ -377,7 +377,7 @@ REMOVE-END */
 		f[0].options[i].disabled = (this.countVIF(f[0].options[i].value) > 0);
 	}
 
-	if (!v_length(f[2], quiet || !ok, 1, 32))
+	if (!v_ssid(f[2], quiet || !ok))
 		ok = 0;
 
 	return ok;
@@ -566,7 +566,6 @@ function post_pre_submit_form(s) {
 }
 
 function verifyFields(focused, quiet) {
-	defaultWdsPolicy(focused);
 	refreshVifTabs();
 	var i;
 	var ok = 1;
@@ -1658,7 +1657,7 @@ for (var i = 0; i <= MAX_BRIDGE_ID; ++i) {
 						{ title: ('Key '+j), indent: 2, name: ('wl'+u+'_key'+j), type: 'text', maxlen: 26, size: 34, suffix: '&nbsp;<input type="radio" onchange="verifyFields(this,1)" onclick="verifyFields(this,1)" name="f_wl'+u+'_wepidx" id="_f_wl'+u+'_wepidx_'+j+'" value="'+j+'"'+((nvram['wl'+u+'_key'] == j) ? ' checked>' : '>'), value: nvram['wl'+u+'_key'+j] });
 				}
 
-				f.push(null, { title: 'WDS Peering Policy', name: 'f_wl'+u+'_lazywds', type: 'select', options: [['1','Open'],['0','Restricted']], value: nvram['wl'+u+'_lazywds'] } );
+				f.push(null, { title: 'WDS Peering Policy', name: 'f_wl'+u+'_lazywds', type: 'select', options: [['0','Restricted'],['1','Open']], value: nvram['wl'+u+'_lazywds'] } );
 
 				var wds = nvram['wl'+u+'_wds'];
 				if (typeof(wds) == 'undefined')

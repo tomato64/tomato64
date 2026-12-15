@@ -403,7 +403,7 @@ function scanButton(u) {
 		var bw = E('_wl' + u + '_nbw_cap'), side = E('_f_wl' + u + '_nctrlsb');
 		var width = bw && bw.value === '3' ? 80 : bw && bw.value === '1' ? 40 : 20;
 		var centres = width === 80 ? [42, 58, 106, 122, 138, 155, 171] : null;
-		var results = [], best = 0;
+		var results = [], best = 0, chosen = null, sameBand = false;
 		for (var i = 0; i < channels.options.length; ++i) {
 			var option = channels.options[i], channel = Number(option.value), load = 0;
 			if (!channel) continue;
@@ -415,6 +415,7 @@ function scanButton(u) {
 			aps.forEach(function(ap) {
 				var overlap = 0;
 				if ((channel <= 14) === (ap.channel <= 14)) {
+					sameBand = true;
 					var f1 = centre === 14 ? 2484 : (channel <= 14 ? 2407 : 5000) + centre * 5;
 					var apWidth = [20, 40, 80, 160].indexOf(ap.width) >= 0 ? ap.width : 20;
 					var apCentre = ap.centre && Math.abs(ap.channel - ap.centre) * 5 < apWidth / 2 ? ap.centre : ap.channel;
@@ -426,8 +427,15 @@ function scanButton(u) {
 				load += overlap * Math.max(0, Math.min(1, (ap.rssi + 90) / 50));
 			});
 			var quality = Math.round(100 / (1 + load / 2));
-			best = Math.max(best, quality);
+			if (!chosen || quality > best || (quality === best && option.selected)) {
+				best = quality;
+				chosen = option;
+			}
 			results.push({ option: option, channel: channel, quality: quality });
+		}
+		if (!sameBand) {
+			alert('No access points found on this band. Channel selection is unchanged.');
+			return;
 		}
 		results.forEach(function(item) {
 			item.option.scanLabel = item.option.scanLabel || item.option.text.replace(/ - (.+)$/, ' ($1)');
@@ -440,12 +448,9 @@ function scanButton(u) {
 			placeholder.disabled = true; placeholder.scanPlaceholder = true;
 			channels.add(placeholder, channels.options[0]);
 		}
-		if (results.length) {
-			var chosen = results.filter(function(item) { return item.quality === best; })[0];
-			channels.value = String(chosen.channel);
-		}
+		channels.value = chosen.value;
 		channels.title = 'Estimated quality for the selected channel width and sideband from detected AP signals and overlap. Not measured airtime or interference; full bars mark scores within 5 points of the best.';
-		if (results.length) return channels;
+		return channels;
 	}, function() {
 		overlay.options.length = 0; overlay.add(new Option('Scanning...', ''));
 		overlay.disabled = true; overlay.style.display = ''; channelSelect.style.visibility = 'hidden';
@@ -456,8 +461,16 @@ function scanButton(u) {
 
 /* Keep the text input intact so scanning never changes what Save submits. */
 function v_ssid(e, quiet) {
-	if (!e.value.length || e.value.length > 32) {
-		ferror.set(e, 'SSID must contain 1 to 32 characters.', quiet);
+	var length;
+
+	try {
+		length = encodeURIComponent(e.value).replace(/%[0-9A-F]{2}/g, 'x').length;
+	}
+	catch (ex) {
+		length = 0;
+	}
+	if (!length || length > 32) {
+		ferror.set(e, 'SSID must contain 1 to 32 UTF-8 bytes.', quiet);
 		return 0;
 	}
 	ferror.clear(e);
@@ -466,11 +479,6 @@ function v_ssid(e, quiet) {
 
 function scanSpinner(id) {
 	return ' <img src="spin.svg" alt="" id="'+id+'" style="display:inline-block;visibility:hidden;width:16px;height:16px;box-sizing:border-box;vertical-align:middle;margin:0 4px">';
-}
-
-function defaultWdsPolicy(focused) {
-	if (focused && /^_f_wl[0-9.]+_mode$/.test(focused.id) && /^(apwds|wds)$/.test(focused.value))
-		E(focused.id.replace('_mode', '_lazywds')).value = '1';
 }
 
 function scanNetworkControls(u, bssid) {
@@ -490,6 +498,18 @@ function scanNetworkControls(u, bssid) {
 
 function scanNetworkState(u) {
 	var client = /^(sta|wet|psta)$/.test(E('_f_wl'+u+'_mode').value);
+/* RTNPLUS-BEGIN */
+	var ssid = E('_wl'+u+'_ssid'), lock = E('_f_wl'+u+'_clap_hwaddr');
+	if (lock) {
+		var previous = lock.scanSSID === undefined ? ssid.defaultValue : lock.scanSSID;
+		if (ssid.value !== previous) {
+			lock.value = '';
+			var bssids = E('_f_wl'+u+'_bssidscan-list');
+			if (bssids && bssids.closeScan) bssids.closeScan();
+		}
+		lock.scanSSID = ssid.value;
+	}
+/* RTNPLUS-END */
 	['_ssidscan', '_bssidscan'].forEach(function(suffix) {
 		var button = E('_f_wl'+u+suffix);
 		if (!button) return;
@@ -529,8 +549,19 @@ function scanNetwork(u, bssid) {
 		list.disabled = false;
 		list.add(new Option('Scan Results', ''));
 		wlscandata.sort(function(a, b) { return b[5] - a[5]; }).forEach(function(data) {
-			var value = bssid ? data[0] : data[1];
-			if (!value || seen[value] || (bssid && data[1] !== ssid)) return;
+			/* wlscan returns one JS character per SSID octet. The form submits UTF-8 */
+			var name;
+			try {
+				name = decodeURIComponent(data[1].replace(/[%\x80-\xff]/g, function(c) {
+					return '%' + c.charCodeAt(0).toString(16);
+				}));
+			}
+			catch (ex) {
+				return; /* This SSID cannot round-trip through the text input */
+			}
+			if (/[\r\n]/.test(name)) return; /* text inputs strip line breaks */
+			var value = bssid ? data[0] : name;
+			if (!value || seen[value] || (bssid && name !== ssid)) return;
 			seen[value] = true;
 			var option = new Option(value + '  |  ' + Number(data[5]) + '%', value);
 			option.scanLabel = value;
@@ -542,13 +573,11 @@ function scanNetwork(u, bssid) {
 		list.onchange = function() {
 			if (list.selectedIndex === list.options.length - 1) {
 				input.value = '';
+				scanNetworkState(u);
 				list.closeScan();
 				input.focus();
 			}
 			else if (list.value && !input.disabled && (!bssid || E('_wl'+u+'_ssid').value === ssid)) {
-/* RTNPLUS-BEGIN */
-				if (!bssid && input.value !== list.value && E('_f_wl'+u+'_clap_hwaddr')) E('_f_wl'+u+'_clap_hwaddr').value = '';
-/* RTNPLUS-END */
 				input.value = list.value;
 				list.closeScan();
 				verifyFields(input, 1);

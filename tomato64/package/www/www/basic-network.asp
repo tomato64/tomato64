@@ -18,7 +18,7 @@
 <script src="md5.js?r=@GIT_HASH@"></script>
 <script src="wireless.jsx?_http_id=<% nv(http_id); %>"></script>
 <script src="interfaces.js?r=@GIT_HASH@"></script>
-<script src="wireless.js?r=@GIT_HASH@&scan=4"></script>
+<script src="wireless.js?r=@GIT_HASH@"></script>
 <script>
 /* BCM53XX-NO-BEGIN */
 /* Tomato64 doesn't handle wifi on this page */
@@ -496,7 +496,6 @@ function verifyWanProtoOrder(quiet) {
 }
 
 function verifyFields(focused, quiet) {
-	defaultWdsPolicy(focused);
 	var i;
 	var ok = 1;
 	var a, b, c, d, e;
@@ -2388,7 +2387,7 @@ function init() {
 						suffix: '<input type="radio" onchange="verifyFields(this,1)" onclick="verifyFields(this,1)" name="f_wl'+u+'_wepidx" id="_f_wl'+u+'_wepidx_'+i+'" value="'+i+'"'+((nvram['wl'+u+'_key'] == i) ? ' checked="checked">' : '>'),
 						value: nvram['wl'+u+'_key'+i] });
 			}
-			f.push(null, { title: 'WDS Peering Policy', name: 'f_wl'+u+'_lazywds', type: 'select', options: [['1','Open'],['0','Restricted']], value: nvram['wl'+u+'_lazywds'] } );
+			f.push(null, { title: 'WDS Peering Policy', name: 'f_wl'+u+'_lazywds', type: 'select', options: [['0','Restricted'],['1','Open']], value: nvram['wl'+u+'_lazywds'] } );
 
 			var wds = nvram['wl'+u+'_wds'].split(/\s+/);
 			for (i = 0; i < 10; i += 2) {
