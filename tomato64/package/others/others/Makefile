@@ -76,9 +76,9 @@ else
 	sed -i $(INSTALLDIR)/usr/sbin/tomatoanon -e "/BCMARMNO-BEGIN/,/BCMARMNO-END/d"
 endif
 
-# Only include mdu_probe.sh script if it is required (not for MIPS R1)
+# Only include mtu_probe.sh script if it is required (not for MIPS R1)
 ifeq ($(or $(TCONFIG_BCMARM),$(TCONFIG_MIPSR2)),y)
-	install -m 0700 mdu_probe.sh $(INSTALLDIR)/usr/sbin/mdu_probe.sh
+	install -m 0700 mtu_probe.sh $(INSTALLDIR)/usr/sbin/mtu_probe.sh
 endif
 
 # Adblock
