@@ -43,8 +43,15 @@ function setSpin(x) {
 }
 
 function go() {
+	var page = '<% cgi_get('_nextpage'); %>';
+	var access = /^https?:\/\/(\[[^\]]+\]|[^:/]+)(?::\d+)?\/admin-access\.asp$/.exec(page);
+
+	/* admin-access can change the protocol or port, or disable the GUI */
+	if (!/^\/?[a-z0-9_-]+\.asp$/.test(page) && page != 'about:blank' && !(access && access[1] == location.hostname))
+		page = 'status-overview.asp';
+
 	clock.style.display = 'none';
-	window.location.replace('<% cgi_get('_nextpage'); %>');
+	window.location.replace(page);
 }
 
 function init() {
