@@ -2275,6 +2275,89 @@ span.pptpsvg {
 	}
 }
 
+/* ADVPING-BEGIN */
+#ping-parameters { margin-bottom: 0; }
+#ping-response { padding-bottom: 0; margin-bottom: 0; }
+#ping-summary { display: flex; flex-wrap: wrap; gap: 12px; padding-bottom: 0; margin-bottom: 0; }
+#ping-summary span { flex: 1; min-width: 80px; }
+#ping-summary b { display: block; margin-top: 4px; font-size: 16px; }
+#ping-chart-wrap { position: relative; width: 98%; margin-top: 6px; }
+#ping-chart { display: block; width: 100%; font-size: 11px; fill: currentColor; }
+#ping-chart .ping-small-label { font-size: 9px; }
+#ping-chart-message { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 8%; text-align: center; font-size: 15px; font-weight: 600; pointer-events: none; }
+#ping-chart-message:empty { display: none; }
+#ping-error { margin-bottom: 12px; }
+#ping-error:empty { display: none; }
+#ping-output { margin-top: 0; display: none; }
+#ping-display { margin-top: 1em; display: none; }
+#ping-default { margin-left: 0; }
+#ping-history-wrap { visibility: hidden; }
+#ping-history { box-sizing: border-box; }
+.advping #sesdiv_notes { display: none; }
+#ping-title { display: flex; align-items: center; }
+#ping-history-controls { display: inline-flex; align-items: center; vertical-align: middle; gap: 4px; }
+#ping-target-row .content > input, #ping-target-row .content > select { vertical-align: middle; }
+#ping-save-label { display: inline-flex; align-items: center; vertical-align: middle; gap: 4px; }
+#ping-save-label input { margin: 0; }
+#ping-spin { display: none; vertical-align: middle; margin: 0 4px; }
+#ping-notes-title { margin-top: 1em; }
+#ping-notes-diagrams { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+#ping-notes-diagrams figure { margin: 4px 0; }
+#ping-notes-diagrams svg { display: block; width: min(100%, 320px); height: auto; color: inherit; }
+#ping-notes-diagrams figcaption { font-weight: normal; }
+#ping-debug { display: block; box-sizing: border-box; margin-top: 0; font-family: monospace; }
+
+#content.advping {
+	--ping-rtt: #2586bf;
+	--ping-candle: #8dbbd6;
+	--ping-loss: #ff4b33;
+	--ping-candle-loss: #d98989;
+	--ping-rtt-history: #858a8e;
+	--rocket-flame-core: #ffab28;
+	--rocket-body: #f5f4f1;
+	--rocket-outline: #4e3536;
+	--rocket-shade: #a9a1b2;
+	--rocket-nose: #ef454c;
+	--rocket-window: #80cdda;
+	--rocket-white: #fff;
+	--rocket-spark-yellow: #ffd95a;
+	--rocket-spark-orange: #ef8163;
+	--rocket-spark-light-blue: #60aee8;
+	--rocket-spark-navy: #4265a3;
+	--rocket-spark-blue: #5987c2;
+	--ping-note-orange: #d48b42;
+	--ping-note-green: #58a67d;
+	--ping-dot-radius: 1.5px;
+	--ping-line-width: 1.5px;
+}
+.ping-rtt-dot { r: var(--ping-dot-radius); }
+.ping-rtt-line { fill: none; stroke-width: var(--ping-line-width); }
+.ping-rtt-area { fill-opacity: .2; }
+.ping-chart-grid { stroke: currentColor; opacity: .15; }
+.ping-reference { fill: none; stroke: var(--ping-rtt); stroke-dasharray: 4 3; }
+.ping-candle { opacity: .65; }
+.ping-candle-wick { stroke-width: 1.5; }
+.ping-candle-empty { stroke-width: 3; }
+.ping-loss-band { fill: var(--ping-loss); opacity: .55; shape-rendering: crispEdges; }
+.ping-loss-pending { opacity: .2; }
+.ping-loss-key { fill: var(--ping-loss); }
+.rocket-motion { transition: transform 120ms ease-in-out; }
+.rocket-fin { fill: var(--rocket-nose); stroke: var(--rocket-outline); stroke-width: .7; stroke-linejoin: round; }
+.rocket-flame { fill: var(--rocket-nose); }
+.rocket-flame-core { fill: var(--rocket-flame-core); }
+.rocket-body { fill: var(--rocket-body); stroke: var(--rocket-outline); stroke-width: .7; }
+.rocket-shade { fill: var(--rocket-shade); opacity: .4; }
+.rocket-nose { fill: var(--rocket-nose); stroke: var(--rocket-outline); stroke-width: .6; }
+.rocket-fin-centre { fill: var(--rocket-nose); stroke: var(--rocket-outline); stroke-width: .55; stroke-linejoin: round; }
+.rocket-window-ring { fill: var(--rocket-nose); stroke: var(--rocket-outline); stroke-width: .6; }
+.rocket-window { fill: var(--rocket-window); stroke: var(--rocket-outline); stroke-width: .4; }
+.rocket-window-light { fill: var(--rocket-white); opacity: .85; }
+.rocket-smoke-puff { fill: rgb(var(--rocket-smoke-shade), var(--rocket-smoke-shade), var(--rocket-smoke-shade)); }
+#ping-notes-diagrams .ping-note-label { font-size: 11px; fill: currentColor; }
+#ping-notes-diagrams .ping-note-small { font-size: 9px; fill: currentColor; }
+#ping-notes-diagrams .ping-note-time { font-size: 10px; fill: currentColor; }
+/* ADVPING-END */
+
 /* TOMATO64-BEGIN */
 div[id$="_maclist"] .co1 {
 	width: 30%;

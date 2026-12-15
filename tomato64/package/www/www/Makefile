@@ -567,6 +567,14 @@ ifneq ($(TCONFIG_IPERF),y)
 	sed -i $(INSTALLDIR)/www/about.asp -e "/IPERF-BEGIN/,/IPERF-END/d"
 endif
 
+# Only include the advanced Ping page if it is configured in
+ifeq ($(TCONFIG_ADVPING),y)
+	mv $(INSTALLDIR)/www/tools-ping-v2.asp $(INSTALLDIR)/www/tools-ping.asp || true
+else
+	rm -f $(INSTALLDIR)/www/tools-ping-v2.asp
+	sed -i $(INSTALLDIR)/www/tomato.css -e "/ADVPING-BEGIN/,/ADVPING-END/d"
+endif
+
 # Only include Adblock if it is configured in
 ifeq ($(TCONFIG_ADBLOCK),y)
 # Only include Adblock v2 if it is required (not for MIPS R1)
@@ -1004,6 +1012,7 @@ endif
 		-e "/SIZEOPTMORE-BEGIN/d" -e "/SIZEOPTMORE-END/d" \
 		-e "/SIZEOPTMORE-NO-BEGIN/d" -e "/SIZEOPTMORE-NO-END/d" \
 		-e "/IPERF-BEGIN/d"	-e "/IPERF-END/d" \
+		-e "/ADVPING-BEGIN/d"	-e "/ADVPING-END/d" \
 		-e "/ADVTHEMES-BEGIN/d"	-e "/ADVTHEMES-END/d" \
 		-e "/DISCOVERY-BEGIN/d"	-e "/DISCOVERY-END/d" \
 		-e "/MDNS-BEGIN/d"	-e "/MDNS-END/d" \

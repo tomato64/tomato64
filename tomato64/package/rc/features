@@ -6,6 +6,10 @@ ifeq ($(BR2_PACKAGE_RC_ADBLOCK),y)
 export TCONFIG_ADBLOCK=y
 endif
 
+ifeq ($(BR2_PACKAGE_RC_ADVPING),y)
+export TCONFIG_ADVPING=y
+endif
+
 ifeq ($(BR2_PACKAGE_RC_QUOTAS),y)
 export TCONFIG_QUOTAS=y
 endif

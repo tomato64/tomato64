@@ -2592,6 +2592,10 @@ td.adblock-td2 {
 	font-size: 26px;
 }
 
+#pingb, #ping-save-label {
+	margin-left: 20px;
+}
+
 /* SVG */
 #svg text,
 .svg-text {

@@ -153,6 +153,14 @@ config BR2_PACKAGE_RC_ADBLOCK
 	depends on BR2_PACKAGE_RC_HTTPS
 	default y
 
+config BR2_PACKAGE_RC_ADVPING
+	bool "Enable Advanced Ping"
+	default y
+	help
+	  Replace Tools > Ping with the Advanced Ping page: live RTT
+	  chart, candlestick summaries, extended statistics and
+	  browser-side history. Disabled keeps the classic Ping page.
+
 config BR2_PACKAGE_RC_BT
 	bool "Enable Bittorrent"
 	default y
