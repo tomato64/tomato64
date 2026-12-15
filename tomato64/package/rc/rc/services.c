@@ -348,24 +348,6 @@ void restart_firewall(void)
 	start_firewall();
 }
 
-/* DNS backend priority: DNSCrypt, Stubby, ctrld; do not change NVRAM. */
-int dns_backend_active(void)
-{
-#ifdef TCONFIG_DNSCRYPT
-	if (nvram_get_int("dnscrypt_proxy"))
-		return DNS_BACKEND_DNSCRYPT;
-#endif
-#ifdef TCONFIG_STUBBY
-	if (nvram_get_int("stubby_proxy"))
-		return DNS_BACKEND_STUBBY;
-#endif
-#ifdef TCONFIG_CTRLD
-	if (nvram_get_int("ctrld_proxy"))
-		return DNS_BACKEND_CTRLD;
-#endif
-	return DNS_BACKEND_NONE;
-}
-
 #ifdef TCONFIG_DNSCRYPT
 static void start_dnscrypt_instance(const char *dnscrypt_local, const char *dnscrypt_resolv)
 {

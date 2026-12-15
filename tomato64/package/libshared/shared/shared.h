@@ -226,6 +226,13 @@ extern int get_wan_phy_port(char *prefix);
 extern int wan_phy_link(char *prefix);
 extern int check_wanup(char *prefix);
 extern long check_wanup_time(char *prefix);
+/* Effective encrypted DNS backend; NVRAM is not modified */
+#define DNS_BACKEND_NONE	0
+#define DNS_BACKEND_DNSCRYPT	1
+#define DNS_BACKEND_STUBBY	2
+#define DNS_BACKEND_CTRLD	3
+extern int dns_backend_active(void);
+extern int dns_backend_no_resolv(void);
 extern const dns_list_t *get_dns(char *prefix);
 extern void set_action(int a);
 extern int check_action(void);

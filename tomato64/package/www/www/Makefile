@@ -541,18 +541,22 @@ endif
 
 # Only include the dnscrypt option if is compiled in
 ifneq ($(TCONFIG_DNSCRYPT),y)
-	sed -i $(INSTALLDIR)/www/advanced-dhcpdns.asp -e "/DNSCRYPT-BEGIN/,/DNSCRYPT-END/d"
+	sed -i $(INSTALLDIR)/www/advanced-dhcpdns.asp $(INSTALLDIR)/www/tomato.js -e "/DNSCRYPT-BEGIN/,/DNSCRYPT-END/d"
 	sed -i $(INSTALLDIR)/www/about.asp -e "/DNSCRYPT-BEGIN/,/DNSCRYPT-END/d"
 endif
 
 # Only include Control D settings if ctrld is compiled in
 ifneq ($(TCONFIG_CTRLD),y)
-	sed -i $(INSTALLDIR)/www/advanced-dhcpdns.asp -e "/CTRLD-BEGIN/,/CTRLD-END/d"
+	sed -i $(INSTALLDIR)/www/advanced-dhcpdns.asp $(INSTALLDIR)/www/tomato.js -e "/CTRLD-BEGIN/,/CTRLD-END/d"
 endif
 
 # Only include the stubby option if is compiled in
 ifneq ($(TCONFIG_STUBBY),y)
-	sed -i $(INSTALLDIR)/www/advanced-dhcpdns.asp -e "/STUBBY-BEGIN/,/STUBBY-END/d"
+	sed -i $(INSTALLDIR)/www/advanced-dhcpdns.asp $(INSTALLDIR)/www/tomato.css -e "/STUBBY-BEGIN/,/STUBBY-END/d"
+endif
+
+ifeq ($(filter y,$(TCONFIG_DNSCRYPT) $(TCONFIG_STUBBY) $(TCONFIG_CTRLD)),)
+	sed -i $(INSTALLDIR)/www/advanced-dhcpdns.asp $(INSTALLDIR)/www/basic-ddns.asp $(INSTALLDIR)/www/status-data.jsx $(INSTALLDIR)/www/tomato.js -e "/ENCRYPTEDDNS-BEGIN/,/ENCRYPTEDDNS-END/d"
 endif
 
 # Only include the dnssec/stubby (common part) option if one of them is compiled in
@@ -990,6 +994,7 @@ endif
 		-e "/SNMP-BEGIN/d"	-e "/SNMP-END/d" \
 		-e "/SDHC-BEGIN/d"	-e "/SDHC-END/d" \
 		-e "/HFS-BEGIN/d"	-e "/HFS-END/d" \
+		-e "/ENCRYPTEDDNS-BEGIN/d" -e "/ENCRYPTEDDNS-END/d" \
 		-e "/DNSCRYPT-BEGIN/d"	-e "/DNSCRYPT-END/d" \
 		-e "/STUBBY-BEGIN/d"	-e "/STUBBY-END/d" \
 		-e "/CTRLD-BEGIN/d"	-e "/CTRLD-END/d" \

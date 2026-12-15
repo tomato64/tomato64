@@ -1162,6 +1162,44 @@ state:
 	return up;
 }
 
+/* DNS backend priority: DNSCrypt, Stubby, ctrld; do not change NVRAM */
+int dns_backend_active(void)
+{
+#ifdef TCONFIG_DNSCRYPT
+	if (nvram_get_int("dnscrypt_proxy"))
+		return DNS_BACKEND_DNSCRYPT;
+#endif
+#ifdef TCONFIG_STUBBY
+	if (nvram_get_int("stubby_proxy"))
+		return DNS_BACKEND_STUBBY;
+#endif
+#ifdef TCONFIG_CTRLD
+	if (nvram_get_int("ctrld_proxy"))
+		return DNS_BACKEND_CTRLD;
+#endif
+	return DNS_BACKEND_NONE;
+}
+
+int dns_backend_no_resolv(void)
+{
+	switch (dns_backend_active()) {
+#ifdef TCONFIG_DNSCRYPT
+	case DNS_BACKEND_DNSCRYPT:
+		return nvram_match("dnscrypt_priority", "2");
+#endif
+#ifdef TCONFIG_STUBBY
+	case DNS_BACKEND_STUBBY:
+		return nvram_match("stubby_priority", "2");
+#endif
+#ifdef TCONFIG_CTRLD
+	case DNS_BACKEND_CTRLD:
+		return nvram_match("ctrld_priority", "2");
+#endif
+	default:
+		return 0;
+	}
+}
+
 const dns_list_t *get_dns(char *prefix)
 {
 	static dns_list_t dns;
@@ -1180,17 +1218,7 @@ const dns_list_t *get_dns(char *prefix)
 		snprintf(s, sizeof(s), " %s", prefix_nvram_get(prefix, "get_dns", tmp, sizeof(tmp)));
 	else {
 		strlcpy(s, prefix_nvram_get(prefix, "dns", tmp, sizeof(tmp)), sizeof(s));
-		if ((!prefix_nvram_get_int(prefix, "addget", tmp, sizeof(tmp)))
-#ifdef TCONFIG_DNSCRYPT
-		    || (nvram_get_int("dnscrypt_proxy") && nvram_get_int("dnscrypt_priority") == 2) /* just to be sure */
-#endif
-#ifdef TCONFIG_STUBBY
-		    || (nvram_get_int("stubby_proxy") && nvram_get_int("stubby_priority") == 2) /* just to be sure */
-#endif
-		) {
-			/* do nothing */
-		}
-		else {
+		if (prefix_nvram_get_int(prefix, "addget", tmp, sizeof(tmp)) && !dns_backend_no_resolv()) {
 			/* add received DNS servers to the static DNS server list */
 			logmsg(LOG_DEBUG, "*** %s: adding received servers (%s) to the static DNS server list", __FUNCTION__, prefix_nvram_get(prefix, "get_dns", tmp, sizeof(tmp)));
 			snprintf(s + strlen(s), sizeof(s) - strlen(s), " %s", prefix_nvram_get(prefix, "get_dns", tmp, sizeof(tmp)));

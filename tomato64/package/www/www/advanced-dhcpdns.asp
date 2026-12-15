@@ -93,24 +93,30 @@ function mayClose(event) {
 function verifyFields(focused, quiet) {
 	var vis = { }, v, a, b, c, i;
 
-	var dnscrypt_on = false, stubby_on = false, ctrld_on = false;
+	var activePriority = -1;
 /* DNSCRYPT-BEGIN */
-	dnscrypt_on = E('_f_dnscrypt_proxy').checked;
+	var dnscrypt_on = E('_f_dnscrypt_proxy').checked;
+	if (activePriority < 0 && dnscrypt_on)
+		activePriority = +E('_dnscrypt_priority').value;
 /* DNSCRYPT-END */
 /* STUBBY-BEGIN */
-	stubby_on = E('_f_stubby_proxy').checked;
+	var stubby_on = E('_f_stubby_proxy').checked;
+	if (activePriority < 0 && stubby_on)
+		activePriority = +E('_stubby_priority').value;
 /* STUBBY-END */
 /* CTRLD-BEGIN */
-	ctrld_on = E('_f_ctrld_proxy').checked;
+	var ctrld_on = E('_f_ctrld_proxy').checked;
+	if (activePriority < 0 && ctrld_on)
+		activePriority = +E('_ctrld_priority').value;
 /* CTRLD-END */
 /* DNSCRYPT-BEGIN */
-	E('_f_dnscrypt_proxy').disabled = stubby_on || ctrld_on;
+	E('_f_dnscrypt_proxy').disabled = activePriority >= 0 && !dnscrypt_on;
 /* DNSCRYPT-END */
 /* STUBBY-BEGIN */
-	E('_f_stubby_proxy').disabled = dnscrypt_on || ctrld_on;
+	E('_f_stubby_proxy').disabled = activePriority >= 0 && !stubby_on;
 /* STUBBY-END */
 /* CTRLD-BEGIN */
-	E('_f_ctrld_proxy').disabled = dnscrypt_on || stubby_on;
+	E('_f_ctrld_proxy').disabled = activePriority >= 0 && !ctrld_on;
 /* CTRLD-END */
 /* DNSCRYPT-BEGIN */
 	v = E('_f_dnscrypt_proxy').checked;
@@ -206,17 +212,7 @@ function verifyFields(focused, quiet) {
 
 	for (i = 1; i <= MAXWAN_NUM; i++) {
 		v = (i > 1) ? i : '';
-		if ((nvram['wan'+v+'_proto'] == 'disabled')
-/* DNSCRYPT-BEGIN */
-		    || (E('_f_dnscrypt_proxy').checked && E('_dnscrypt_priority').value == 2)
-/* DNSCRYPT-END */
-/* STUBBY-BEGIN */
-		    || (E('_f_stubby_proxy').checked && E('_stubby_priority').value == 2)
-/* STUBBY-END */
-/* CTRLD-BEGIN */
-		    || (ctrld_on && E('_ctrld_priority').value == 2)
-/* CTRLD-END */
-		) {
+		if (nvram['wan'+v+'_proto'] == 'disabled' || activePriority == 2) {
 			E('_f_wan'+v+'_addget').disabled = 1;
 			E('_f_wan'+v+'_addget').checked = 0;
 		}
@@ -806,11 +802,9 @@ function init() {
 			{ title: 'Use internal DNS', name: 'f_dhcpd_dmdns', type: 'checkbox', value: nvram.dhcpd_dmdns == 1 },
 				{ title: 'Debug Mode', indent: 2, name: 'f_dnsmasq_debug', type: 'checkbox', value: nvram.dnsmasq_debug == 1 },
 			{ title: 'Use received DNS with user-entered DNS'
-/* STUBBY-BEGIN */
-/* DNSCRYPT-BEGIN */
-			 , suffix: '<small>inactive when using dncrypt-proxy/Stubby with No-Resolv option<\/small>'
-/* DNSCRYPT-END */
-/* STUBBY-END */
+/* ENCRYPTEDDNS-BEGIN */
+			 , suffix: '<small>inactive when encrypted DNS uses No-Resolv<\/small>'
+/* ENCRYPTEDDNS-END */
 			}
 		].concat(wanDnsFields, [
 			{ title: 'Intercept DNS port', name: 'f_dns_intcpt', type: 'checkbox', value: nvram.dns_intcpt == 1 },
@@ -898,7 +892,7 @@ function init() {
 	<i>DHCP / DNS Client (WAN):</i><br>
 	<ul>
 <!-- STORSEC-BEGIN -->
-		<li><b>Enable DNSSEC support</b> - Ensures that DNS lookups haven't been hijacked by a malicious third party when querying a DNSSEC-enabled domain. Make sure your WAN/ISP/Stubby/dnscrypt-proxy DNS are DNSSEC-compatible, otherwise DNS lookups will always fail.</li>
+		<li><b>Enable DNSSEC support</b> - Ensures that DNS lookups haven't been hijacked by a malicious third party when querying a DNSSEC-enabled domain. Make sure your upstream DNS servers support DNSSEC, otherwise DNS lookups will always fail.</li>
 <!-- STORSEC-END -->
 <!-- DNSCRYPT-BEGIN -->
 		<li><b>Use dnscrypt-proxy</b> - Wraps unmodified DNS traffic between a client and a DNS resolver in a cryptographic construction in order to detect forgery. Uses the DNSCrypt (v1/v2) protocol. You can use your own custom config file (/etc/dnscrypt-resolvers-alt.csv)</li>

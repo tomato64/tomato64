@@ -62,10 +62,18 @@ void asp_ddnsx(int argc, char **argv)
 		web_putj_nvram(varname, nvram_safe_get(name));
 	}
 
+#ifdef TCONFIG_DNSCRYPT
 	web_putj_nvram("nvram.dnscrypt_proxy", nvram_safe_get("dnscrypt_proxy"));
-	web_putj_nvram("nvram.stubby_proxy", nvram_safe_get("stubby_proxy"));
 	web_putj_nvram("nvram.dnscrypt_priority", nvram_safe_get("dnscrypt_priority"));
+#endif
+#ifdef TCONFIG_STUBBY
+	web_putj_nvram("nvram.stubby_proxy", nvram_safe_get("stubby_proxy"));
 	web_putj_nvram("nvram.stubby_priority", nvram_safe_get("stubby_priority"));
+#endif
+#ifdef TCONFIG_CTRLD
+	web_putj_nvram("nvram.ctrld_proxy", nvram_safe_get("ctrld_proxy"));
+	web_putj_nvram("nvram.ctrld_priority", nvram_safe_get("ctrld_priority"));
+#endif
 
 	/* output DDNS status messages array */
 	web_puts("\nddnsx_msg = [");

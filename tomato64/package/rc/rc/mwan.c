@@ -166,27 +166,6 @@ void get_cidr(char *ipaddr, char *netmask, char *cidr, const size_t buf_sz)
 	snprintf(cidr, buf_sz, "%s/%d", inet_ntoa(in_network), netmask_bit);
 }
 
-/*
- * No-Resolv bypasses dnsmasq's usual WAN DNS list, but DNS servers
- * configured with an alternate port are still explicit upstreams.
- */
-static int mwan_dns_no_resolv(void)
-{
-#if defined(TCONFIG_DNSCRYPT) || defined(TCONFIG_STUBBY)
-	int backend = dns_backend_active();
-
-#ifdef TCONFIG_DNSCRYPT
-	if (backend == DNS_BACKEND_DNSCRYPT && nvram_match("dnscrypt_priority", "2"))
-		return 1;
-#endif
-#ifdef TCONFIG_STUBBY
-	if (backend == DNS_BACKEND_STUBBY && nvram_match("stubby_priority", "2"))
-		return 1;
-#endif
-#endif
-	return 0;
-}
-
 /* This function does not change the stored WAN DNS preference. */
 static const dns_list_t *mwan_dns_for_rules(char *prefix)
 {
@@ -196,7 +175,7 @@ static const dns_list_t *mwan_dns_for_rules(char *prefix)
 	struct in_addr addr;
 	int i;
 
-	if (!mwan_dns_no_resolv() || get_wanx_proto(prefix) == WP_STATIC || prefix_nvram_get_int(prefix, "dns_auto", key, sizeof(key)))
+	if (!dns_backend_no_resolv() || get_wanx_proto(prefix) == WP_STATIC || prefix_nvram_get_int(prefix, "dns_auto", key, sizeof(key)))
 		return dns;
 
 	/* Only alternate-port manual servers are active dnsmasq upstreams. */

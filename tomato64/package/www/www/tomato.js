@@ -3423,6 +3423,35 @@ up.refresh = function(text) {
 	if (typeof show === 'function') show();
 }
 
+function encryptedDnsBackend(settings) {
+/* DNSCRYPT-BEGIN */
+	if (+settings.dnscrypt_proxy)
+		return { name: 'dnscrypt-proxy', priority: +settings.dnscrypt_priority };
+/* DNSCRYPT-END */
+/* STUBBY-BEGIN */
+	if (+settings.stubby_proxy)
+		return { name: 'Stubby', priority: +settings.stubby_priority };
+/* STUBBY-END */
+/* CTRLD-BEGIN */
+	if (+settings.ctrld_proxy)
+		return { name: 'Ctrld', priority: +settings.ctrld_priority };
+/* CTRLD-END */
+	return null;
+}
+
+/* ENCRYPTEDDNS-BEGIN */
+function formatEncryptedDns(backend, servers) {
+	var link = '<a href="advanced-dhcpdns.asp">'+backend.name+'</a>';
+	if (backend.priority == 2)
+		return 'Only: '+link;
+	if (backend.priority == 1)
+		return 'Failover order: (1) '+link+servers.map(function(server, idx) {
+			return ' ➜ ('+(idx+2)+') '+server;
+		}).join('');
+	return 'Use all: '+[link].concat(servers).join(', ');
+}
+/* ENCRYPTEDDNS-END */
+
 // -----------------------------------------------------------------------------
 
 // ---- events handler
