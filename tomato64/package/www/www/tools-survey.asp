@@ -716,7 +716,16 @@ ref.refresh = function(text) {
 	var prevMsg = wlscanmsg;
 /* BCM53XX-NO-END */
 	try {
+/* TOMATO64-REMOVE-BEGIN */
 		wlscandata = decodeArray(text, 'wlscandata');
+/* TOMATO64-REMOVE-END */
+/* TOMATO64-BEGIN */
+		/* mac80211 also sends wlscanmsg, naming any band the driver refused to scan */
+		var reply = decodeData(text, 'a:wlscandata', /^wlscanmsg$/);
+		wlscandata = reply.wlscandata;
+		if (typeof reply.wlscanmsg == 'string')
+			wlscanmsg = reply.wlscanmsg;
+/* TOMATO64-END */
 	}
 	catch (ex) {
 		console.error('Invalid wlscan response:', ex);

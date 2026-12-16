@@ -75,15 +75,27 @@ function formatStats(nvram, sysinfo, wlstats, stats) {
 		reloadPage();
 
 	stats.flashsize = sysinfo.flashsize+' MB';
+/* TOMATO64-REMOVE-BEGIN */
 /* BCMARM-BEGIN */
 	stats.cpumhz = sysinfo.cpuclk+'-core)';
 /* BCMARM-END */
 /* BCMARM-NO-BEGIN */
 	stats.cpumhz = sysinfo.cpuclk+' MHz';
 /* BCMARM-NO-END */
+/* TOMATO64-REMOVE-END */
+/* TOMATO64-BEGIN */
+	stats.cpumhz = sysinfo.cpuclk ? sysinfo.cpuclk+' MHz' : '';
+/* TOMATO64-END */
 	stats.cputemp = sysinfo.cputemp+'°';
 	stats.systemtype = sysinfo.systemtype;
+/* TOMATO64-BEGIN */
+	stats.cpumodel = sysinfo.cpumodel;
+	stats.cpucount = sysinfo.cpucount;
+	stats.niccount = sysinfo.niccount;
+/* TOMATO64-END */
+/* TOMATO64-REMOVE-BEGIN */
 	stats.cfeversion = sysinfo.cfeversion;
+/* TOMATO64-REMOVE-END */
 	stats.cpuload = ((sysinfo.loads[0] / 65536.0).toFixed(2)+'<small> / </small> '+(sysinfo.loads[1] / 65536.0).toFixed(2)+'<small> / </small>'+(sysinfo.loads[2] / 65536.0).toFixed(2));
 	stats.uptime = sysinfo.uptime_s;
 /* BCMARM-BEGIN */
@@ -112,6 +124,11 @@ function formatStats(nvram, sysinfo, wlstats, stats) {
 	a = sysinfo.totalram;
 	b = sysinfo.totalfreeram;
 	stats.memory = scaleSize(a - b)+' / '+scaleSize(a)+' <small>('+((a - b) / a * 100.0).toFixed(2)+'%)</small><div class="progress-wrapper"><div class="progress-container"><div class="progress-bar" style="background-color:'+setColor(((a - b) / a * 100.0).toFixed(2))+';width:'+((a - b) / a * 100.0).toFixed(2)+'%"></div></div></div>';
+/* TOMATO64-BEGIN */
+	a = sysinfo.disktotal;
+	b = sysinfo.diskfree;
+	stats.disk = scaleSize(a - b)+' / '+scaleSize(a)+' <small>('+((a - b) / a * 100.0).toFixed(2)+'%)</small><div class="progress-wrapper"><div class="progress-container"><div class="progress-bar" style="background-color:'+setColor(((a - b) / a * 100.0).toFixed(2))+';width:'+((a - b) / a * 100.0).toFixed(2)+'%"></div></div></div>';
+/* TOMATO64-END */
 	if (sysinfo.totalswap > 0) {
 		a = sysinfo.totalswap;
 		b = sysinfo.freeswap;
@@ -193,7 +210,12 @@ function formatStats(nvram, sysinfo, wlstats, stats) {
 		if (i < 0)
 			i = -i;
 
+/* BCM53XX-BEGIN */
 		stats.channel.push('<a href="tools-survey.asp">'+((i) ? i+'' : 'Auto')+((wlstats[uidx].mhz) ? ' - '+(wlstats[uidx].mhz / 1000.0).toFixed(3)+' <small>GHz</small>' : '')+'</a>'+((a < 0) ? ' <small>(scanning...)</small>' : ''));
+/* BCM53XX-END */
+/* BCM53XX-NO-BEGIN */
+		stats.channel.push(((i) ? i+'' : 'Auto')+((wlstats[uidx].mhz) ? ' - '+(wlstats[uidx].mhz / 1000.0).toFixed(3)+' <small>GHz</small>' : ''));
+/* BCM53XX-NO-END */
 		stats.interference.push((wlstats[uidx].intf >= 0) ? ((wlstats[uidx].intf) ? 'Severe' : 'Acceptable') : '');
 
 		a = wlstats[uidx].nbw * 1;
@@ -241,12 +263,29 @@ function formatStats(nvram, sysinfo, wlstats, stats) {
 			wlstats[uidx].ifstatus = '<b>Down</b>';
 		else {
 			wlstats[uidx].ifstatus = 'Up';
+/* TOMATO64-REMOVE-BEGIN */
 			for (i = 0; i < xifs[0].length ; ++i) {
 				if ((nvram[xifs[0][i]+'_ifnames']).indexOf(wl_ifaces[uidx][0]) >= 0) {
 					wlstats[uidx].ifstatus = wlstats[uidx].ifstatus+' ('+xifs[1][i]+')';
 					break;
 				}
 			}
+/* TOMATO64-REMOVE-END */
+/* TOMATO64-BEGIN */
+/* BCM53XX-NO-BEGIN */
+			/* a plain client interface is not attached to any bridge */
+			if (wl_info[uidx][4])
+				wlstats[uidx].ifstatus = wlstats[uidx].ifstatus+' (LAN'+wl_info[uidx][4].charAt(2)+')';
+/* BCM53XX-NO-END */
+/* BCM53XX-BEGIN */
+			for (i = 0; i < xifs[0].length ; ++i) {
+				if ((' '+(nvram[xifs[0][i]+'_ifnames'] || '')+' ').indexOf(' '+wl_ifaces[uidx][0]+' ') >= 0) {
+					wlstats[uidx].ifstatus = wlstats[uidx].ifstatus+' ('+xifs[1][i]+')';
+					break;
+				}
+			}
+/* BCM53XX-END */
+/* TOMATO64-END */
 		}
 	}
 }
@@ -257,7 +296,17 @@ var ref = new TomatoRefresh('status-data.jsx', '', 5, cprefix+'_refresh');
 
 ref.refresh = function(text) {
 	try {
+/* TOMATO64-REMOVE-BEGIN */
 		var data = decodeData(text, 'o:nvram o:nvstat o:sysinfo a:wlstats o:stats o:etherstates o:anonupdate', /^etherwans$/);
+/* TOMATO64-REMOVE-END */
+/* TOMATO64-BEGIN */
+		/* status-data.jsx also sends wl_info, which formatStats() reads by the same index as wlstats */
+		var data = decodeData(text, 'o:nvram o:nvstat o:sysinfo a:wlstats o:stats o:etherstates o:anonupdate', /^(etherwans|wl_info)$/);
+		if (data.wl_info) {
+			if (!Array.isArray(data.wl_info) || data.wl_info.length < wl_ifaces.length) invalidReply();
+			wl_info = data.wl_info;
+		}
+/* TOMATO64-END */
 		if (data.wlstats.length < wl_ifaces.length) invalidReply();
 		checkWanDns(data.stats.dns);
 		checkReplyArray(data.stats.wanstatus, MAXWAN_NUM, 'string');

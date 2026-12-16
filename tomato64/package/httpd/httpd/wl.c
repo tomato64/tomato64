@@ -1446,10 +1446,14 @@ static int print_wlstats_callback(const struct wlhelper_wif *w, void *user_data)
 	 * Output format: { radio: R, client: C, channel: X, mhz: Y, rate: Z, nbw: N, rssi: S, noise: M, intf: 0}
 	 * The trailing fields are Tomato64 additions for the wireless survey and
 	 * are keyed by name, so they do not disturb the existing readers.
+	 *
+	 * rate is sent in 500 kbit/s units, as the Broadcom path reports it and
+	 * as Status: Overview decodes it. It must stay an integer: the GUI's
+	 * refresh decoder (decodeData() in tomato.js) accepts no fractions.
 	 */
-	web_printf("{ radio: %d, client: %d, channel: %d, mhz: %d, rate: %.1f, nbw: %d, rssi: %d, noise: %d, intf: 0"
+	web_printf("{ radio: %d, client: %d, channel: %d, mhz: %d, rate: %d, nbw: %d, rssi: %d, noise: %d, intf: 0"
 	           ", center: %d, proto: '%s', security: '%s', cipher: '%s'}",
-	           radio, client, channel, mhz, rate, nbw, rssi, noise, center, proto, sec, cipher);
+	           radio, client, channel, mhz, (int)(rate * 2 + 0.5f), nbw, rssi, noise, center, proto, sec, cipher);
 
 	*first_entry = 1;
 	return 0; /* Continue iteration */
