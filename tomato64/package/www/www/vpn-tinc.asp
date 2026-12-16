@@ -32,6 +32,7 @@ var cmd = null;
 var cmdresult = '';
 var changed = 0;
 var topologyRequest = null;
+var topologyInterval = 0;
 var topologyTimer = new TomatoTimer(updateTopology);
 
 function show() {
@@ -343,30 +344,56 @@ function tabSelect(name) {
 	updateTopology();
 }
 
-function updateTopology() {
-	var chart = E('topology-chart'), summary = E('topology-summary'), button = E('topology-refresh');
+function topologyControls() {
+	var running = topologyInterval > 0, busy = topologyRequest != null;
+	var button = E('topology-refresh');
+
+	button.value = running ? 'Stop' : 'Refresh';
+	button.disabled = !isup.tincd || (busy && !running);
+	E('topology-time').disabled = running || busy || !isup.tincd;
+	E('topology-spinner').style.visibility = running || busy ? 'visible' : 'hidden';
+}
+
+function stopTopology() {
 	topologyTimer.stop();
-	if (!isup.tincd || E('topology-tab').style.display == 'none') {
-		if (topologyRequest) topologyRequest.abort();
+	topologyInterval = 0;
+	if (topologyRequest) {
+		var request = topologyRequest;
 		topologyRequest = null;
-		chart.textContent = '';
-		summary.textContent = 'Tinc is stopped.';
-		button.disabled = true;
+		request.abort();
+	}
+	topologyControls();
+}
+
+function toggleTopology() {
+	if (topologyInterval) {
+		stopTopology();
 		return;
 	}
-	if (topologyRequest) return;
+	topologyInterval = Number(E('topology-time').value)*1000;
+	updateTopology();
+}
+
+function updateTopology() {
+	var chart = E('topology-chart'), summary = E('topology-summary');
+	if (!isup.tincd || E('topology-tab').style.display == 'none') {
+		stopTopology();
+		chart.textContent = '';
+		summary.textContent = isup.tincd ? '' : 'Tinc is stopped.';
+		return;
+	}
+	if (topologyRequest || topologyTimer.isRunning()) return;
 
 	var request = topologyRequest = new XmlHttp();
-	button.disabled = true;
-	summary.textContent = 'Reading topology...';
+	topologyControls();
+	summary.textContent = '';
 
 	function finish(message) {
 		if (message) chart.textContent = '';
 		summary.textContent = message;
-		button.disabled = false;
 		topologyRequest = null;
-		var seconds = Number(E('topology-time').value);
-		if (seconds > 0) topologyTimer.start(seconds*1000);
+		topologyControls();
+		if (topologyInterval) topologyTimer.start(topologyInterval);
 	}
 
 	request.onCompleted = function(text) {
@@ -577,7 +604,6 @@ function save(nomsg) {
 }
 
 function earlyInit() {
-	E('topology-time').onchange = updateTopology;
 	tabSelect(cookie.get(cprefix+'_tab') || 'config');
 	show();
 	verifyFields(null, 1);
@@ -744,7 +770,8 @@ function init() {
 	<span id="topology-summary" role="status"></span>
 	<div id="topology-chart"></div>
 	<label>Refresh interval <script>genStdTimeList('topology-time', 'One off', 2);</script></label>
-	<input type="button" value="Refresh" id="topology-refresh" onclick="updateTopology()">
+	<input type="button" value="Refresh" id="topology-refresh" onclick="toggleTopology()">
+	<img src="spin.svg" id="topology-spinner" alt="" style="visibility:hidden;vertical-align:middle">
 </div>
 
 <div class="section-title" id="tinc-tutorial">Tutorial</div>
