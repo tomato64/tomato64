@@ -2967,6 +2967,57 @@ static const struct svc_entry *svc_find(const char *name)
 	return NULL;
 }
 
+static void stop_network(void)
+{
+#ifdef TCONFIG_USB
+	stop_nas_services();
+#endif
+#ifdef TCONFIG_PPPRELAY
+	stop_pppoerelay();
+#endif
+	stop_httpd();
+#ifdef TOMATO64_WIFI
+	stop_wifi();
+#endif /* TOMATO64_WIFI */
+#ifdef TCONFIG_MDNS
+	stop_mdns();
+#endif
+	stop_dnsmasq();
+#if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
+	stop_nas();
+#endif /* !TOMATO64 || TOMATO64_BCM53XX */
+	stop_wan();
+	stop_arpbind();
+	stop_lan();
+	stop_vlan();
+}
+
+static void start_network(void)
+{
+	start_vlan();
+	start_lan();
+	start_arpbind();
+#if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
+	start_nas();
+#endif /* !TOMATO64 || TOMATO64_BCM53XX */
+	start_dnsmasq();
+#ifdef TCONFIG_MDNS
+	start_mdns();
+#endif
+	start_httpd();
+#ifdef TOMATO64_WIFI
+	start_wifi();
+#endif /* TOMATO64_WIFI */
+#if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
+	start_wl();
+#endif /* !TOMATO64 || TOMATO64_BCM53XX */
+#ifdef TCONFIG_USB
+	start_nas_services();
+#endif
+	/* last one as ssh, telnet, httpd, samba, etc can fail to load until start_wan_done */
+	start_wan();
+}
+
 static int svc_exec_simple(const struct svc_entry *svc, const char *service, int act_start, int act_stop, int user)
 {
 	const struct svc_op *op;
@@ -3015,53 +3066,10 @@ static int svc_exec_simple(const struct svc_entry *svc, const char *service, int
 			return 1;
 #endif
 		case SVCOP_NET:
-			if (act_stop) {
-#ifdef TCONFIG_USB
-				stop_nas_services();
-#endif
-#ifdef TCONFIG_PPPRELAY
-				stop_pppoerelay();
-#endif
-				stop_httpd();
-#ifdef TOMATO64_WIFI
-				stop_wifi();
-#endif /* TOMATO64_WIFI */
-#ifdef TCONFIG_MDNS
-				stop_mdns();
-#endif
-				stop_dnsmasq();
-#if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
-				stop_nas();
-#endif /* !TOMATO64 || TOMATO64_BCM53XX */
-				stop_wan();
-				stop_arpbind();
-				stop_lan();
-				stop_vlan();
-			}
-			if (act_start) {
-				start_vlan();
-				start_lan();
-				start_arpbind();
-#if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
-				start_nas();
-#endif /* !TOMATO64 || TOMATO64_BCM53XX */
-				start_dnsmasq();
-#ifdef TCONFIG_MDNS
-				start_mdns();
-#endif
-				start_httpd();
-#ifdef TOMATO64_WIFI
-				start_wifi();
-#endif /* TOMATO64_WIFI */
-#if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
-				start_wl();
-#endif /* !TOMATO64 || TOMATO64_BCM53XX */
-#ifdef TCONFIG_USB
-				start_nas_services();
-#endif
-				/* last one as ssh, telnet, httpd, samba, etc can fail to load until start_wan_done */
-				start_wan();
-			}
+			if (act_stop)
+				stop_network();
+			if (act_start)
+				start_network();
 			return 1;
 		case SVCOP_UPGRADE:
 			if (act_start) {
