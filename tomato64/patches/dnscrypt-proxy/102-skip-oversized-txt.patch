@@ -1,0 +1,74 @@
+--- dnscrypt/src/libevent-modified/evdns.c
++++ dnscrypt/src/libevent-modified/evdns.c
+@@ -1217,2 +1217,5 @@
+-		if (datalength <= 0U || j + datalength > length)
+-			break;
++		if (datalength <= 0U || j + datalength > length) {
++			if (req->request_type == TYPE_TXT)
++				goto err;
++			break;
++		}
+@@ -1277,22 +1280,26 @@
+-		if (req->request_type != TYPE_TXT) {
+-			j += datalength; continue;
+-		}
+-		size_t mergedlen = 0U;
+-		size_t mergenum = 0U;
+-		while (mergedlen + mergenum < datalength) {
+-			u8 txtlen;
+-			txtlen = packet[j + mergedlen + mergenum];
+-			if (mergedlen + txtlen > sizeof reply.data.txt.records[0].txt ||
+-				datalength <= mergedlen + txtlen || j + mergedlen + txtlen >= length) {
+-				goto err;
+-			}
+-			memcpy(reply.data.txt.records[reply.data.txt.recordscount].txt + mergedlen,
+-				&packet[j + mergedlen + mergenum + 1], txtlen);
+-			mergedlen += txtlen;
+-			mergenum++;
+-		}
+-		reply.data.txt.records[reply.data.txt.recordscount].len	= mergedlen;
+-		reply.data.txt.recordscount++;
+-		ttl_r = MIN(ttl_r, ttl);
+-		reply.have_answer = 1;
+-		j += datalength;
++		size_t mergedlen = 0;
++		int end = j + datalength;
++		struct txt_record *record;
++
++		if (req->request_type != TYPE_TXT) {
++			j = end;
++			continue;
++		}
++		record = &reply.data.txt.records[reply.data.txt.recordscount];
++		while (j < end) {
++			u8 txtlen = packet[j++];
++
++			if (txtlen > end - j)
++				goto err;
++			if (mergedlen + txtlen <= sizeof record->txt)
++				memcpy(record->txt + mergedlen, packet + j, txtlen);
++			mergedlen += txtlen;
++			j += txtlen;
++		}
++		/* Large certificates can coexist with supported ones in the same RRset. */
++		if (mergedlen > sizeof record->txt)
++			continue;
++		record->len = mergedlen;
++		reply.data.txt.recordscount++;
++		ttl_r = MIN(ttl_r, ttl);
++		reply.have_answer = 1;
+@@ -1521,2 +1528,2 @@
+-	ev_socklen_t addrlen = sizeof(ss);
+-	u8 packet[1500];
++	ev_socklen_t addrlen = sizeof(ss);
++	u8 packet[4096];
+--- dnscrypt/src/proxy/cert.c
++++ dnscrypt/src/proxy/cert.c
+@@ -363,4 +363,5 @@
+     if (result != DNS_ERR_NONE) {
+-        logger_noformat(proxy_context, LOG_ERR,
+-                        "Unable to retrieve server certificates");
++        logger(proxy_context, LOG_ERR,
++               "Unable to retrieve server certificates (%s)",
++               evdns_err_to_string(result));
+         cert_reschedule_query_after_failure(proxy_context);
