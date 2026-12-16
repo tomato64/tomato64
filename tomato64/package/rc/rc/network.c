@@ -1623,11 +1623,16 @@ void start_lan(void)
 #endif
 #endif /* TOMATO64 */
 
-	for (br = 0; br <= BRIDGE_COUNT; br++) {
+	for (br = 0; br < BRIDGE_COUNT; br++) {
 		if ((sfd = socket(AF_INET, SOCK_RAW, IPPROTO_RAW)) < 0)
 			return;
 
 		lan_ifname = strdup(bridge_nvram_get(br, "ifname", tmp, sizeof(tmp)));
+
+		if (!lan_ifname) {
+			close(sfd);
+			return;
+		}
 
 		if (strncmp(lan_ifname, "br", 2) == 0) {
 			logmsg(LOG_DEBUG, "*** %s: setting up the bridge %s", __FUNCTION__, lan_ifname);
@@ -1829,21 +1834,16 @@ void start_lan(void)
 			}
 		}
 		/* --- this shouldn't happen --- */
-		else if (*lan_ifname) {
-			ifconfig(lan_ifname, IFUP, NULL, NULL);
-#if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
-			wlconf(lan_ifname, -1, -1);
-#endif /* !TOMATO64 || TOMATO64_BCM53XX */
-			free(lan_ifname); /* fix: lan_ifname was leaked in this branch */
-			continue;
-		}
 		else {
+			if (*lan_ifname) {
+				ifconfig(lan_ifname, IFUP, NULL, NULL);
+#if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
+				wlconf(lan_ifname, -1, -1);
+#endif /* !TOMATO64 || TOMATO64_BCM53XX */
+			}
 			close(sfd);
 			free(lan_ifname);
-#ifdef TCONFIG_IPV6
-			start_ipv6(); /* all work done at function start_lan(), lets call start_ipv6() finally (only once!) */
-#endif
-			return;
+			continue;
 		}
 
 		/* Get current LAN hardware address */
@@ -1899,6 +1899,10 @@ void start_lan(void)
 		free(lan_ifname);
 
 	} /* for-loop brX */
+
+#ifdef TCONFIG_IPV6
+	start_ipv6();
+#endif
 
 	logmsg(LOG_DEBUG, "*** OUT %s: %d", __FUNCTION__, __LINE__);
 }
