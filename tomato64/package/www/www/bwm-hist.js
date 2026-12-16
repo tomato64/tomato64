@@ -40,7 +40,7 @@ function checkStats(type) {
 		E(type).style.display = 'none';
 		W('<div class="note-disabled" style="display:block"><b>'+(type == 'rstats' ? 'Bandwidth' : 'IP Traffic')+' monitoring disabled.<\/b><br><br><a href="admin-'+(type == 'rstats' ? 'bwm' : 'iptraffic')+'.asp">Enable &raquo;<\/a><\/div>');
 	}
-	else if (eval(type+'_busy'))
+	else if (window[type+'_busy'])
 		W('<div class="note-warning" style="display:block">The '+type+' program is not responding or is busy. Try reloading after a few seconds.<\/div>');
 }
 

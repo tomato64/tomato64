@@ -20,7 +20,7 @@ var ref = new TomatoRefresh('httpd.jsx', '', 1);
 ref.refresh = function(text) {
 	isup = {};
 	try {
-		eval(text);
+		isup = decodeData(text, 'o:isup').isup;
 	}
 	catch (ex) {
 		isup = {};

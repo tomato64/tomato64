@@ -52,45 +52,22 @@ function validInterfaceName(name) {
 
 /* BCM53XX-BEGIN */
 function internalWiFI(interface) {
-	return new Promise(function(resolve, reject) {
-		if (!validInterfaceName(interface)) {
-			reject('ERROR: invalid wireless interface name');
-			return;
-		}
-		var cmd = new XmlHttp();
-		cmd.onCompleted = function(text, xml) {
-			resolve(text);
-		};
-		cmd.onError = function(x) {
-			var error = 'ERROR: '+x.replace(/\x0a/g, ' ');
-			reject(error);
-		};
-		var c = '/usr/sbin/wl -i '+interface+' status';
-		cmd.post('shell.cgi', 'action=execute&command='+encodeURIComponent(c.replace(/\r/g, '')));
-	});
+	if (!validInterfaceName(interface)) return Promise.reject('ERROR: invalid wireless interface name');
+	return runShell('/usr/sbin/wl -i '+interface+' status');
 }
 
 function runShell(command) {
 	return new Promise(function(resolve, reject) {
 		var cmd = new XmlHttp();
 		cmd.onCompleted = function(text, xml) {
-			resolve(text);
+			resolve(decodeText(text));
 		};
 		cmd.onError = function(x) {
-			var error = 'ERROR: '+x.replace(/\x0a/g, ' ');
+			var error = 'ERROR: '+String(x).replace(/\x0a/g, ' ');
 			reject(error);
 		};
 		cmd.post('shell.cgi', 'action=execute&command='+encodeURIComponent(String(command || '').replace(/\r/g, '')));
 	});
-}
-
-function decodeWlStatus(text) {
-	return String(text || '')
-		.replace(/\r/g, '')
-		.replace(/\x0a/g, ' ')
-		.replace(/\\x([0-9A-Fa-f]{2})/g, function(match, p1) {
-			return String.fromCharCode(parseInt(p1, 16));
-		});
 }
 
 function parseWlScanResults(text) {
@@ -190,7 +167,7 @@ function fetchShellScanResults() {
 		var merged = [];
 		var seen = {};
 		for (var i = 0; i < texts.length; i++) {
-			var parsed = parseWlScanResults(decodeWlStatus(texts[i]));
+			var parsed = parseWlScanResults(texts[i]);
 			for (var j = 0; j < parsed.length; j++) {
 				var row = parsed[j];
 				if (!row || !row[0] || seen[row[0]])
@@ -363,7 +340,7 @@ function refreshInternalWiFi() {
 			return Promise.resolve();
 		}
 		return internalWiFI(ifname).then(function(text) {
-			assign(decodeWlStatus(text));
+			assign(text);
 		}, function(err) {
 			console.error('Error fetching wl status for '+label+':', err);
 			assign('');
@@ -739,10 +716,10 @@ ref.refresh = function(text) {
 	var prevMsg = wlscanmsg;
 /* BCM53XX-NO-END */
 	try {
-		eval(text);
+		wlscandata = decodeArray(text, 'wlscandata');
 	}
 	catch (ex) {
-		console.error('wlscan refresh eval failed:', ex);
+		console.error('Invalid wlscan response:', ex);
 		wlscandata = prevScan;
 	}
 /* BCM53XX-NO-BEGIN */

@@ -37,31 +37,30 @@ var svgReady = 0;
 var ref = new TomatoRefresh('update.cgi', 'exec=qrate', 5, 'qos_graphs');
 
 ref.refresh = function(text) {
-	var qrates_in = [], qrates_out = [];
-
-	irates = [];
-	orates = [];
-	nfmarks = [];
-
+	var data, k;
+	function validRates(row) {
+		if (!Array.isArray(row) || row.length != 11) return false;
+		for (var j = 0; j < row.length; ++j)
+			if (typeof row[j] != 'number') return false;
+		return true;
+	}
 	try {
-		eval(text);
+		data = decodeData(text, 'a:qrates_in a:qrates_out a:nfmarks');
+		if (!validRates(data.nfmarks)) invalidReply();
+		for (k = 1; k <= MAXWAN_NUM; ++k)
+			if (!validRates(data.qrates_in[k]) || !validRates(data.qrates_out[k])) invalidReply();
 	}
 	catch (ex) {
-		qrates_in = [];
-		qrates_out = [];
+		return refreshError(this);
 	}
+	this.invalid = false;
+	nfmarks = data.nfmarks;
 
-	/*
-	 * asp_qrate() emits qrates_in/qrates_out using "var". During a
-	 * TomatoRefresh callback eval(), those variables are local to this
-	 * function and must be consumed after eval() while they still contain
-	 * the newly fetched sample.
-	 */
 	for (var i = 1; i < 11; i++) {
 		var isum = 0, osum = 0;
-		for (var k = 1; k <= MAXWAN_NUM; k++) {
-			isum += (qrates_in[k] && qrates_in[k][i]) || 0;
-			osum += (qrates_out[k] && qrates_out[k][i]) || 0;
+		for (k = 1; k <= MAXWAN_NUM; k++) {
+			isum += data.qrates_in[k][i];
+			osum += data.qrates_out[k][i];
 		}
 		irates[i] = isum;
 		orates[i] = osum;
@@ -88,7 +87,7 @@ function showData() {
 
 	for (i = 0; i < 11; ++i) {
 		n = nfmarks[i];
-		E('ccnt'+i).innerHTML = n;
+		E('ccnt'+i).textContent = n;
 		p = (ct > 0) ? (n / ct) * 100 : 0;
 		elem.setInnerHTML('cpct'+i, p.toFixed(2)+'%');
 	}

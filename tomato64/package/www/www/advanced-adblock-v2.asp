@@ -69,14 +69,7 @@ function verifyFields(focused, quiet) {
 }
 
 var ref = new TomatoRefresh(' ', ' ', 3, 'advanced_adblock_refresh');
-	ref.refresh = function(text) {
-	try {
-		eval(text);
-	}
-	catch (ex) {
-	}
-	adblockStatus();
-}
+ref.refresh = adblockStatus;
 
 adblockg.resetNewEditor = function() {
 	var f;
@@ -146,7 +139,9 @@ function adblockMe(str) {
 }
 
 function displayStatus() {
-	elem.setInnerHTML(E('adblock-status'), cmdresult);
+	/* Only restore the progress bars, spinner and code tags emitted by status-gui */
+	var html = cmdresult.replace(/<(?!\/?code>|\/div>|div class="progress-(?:wrapper|container|bar)"(?: style="(?:width:400px(?:;float:left;display:flex;flex:1)?|background-color:#[\da-fA-F]{6};width: *\d+%)")?>|img src="spin\.svg" style="vertical-align:middle;height:7px;width:7px">)/g, '&lt;');
+	elem.setInnerHTML(E('adblock-status'), html);
 	cmdresult = '';
 }
 
@@ -156,7 +151,7 @@ function adblockStatus() {
 
 	cmd2 = new XmlHttp();
 	cmd2.onCompleted = function(text, xml) {
-		eval(text);
+		cmdresult = decodeText(text);
 		displayStatus();
 		cmd2 = null;
 	}

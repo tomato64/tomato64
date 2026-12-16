@@ -130,7 +130,7 @@ function ping() {
 
 	pinger = new XmlHttp();
 	pinger.onCompleted = function(text, xml) {
-		eval(text);
+		pingdata = decodeText(text, 'pingdata');
 		pg.populate();
 	}
 	pinger.onError = function(x) {

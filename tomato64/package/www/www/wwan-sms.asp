@@ -31,9 +31,14 @@ var ref = new TomatoRefresh('wwansms.cgi', 'mwan_num='+wannum_selection, 10, 'ww
 
 ref.refresh = function(text) {
 	try {
-		eval(text);
+		if (/^\s*wwansms_error\s*=/.test(text)) wwansms_error = decodeText(text+';', 'wwansms_error');
+		else {
+			wwansms = decodeText(text, 'wwansms');
+			wwansms_error = '';
+		}
 	}
 	catch (ex) {
+		return;
 	}
 	smsGrid.removeAllData();
 	smsGrid.populate();

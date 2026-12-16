@@ -40,7 +40,7 @@ function refresh() {
 
 	refresher = new XmlHttp();
 	refresher.onCompleted = function(text, xml) {
-		eval(text);
+		arplist = decodeArray(text, 'arplist');
 		wg.populate();
 		timer.start(5000);
 		refresher = null;

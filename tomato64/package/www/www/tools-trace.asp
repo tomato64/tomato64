@@ -136,7 +136,7 @@ function trace() {
 
 	tracer = new XmlHttp();
 	tracer.onCompleted = function(text, xml) {
-		eval(text);
+		tracedata = decodeText(text, 'tracedata');
 		tg.populate();
 	}
 	tracer.onError = function(x) {

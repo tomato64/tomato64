@@ -45,7 +45,7 @@ function resolve() {
 
 	xob = new XmlHttp();
 	xob.onCompleted = function(text, xml) {
-		eval(text);
+		var resolve_data = decodeArray(text, 'resolve_data');
 		for (var i = 0; i < resolve_data.length; ++i) {
 			var r = resolve_data[i];
 			if (r[1] == '')

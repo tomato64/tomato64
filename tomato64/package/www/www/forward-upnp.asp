@@ -84,7 +84,7 @@ function upnpNvramAdd() {
 
 upnp.refresh = function(text) {
 	try {
-		eval(text);
+		mupnp_data = decodeData(text, 's:mupnp_data').mupnp_data;
 	}
 	catch (ex) {
 	}

@@ -124,7 +124,7 @@ ref.refresh = function(text) {
 
 	try {
 		ctrate = [];
-		eval(text);
+		ctrate = decodeArray(text, 'ctrate');
 		data = ctrate;
 	}
 	catch (ex) {

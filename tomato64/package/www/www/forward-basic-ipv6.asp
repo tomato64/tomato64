@@ -23,8 +23,7 @@
 //	<% nvram("ipv6_portforward,t_model_name,os_version"); %>
 
 function show() {
-	elem.setInnerHTML('notice_container', '<div id="notice">'+isup.notice_ip6tables.replace(/\n/g, '<br>')+'<\/div><br style="clear:both">');
-	elem.display('notice_container', isup.notice_ip6tables != '');
+	showNotice(isup.notice_ip6tables);
 }
 
 var fog = new TomatoGrid();

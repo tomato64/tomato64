@@ -55,7 +55,7 @@ function resolve() {
 
 	xob = new XmlHttp();
 	xob.onCompleted = function(text, xml) {
-		eval(text);
+		var resolve_data = decodeArray(text, 'resolve_data');
 		for (var i = 0; i < resolve_data.length; ++i) {
 			var r = resolve_data[i];
 			if (r[1] == '') r[1] = r[0];
@@ -80,7 +80,9 @@ ref.refresh = function(text) {
 	++lock;
 
 	try {
-		eval(text);
+		var data = decodeData(text, 'a:wm_domains a:wm_searches');
+		wm_domains = data.wm_domains;
+		wm_searches = data.wm_searches;
 	}
 	catch (ex) {
 		wm_domains = [];

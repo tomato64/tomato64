@@ -47,6 +47,8 @@ void asp_dhcpc_time(int argc, char **argv)
 
 			web_printf("%s%s'", (i == 1 ? "'" : ",'"), reltime(exp, buf, sizeof(buf)));
 		}
+		else
+			web_puts(i == 1 ? "''" : ",''");
 	}
 }
 

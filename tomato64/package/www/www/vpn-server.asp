@@ -449,23 +449,29 @@ function generateKeys(num) {
 			return;
 	}
 
-	changed = 1;
 	disableKeyButtons(num, true);
 	showTLSProgressDivs(num, true);
-	var cakey, cacert, generated_crt, generated_key;
 	keyGenRequest = new XmlHttp();
 
 	keyGenRequest.onCompleted = function(text, xml) {
-		eval(text);
-		E('_vpns'+num+'_ca_key').value = cakey;
-		E('_vpns'+num+'_ca').value = cacert;
-		E('_vpns'+num+'_crt').value = generated_crt;
-		E('_vpns'+num+'_key').value = generated_key;
+		var data = decodeData(text, 's:cakey s:cacert s:generated_crt s:generated_key');
+		if (!data.cakey.trim() || !data.cacert.trim() || !data.generated_crt.trim() || !data.generated_key.trim()) invalidReply();
+		changed = 1;
+		E('_vpns'+num+'_ca_key').value = data.cakey;
+		E('_vpns'+num+'_ca').value = data.cacert;
+		E('_vpns'+num+'_crt').value = data.generated_crt;
+		E('_vpns'+num+'_key').value = data.generated_key;
+		finishKeys();
+	}
+	function finishKeys() {
 		keyGenRequest = null;
 		disableKeyButtons(num, false);
 		showTLSProgressDivs(num, false);
 	}
-	keyGenRequest.onError = function(ex) { keyGenRequest = null; }
+	keyGenRequest.onError = function() {
+		finishKeys();
+		alert('Failed to generate OpenVPN keys.');
+	}
 	keyGenRequest.post('vpngenkey.cgi', '_mode=key&_server='+num+'&_ecdh='+(E('_f_vpns'+num+'_ecdh').checked ? '1' : '0'));
 }
 /* KEYGEN-END */

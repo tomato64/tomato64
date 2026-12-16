@@ -30,12 +30,8 @@ function show() {
 /* JFFS2NAND-END */
 	elem.setInnerHTML('msg_container', (((statfs.mnt) || (statfs.size > 0)) ? scaleSize(statfs.size) : '')+((statfs.mnt) ? ' / '+scaleSize(statfs.free) : ' / (not mounted)'));
 
-	if (isup.notice_jffs != '') {
-		elem.setInnerHTML('notice_container', '<div id="notice">'+isup.notice_jffs.replace(/\n/g, '<br>')+'<\/div><br style="clear:both">');
-		E('format').disabled = 0;
-	}
-
-	elem.display('notice_container', isup.notice_jffs != '');
+	if (isup.notice_jffs != '') E('format').disabled = 0;
+	showNotice(isup.notice_jffs);
 }
 
 function formatJffs() {

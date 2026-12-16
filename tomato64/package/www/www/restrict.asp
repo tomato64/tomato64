@@ -24,8 +24,7 @@
 //	<% nvramseq("rrules", "rrule%d", 0, 99); %>
 
 function show() {
-	elem.setInnerHTML('notice_container', '<div id="notice">'+isup.notice_iptables.replace(/\n/g, '<br>')+isup.notice_ip6tables.replace(/\n/g, '<br>')+'<\/div><br style="clear:both">');
-	elem.display('notice_container', (isup.notice_iptables != '' || isup.notice_ip6tables != ''));
+	showNotice(isup.notice_iptables + '\n' + isup.notice_ip6tables);
 }
 
 var dowNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];

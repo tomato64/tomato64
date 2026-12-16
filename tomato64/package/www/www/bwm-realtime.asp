@@ -54,7 +54,7 @@ ref.refresh = function(text) {
 	++updating;
 	try {
 		netdev = null;
-		eval(text);
+		netdev = decodeData(text, 'o:netdev').netdev;
 
 		n = (new Date()).getTime();
 		if (this.timeExpect) {

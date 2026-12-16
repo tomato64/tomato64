@@ -52,7 +52,7 @@ ref.refresh = function(text) {
 
 	iptraffic = [];
 	try {
-		eval(text);
+		iptraffic = decodeArray(text, 'iptraffic');
 	}
 	catch (ex) {
 		iptraffic = [];

@@ -23,9 +23,13 @@
 
 var ntpList = [['custom','Custom...'],['','Default'],['africa','Africa'],['asia','Asia'],['europe','Europe'],['oceania','Oceania'],['north-america','North America'],['south-america','South America'],['us','US']];
 
+function ntpInfo() {
+	return isup.ntp ? escapeHTML(isup.ntp) : '<span class="blinking">Not Available<\/span>';
+}
+
 function show() {
 	elem.setInnerHTML('clock', isup.time);
-	elem.setInnerHTML('ntp', isup.ntp);
+	elem.setInnerHTML('ntp', ntpInfo());
 }
 
 function ntpString(name) {
@@ -177,7 +181,7 @@ function init() {
 		createFieldTable('', [
 			{ title: 'Router Time', text: '<span id="clock">'+isup.time+'<\/span>' },
 			null,
-			{ title: 'NTP Info', text: '<span id="ntp" style="white-space:pre-line">'+isup.ntp+'<\/span>' }
+			{ title: 'NTP Info', text: '<span id="ntp" style="white-space:pre-line">'+ntpInfo()+'<\/span>' }
 		]);
 	</script>
 </div>

@@ -48,9 +48,18 @@ var ref = new TomatoRefresh('update.cgi', 'exec=devlist', 5, 'status_devices_ref
 
 ref.refresh = function(text) {
 	try {
-		eval(text);
+		var data = decodeData(text, 'a:arplist a:wlnoise a:wldev o:nvram a:dhcpd_lease', /^gc_time$/);
+		arplist = data.arplist;
+		wlnoise = data.wlnoise;
+		wldev = data.wldev;
+		nvram = data.nvram;
+		dhcpd_lease = data.dhcpd_lease;
+/* DISCOVERY-BEGIN */
+		if (typeof data.gc_time == 'number') gc_time = data.gc_time;
+/* DISCOVERY-END */
 	}
 	catch (ex) {
+		return;
 	}
 
 	dg.removeAllData();

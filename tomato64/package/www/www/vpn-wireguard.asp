@@ -604,7 +604,7 @@ StatusRefresh.prototype.initPage = function(delay, refresh) {
 StatusRefresh.prototype.refresh = function(text) {
 	var cmdresult;
 	var output;
-	eval(text);
+	cmdresult = decodeText(text);
 
 	if ((cmdresult == 'Unable to access interface: No such device\n') || (cmdresult == 'Unable to access interface: Protocol not supported\n'))
 		output = 'Wireguard device wg'+this.unit+' is down';
@@ -1404,7 +1404,7 @@ function updateStatus(unit) {
 	cmd.onCompleted = function(text, xml) {
 		var cmdresult;
 		var output;
-		eval(text);
+		cmdresult = decodeText(text);
 		if (cmdresult == 'Unable to access interface: No such device\n' || cmdresult == 'Unable to access interface: Protocol not supported\n') {
 			output = 'ERROR: Wireguard device wg'+unit+' does not exist!';
 		}

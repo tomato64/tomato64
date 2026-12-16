@@ -74,12 +74,12 @@ var opendns = ['208.67.222.222', '208.67.220.220'];
 var no_wan_mode;
 
 function show() {
-	var i, j, k;
+	var i, k;
 
 	for (i = 0; i < clients_num; ++i) {
 		for (k = 1; k <= MAXWAN_NUM; k++) {
-			j = (k > 1 ? k : '');
-			E('_f_ddnsx'+i+'_wanip').options[k - 1].text = 'Use WAN'+(k - 1)+' IP '+(eval('ddnsx'+j+'_wanip') != '0.0.0.0' ? eval('ddnsx'+j+'_wanip') : '');
+			var ip = window['ddnsx'+(k > 1 ? k : '')+'_wanip'];
+			E('_f_ddnsx'+i+'_wanip').options[k - 1].text = 'Use WAN'+(k - 1)+' IP '+(ip != '0.0.0.0' ? ip : '');
 		}
 		elem.setInnerHTML('str-update'+i, msgLoc(ddnsx_last[i]));
 		elem.setInnerHTML('str-response'+i, msgLoc(ddnsx_msg[i]));
@@ -90,7 +90,7 @@ function show() {
 function msgLoc(s) {
 	var r;
 
-	s = s.trim().replace(/\n+/g, ' ');
+	s = escapeHTML(s.trim().replace(/\n+/g, ' '));
 	if (r = s.match(/^(.*?): (.*)/)) {
 		r[2] = r[2].replace(/#RETRY (\d+) (\d+)/,
 			function(s, min, num) {
@@ -510,7 +510,7 @@ REMOVE-END */
 		fom['ddnsx'+i].value = s;
 		/* Keep the cache only if the account and address source are unchanged */
 		fom['ddnsx'+i+'_cache'].disabled = (!fom['_f_force'+i].checked) && (s == nvram['ddnsx'+i])
-			&& (fom['ddnsx'+i+'_ip'].value == eval('ddnsx'+i+'_ip_get'))
+			&& (fom['ddnsx'+i+'_ip'].value == window['ddnsx'+i+'_ip_get'])
 			&& (fom['ddnsx'+i+'_ip'].value.charAt(0) != '@' || fom.ddnsx_custom_if.value == nvram.ddnsx_custom_if);
 
 		fom['_f_force'+i].checked = 0; /* reset */
@@ -571,6 +571,7 @@ REMOVE-END */
 }
 
 function init() {
+	show();
 	up.initPage(250, 5);
 }
 </script>
@@ -649,7 +650,7 @@ function init() {
 
 		h = (v[0] == '');
 
-		s = eval('ddnsx'+i+'_ip_get');
+		s = window['ddnsx'+i+'_ip_get'];
 		a = (s != '') && (wanIpSources.indexOf(s) < 0)
 		    && (s.indexOf('@') != 0) && (s != '0.0.0.0') && (s != '10.1.1.1');
 

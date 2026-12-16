@@ -692,15 +692,6 @@ function removePingHistory() {
 }
 
 /* shell.cgi returns a quoted string encoded by web_putj_utf8() */
-function decodePingReply(text) {
-	var m = text.length <= pingOutputLimit * 6 + 256 && text.match(/^\s*cmdresult = '([\s\S]*)';\s*$/);
-	if (!m) throw new Error('Invalid shell response');
-	return m[1].replace(/\\(?:x([\da-f]{2})|u([\da-f]{4}))|['\\\r\n]/gi, function(match, x, u) {
-		if (!x && !u) throw new Error('Invalid shell escape');
-		return String.fromCharCode(parseInt(x || u, 16));
-	});
-}
-
 function pingCommand(command, completed, run) {
 	var request = new XmlHttp();
 	pinger = request;
@@ -714,7 +705,7 @@ function pingCommand(command, completed, run) {
 	request.onCompleted = function(text) {
 		clearTimeout(timer);
 		if (run != pingrun || !pinger) return;
-		try { completed(decodePingReply(text)); }
+		try { completed(decodeText(text, 'cmdresult', pingOutputLimit)); }
 		catch (e) { failed(); }
 	};
 	request.onError = function() { clearTimeout(timer); failed(); };

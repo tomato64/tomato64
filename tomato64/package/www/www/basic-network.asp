@@ -1621,11 +1621,7 @@ function pre_submit(s) {
 		return;
 
 	cmd = new XmlHttp();
-	cmd.onCompleted = function(text, xml) {
-		eval(text);
-		cmd = null;
-	}
-	cmd.onError = function(x) {
+	cmd.onCompleted = cmd.onError = function() {
 		cmd = null;
 	}
 

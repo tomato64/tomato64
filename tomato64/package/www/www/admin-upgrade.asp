@@ -106,7 +106,7 @@ function fetchFilename() {
 
 	xob = new XmlHttp();
 	xob.onCompleted = function(text, xml) {
-		eval(text);
+		cmdresult = decodeText(text);
 		displayFilename();
 		xob = null;
 	}

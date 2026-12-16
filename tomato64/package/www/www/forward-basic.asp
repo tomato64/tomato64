@@ -23,8 +23,7 @@
 //	<% nvram("portforward,t_model_name,os_version"); %>
 
 function show() {
-	elem.setInnerHTML('notice_container', '<div id="notice">'+isup.notice_iptables.replace(/\n/g, '<br>')+'<\/div><br style="clear:both">');
-	elem.display('notice_container', isup.notice_iptables != '');
+	showNotice(isup.notice_iptables);
 }
 
 var fog = new TomatoGrid();

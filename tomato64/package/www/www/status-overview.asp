@@ -24,7 +24,7 @@
 <script src="ethernet-icon.js?r=@GIT_HASH@"></script>
 <!-- BCMARM-BEGIN -->
 <script>
-var lastjiffiestotal = 0, lastjiffiesidle = 0, lastjiffiesusage = 100;
+var lastjiffiestotal = 0, lastjiffiesidle = 0, lastjiffiesusage = null;
 </script>
 <!-- BCMARM-END -->
 <script src="status-data.jsx?_http_id=<% nv(http_id); %>"></script>
@@ -52,16 +52,234 @@ var cprefix = 'status_overview';
 var u;
 nphy = features('11n');
 
+function setColor(n) {
+	if (n >= 95)
+		return '#ff6f59';
+	else if (n >= 75)
+		return '#f9c05c';
+	else
+		return '#6fbf3d';
+}
+
+function formatStats(nvram, sysinfo, wlstats, stats) {
+	var a, b, i;
+
+	stats.anon_enable = nvram.tomatoanon_enable;
+	stats.anon_answer = nvram.tomatoanon_answer;
+
+	stats.lan_desc = nvram.lan_desc;
+
+	if (typeof(last_wan_proto) == 'undefined')
+		last_wan_proto = nvram.wan_proto;
+	else if (last_wan_proto != nvram.wan_proto)
+		reloadPage();
+
+	stats.flashsize = sysinfo.flashsize+' MB';
+/* BCMARM-BEGIN */
+	stats.cpumhz = sysinfo.cpuclk+'-core)';
+/* BCMARM-END */
+/* BCMARM-NO-BEGIN */
+	stats.cpumhz = sysinfo.cpuclk+' MHz';
+/* BCMARM-NO-END */
+	stats.cputemp = sysinfo.cputemp+'°';
+	stats.systemtype = sysinfo.systemtype;
+	stats.cfeversion = sysinfo.cfeversion;
+	stats.cpuload = ((sysinfo.loads[0] / 65536.0).toFixed(2)+'<small> / </small> '+(sysinfo.loads[1] / 65536.0).toFixed(2)+'<small> / </small>'+(sysinfo.loads[2] / 65536.0).toFixed(2));
+	stats.uptime = sysinfo.uptime_s;
+/* BCMARM-BEGIN */
+	stats.freqcpu = nvram.clkfreq;
+
+	var jiffylist = (sysinfo.jiffies || '').match(/\d+/g);
+	if (jiffylist && jiffylist.length >= 4) {
+		var total_jiffies = 0;
+		for (i = 0; i < jiffylist.length; ++i)
+			total_jiffies += Number(jiffylist[i]);
+
+		var diff_idle = jiffylist[3] - lastjiffiesidle;
+		var diff_total = total_jiffies - lastjiffiestotal;
+		if (diff_total > 0 && diff_idle >= 0 && diff_idle <= diff_total)
+			lastjiffiesusage = 100 * (diff_total - diff_idle) / diff_total;
+		lastjiffiestotal = total_jiffies;
+		lastjiffiesidle = Number(jiffylist[3]);
+	}
+
+	stats.cpupercent = lastjiffiesusage == null ? '-' : lastjiffiesusage.toFixed(2)+'%<div class="progress-wrapper"><div class="progress-container"><div class="progress-bar" style="background-color:'+setColor(lastjiffiesusage.toFixed(2))+';width:'+lastjiffiesusage.toFixed(2)+'%"></div></div></div>';
+/* BCMARM-END */
+/* RTNPLUS-BEGIN */
+	stats.wlsense = sysinfo.wlsense;
+/* RTNPLUS-END */
+
+	a = sysinfo.totalram;
+	b = sysinfo.totalfreeram;
+	stats.memory = scaleSize(a - b)+' / '+scaleSize(a)+' <small>('+((a - b) / a * 100.0).toFixed(2)+'%)</small><div class="progress-wrapper"><div class="progress-container"><div class="progress-bar" style="background-color:'+setColor(((a - b) / a * 100.0).toFixed(2))+';width:'+((a - b) / a * 100.0).toFixed(2)+'%"></div></div></div>';
+	if (sysinfo.totalswap > 0) {
+		a = sysinfo.totalswap;
+		b = sysinfo.freeswap;
+		stats.swap = scaleSize(a - b)+' / '+scaleSize(a)+' <small>('+((a - b) / a * 100.0).toFixed(2)+'%)</small><div class="progress-wrapper"><div class="progress-container"><div class="progress-bar" style="background-color:'+setColor(((a - b) / a * 100.0).toFixed(2))+';width:'+((a - b) / a * 100.0).toFixed(2)+'%"></div></div></div>';
+	} else
+		stats.swap = '';
+
+/* ENCRYPTEDDNS-BEGIN */
+	var backend = encryptedDnsBackend(nvram);
+	if (backend) {
+		for (i = 0; i < stats.dns.length; ++i)
+			stats.dns[i] = formatEncryptedDns(backend, stats.dns[i]);
+	}
+/* ENCRYPTEDDNS-END */
+
+	stats.wanip = [];
+	stats.wannetmask = [];
+	stats.wangateway = [];
+	stats.wanweight = [];
+	stats.wanck_pause = [];
+
+	for (var uidx = 1; uidx <= nvram.mwan_num; ++uidx) {
+		var u = (uidx > 1) ? uidx : '';
+		stats.wanip[uidx - 1] = nvram['wan'+u+'_ipaddr'];
+		stats.wannetmask[uidx - 1] = nvram['wan'+u+'_netmask'];
+		stats.wangateway[uidx - 1] = nvram['wan'+u+'_gateway_get'];
+		if (stats.wangateway[uidx - 1] == '0.0.0.0' || stats.wangateway[uidx - 1] == '')
+			stats.wangateway[uidx - 1] = nvram['wan'+u+'_gateway'];
+
+		switch (nvram['wan'+u+'_proto']) {
+		case 'pptp':
+		case 'l2tp':
+		case 'pppoe':
+			if (stats.wanup[uidx - 1]) {
+				stats.wanip[uidx - 1] = nvram['wan'+u+'_ppp_get_ip'];
+				if (nvram['wan'+u+'_pptp_dhcp'] == '1') {
+					if (nvram['wan'+u+'_ipaddr'] != '' && nvram['wan'+u+'_ipaddr'] != '0.0.0.0' && nvram['wan'+u+'_ipaddr'] != stats.wanip[uidx - 1])
+						stats.wanip[uidx - 1] += '&nbsp;&nbsp;<small>(DHCP: '+nvram['wan'+u+'_ipaddr']+')</small>';
+					if (nvram['wan'+u+'_gateway'] != '' && nvram['wan'+u+'_gateway']  != '0.0.0.0' && nvram['wan'+u+'_gateway']  != stats.wangateway[uidx - 1])
+						stats.wangateway[uidx - 1] += '&nbsp;&nbsp;<small>(DHCP: '+nvram['wan'+u+'_gateway']+')</small>';
+				}
+				if (stats.wannetmask[uidx - 1] == '0.0.0.0')
+					stats.wannetmask[uidx - 1] = '255.255.255.255';
+			}
+			else if (nvram['wan'+u+'_proto'] == 'pptp')
+					stats.wangateway[uidx - 1] = nvram['wan'+u+'_pptp_server_ip'];
+			break;
+		default:
+			if (!stats.wanup[uidx - 1]) {
+				stats.wanip[uidx - 1] = '0.0.0.0';
+				stats.wannetmask[uidx - 1] = '0.0.0.0';
+				stats.wangateway[uidx - 1] = '0.0.0.0';
+			}
+		}
+		stats.wanweight[uidx - 1] = nvram['wan'+u+'_weight'];
+		stats.wanck_pause[uidx - 1] = nvram['wan'+u+'_ck_pause'];
+	}
+
+/* IPV6-BEGIN */
+	stats.ip6_duid = ((typeof(sysinfo.ip6_duid) != 'undefined') ? sysinfo.ip6_duid : '')+'';
+	stats.ip6_wan = ((typeof(sysinfo.ip6_wan) != 'undefined') ? sysinfo.ip6_wan : '')+'';
+	stats.ip6_wan_dns1 = ((typeof(sysinfo.ip6_wan_dns1) != 'undefined') ? sysinfo.ip6_wan_dns1 : '')+'';
+	stats.ip6_wan_dns2 = ((typeof(sysinfo.ip6_wan_dns2) != 'undefined') ? sysinfo.ip6_wan_dns2 : '')+'';
+	for (var bridgeId = 0; bridgeId <= MAX_BRIDGE_ID; ++bridgeId) {
+		var bridgeSuffix = (bridgeId == 0) ? '' : bridgeId.toString();
+		var ip6Lan = 'ip6_lan'+bridgeSuffix;
+		stats[ip6Lan] = ((typeof(sysinfo[ip6Lan]) != 'undefined') ? sysinfo[ip6Lan] : '')+'';
+		stats[ip6Lan+'_ll'] = ((typeof(sysinfo[ip6Lan+'_ll']) != 'undefined') ? sysinfo[ip6Lan+'_ll'] : '')+'';
+	}
+/* IPV6-END */
+
+/* WL stats */
+	stats.channel = [];
+	stats.interference = [];
+	stats.qual = [];
+
+	for (var uidx = 0; uidx < wl_ifaces.length; ++uidx) {
+		a = i = wlstats[uidx].channel * 1;
+		if (i < 0)
+			i = -i;
+
+		stats.channel.push('<a href="tools-survey.asp">'+((i) ? i+'' : 'Auto')+((wlstats[uidx].mhz) ? ' - '+(wlstats[uidx].mhz / 1000.0).toFixed(3)+' <small>GHz</small>' : '')+'</a>'+((a < 0) ? ' <small>(scanning...)</small>' : ''));
+		stats.interference.push((wlstats[uidx].intf >= 0) ? ((wlstats[uidx].intf) ? 'Severe' : 'Acceptable') : '');
+
+		a = wlstats[uidx].nbw * 1;
+		wlstats[uidx].nbw = (a > 0) ? (a+' <small>MHz</small>') : 'Auto';
+
+		if (wlstats[uidx].radio) {
+			a = wlstats[uidx].rate * 1;
+			if (a > 0)
+				wlstats[uidx].rate = Math.floor(a / 2) + ((a & 1) ? '.5' : '')+' <small>Mbps</small>';
+			else
+				wlstats[uidx].rate = '-';
+
+			if (wlstats[uidx].client) {
+				/* use signal quality instead of SNR (the same like on Device List page */
+				b = wlstats[uidx].rssi * 1;
+				if (b != -999 && b != 0) {
+					if (b >= -50)
+						a = 100;
+					else if (b >= -80) /* between -50 ~ -80dbm */
+						a = Math.round(24 + ((b + 80) * 26) / 10);
+					else if (b >= -90) /* between -80 ~ -90dbm */
+						a = Math.round(24 + ((b + 90) * 26) / 10);
+					else
+						a = 0;
+				}
+				else
+					a = -1;
+
+				stats.qual.push(a < 0 ? '' : a+' <img src="bar'+MIN(MAX(Math.floor(a / 12), 1), 6)+'.gif" alt="">');
+			}
+			else
+				stats.qual.push('');
+
+			wlstats[uidx].noise += ' <small>dBm</small>';
+			wlstats[uidx].rssi += ' <small>dBm</small>';
+		}
+		else {
+			wlstats[uidx].rate = '';
+			wlstats[uidx].noise = '';
+			wlstats[uidx].rssi = '';
+			stats.qual.push('');
+		}
+
+		if (wl_ifaces[uidx][6] != 1)
+			wlstats[uidx].ifstatus = '<b>Down</b>';
+		else {
+			wlstats[uidx].ifstatus = 'Up';
+			for (i = 0; i < xifs[0].length ; ++i) {
+				if ((nvram[xifs[0][i]+'_ifnames']).indexOf(wl_ifaces[uidx][0]) >= 0) {
+					wlstats[uidx].ifstatus = wlstats[uidx].ifstatus+' ('+xifs[1][i]+')';
+					break;
+				}
+			}
+		}
+	}
+}
+
+formatStats(nvram, sysinfo, wlstats, stats);
+
 var ref = new TomatoRefresh('status-data.jsx', '', 5, cprefix+'_refresh');
 
 ref.refresh = function(text) {
-	stats = {};
 	try {
-		eval(text);
+		var data = decodeData(text, 'o:nvram o:nvstat o:sysinfo a:wlstats o:stats o:etherstates o:anonupdate', /^etherwans$/);
+		if (data.wlstats.length < wl_ifaces.length) invalidReply();
+		checkWanDns(data.stats.dns);
+		checkReplyArray(data.stats.wanstatus, MAXWAN_NUM, 'string');
+		checkReplyArray(data.stats.wanlease, MAXWAN_NUM, 'string');
+		checkReplyArray(data.stats.wanuptime, MAXWAN_NUM, 'string');
+		checkReplyArray(data.stats.wanup, MAXWAN_NUM, 'number');
+		for (var i = 0; i < MAXWAN_NUM; ++i)
+			if (data.stats.wanup[i] !== 0 && data.stats.wanup[i] !== 1) invalidReply();
+		formatStats(data.nvram, data.sysinfo, data.wlstats, data.stats);
+		nvram = data.nvram;
+		nvstat = data.nvstat;
+		sysinfo = data.sysinfo;
+		wlstats = data.wlstats;
+		stats = data.stats;
+		etherstates = data.etherstates;
+		etherwans = data.etherwans;
+		anonupdate = data.anonupdate;
 	}
 	catch (ex) {
-		stats = {};
+		return refreshError(this);
 	}
+	this.invalid = false;
 	show();
 }
 
@@ -70,7 +288,7 @@ foreach_wwan(function(i) {
 	updateWWANTimers[i - 1] = new TomatoRefresh('wwansignal.cgi', 'mwan_num='+i, 30, '', 1);
 	updateWWANTimers[i - 1].refresh = function(text) {
 		try {
-			E('WWANStatus'+i).innerHTML = createWWANStatusSection(i, eval(text));
+			E('WWANStatus'+i).innerHTML = createWWANStatusSection(i, decodeText(text, 'wwanstatus'));
 		}
 		catch (ex) {
 		}

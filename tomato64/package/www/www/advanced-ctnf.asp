@@ -45,7 +45,7 @@ function check() {
 		conntrack = null;
 		total = 0;
 		try {
-			eval(text);
+			conntrack = decodeArray(text, 'conntrack');
 		}
 		catch (ex) {
 			conntrack = [];

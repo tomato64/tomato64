@@ -55,7 +55,7 @@ ref.refresh = function(text) {
 		this.refreshTime = 1500;
 		speed_history = {};
 		try {
-			eval(text);
+			speed_history = decodeData(text, 'o:speed_history').speed_history;
 
 			var i;
 			for (i in speed_history) {

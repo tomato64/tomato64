@@ -1937,6 +1937,128 @@ function useAjax() {
 	return _useAjax;
 }
 
+/* httpd sends JavaScript literals. Decode them into private data before
+ * publishing any results, including the indexed MultiWAN QoS arrays */
+function invalidReply() {
+	throw new Error('Invalid router response');
+}
+
+function decodeString(s) {
+	return s.replace(/\\(?:x([\da-fA-F]{2})|u([\da-fA-F]{4}))|['\\\r\n]/g, function(match, x, u) {
+		if (!x && !u) invalidReply();
+		return String.fromCharCode(parseInt(x || u, 16));
+	});
+}
+
+function decodeText(text, name, limit) {
+	if (limit && text.length > limit * 6 + 256) invalidReply();
+	var m = /^\s*(\w+)\s*=\s*'([\s\S]*)';\s*$/.exec(text);
+	if (!m || m[1] != (name || 'cmdresult')) invalidReply();
+	var value = decodeString(m[2]);
+	if (limit && value.length > limit) invalidReply();
+	return value;
+}
+
+/* Each required field starts with its expected type (array, string or object) */
+function decodeData(text, required, optional) {
+	var data = Object.create(null), token;
+	var lexer = /\s+|\/\/[ \t]*(?=\r?\n|$)|'[^'\r\n]*'|0x[\da-fA-F]+|[+-]?\d+|parseInt\('\d+'\)|[a-zA-Z_]\w*|./g;
+
+	function next() {
+		var m, old = token;
+		if (old === '') invalidReply();
+		do {
+			m = lexer.exec(text);
+			if (!m) {
+				token = '';
+				break;
+			}
+			token = m[0];
+			if (token == "'") invalidReply();
+		} while (/^\s|^\/\//.test(token));
+		return old;
+	}
+
+	function expect(s) {
+		if (token != s) invalidReply();
+		next();
+	}
+
+	function key() {
+		var k = next();
+		if (k.charAt(0) == "'") k = decodeString(k.slice(1, -1));
+		else if (!/^[a-zA-Z_]\w*$/.test(k)) invalidReply();
+		if (k == '__proto__' || k == 'constructor' || k == 'prototype') invalidReply();
+		return k;
+	}
+
+	function value(depth) {
+		if (depth > 12) invalidReply();
+		var t = next();
+		if (t.charAt(0) == "'") return decodeString(t.slice(1, -1));
+		if (t == 'null') return null;
+		if (/^parseInt\(/.test(t)) t = t.slice(10, -2);
+		if (t == '[' || t == '{') {
+			var array = t == '[', end = array ? ']' : '}', result = array ? [] : Object.create(null);
+			while (token != end) {
+				if (array) result.push(value(depth + 1));
+				else {
+					var k = key();
+					expect(':');
+					result[k] = value(depth + 1);
+				}
+				if (token != ',') break;
+				next();
+			}
+			expect(end);
+			return result;
+		}
+		if (!t || !isFinite(t)) invalidReply();
+		return Number(t);
+	}
+
+	next();
+	while (token) {
+		if (token == 'var') next();
+		var name = key(), target = data, field = name;
+		if (!/^[a-zA-Z_]\w*$/.test(name)) invalidReply();
+		if ((required+' ').indexOf(':'+name+' ') < 0 && !(optional && optional.test(name))) {
+			/* asp_nvram() and isup.jsx also emit the build constants */
+			if (required.indexOf('o:nvram') < 0 || !/^(MAX_BRIDGE_ID|MAX_VLAN_ID|MAXWAN_NUM|MAX_PORT_ID|OVPN_CLIENT_COUNT|OVPN_SERVER_COUNT|WG_INTERFACE_COUNT|xifs)$/.test(name)) invalidReply();
+		}
+		if (token == '.') {
+			next();
+			field = key();
+			if (name != 'isup' && name != 'stats' && name != 'nvram') invalidReply();
+			if (!(name in data)) data[name] = Object.create(null);
+			target = data[name];
+			if (!target || typeof target != 'object' || Object.getPrototypeOf(target) !== null) invalidReply();
+		}
+		else if (token == '[') {
+			next();
+			field = next();
+			expect(']');
+			target = data[name];
+			if ((name != 'qrates_in' && name != 'qrates_out') || !Array.isArray(target) || !/^[1-9]\d?$/.test(field)) invalidReply();
+		}
+		expect('=');
+		if (field in target) invalidReply();
+		target[field] = value(0);
+		expect(';');
+	}
+	required.split(' ').forEach(function(k) {
+		var v = data[k.slice(2)];
+		if (k[0] == 'a' && !Array.isArray(v)) invalidReply();
+		if (k[0] == 's' && typeof v != 'string') invalidReply();
+		if (k[0] == 'o' && (!v || typeof v != 'object' || Array.isArray(v))) invalidReply();
+	});
+	return data;
+}
+
+function decodeArray(text, name) {
+	return decodeData(text, 'a:'+name)[name];
+}
+
 function XmlHttp() {
 	if ((!useAjax()) || ((this.xob = xmlHttpObj()) == null)) return null;
 	return this;
@@ -3157,7 +3279,7 @@ function searchOUI(n, i) {
 
 	xoboui = new XmlHttp();
 	xoboui.onCompleted = function(text, xml) {
-		eval(text);
+		cmdresult = decodeText(text);
 		displayOUI(i);
 	}
 	xoboui.onError = function(x) {
@@ -3410,16 +3532,66 @@ function insOvl() {
 }
 /* TOMATO64-END */
 
+function showNotice(msg) {
+	msg = msg.trim();
+	elem.setInnerHTML('notice_container', '<div id="notice" style="white-space:pre-line">'+escapeHTML(msg)+'<\/div><br style="clear:both">');
+	elem.display('notice_container', msg != '');
+}
+
+function checkReplyArray(row, count, type) {
+	if (!Array.isArray(row) || row.length != count) invalidReply();
+	for (var i = 0; i < count; ++i)
+		if (typeof row[i] != type) invalidReply();
+}
+
+function checkWanDns(rows) {
+	checkReplyArray(rows, MAXWAN_NUM, 'object');
+	for (var i = 0; i < rows.length; ++i) {
+		if (!Array.isArray(rows[i])) invalidReply();
+		checkReplyArray(rows[i], rows[i].length, 'string');
+	}
+}
+
+function refreshError(ref) {
+	if (!ref.invalid) console.warn('Invalid router response: '+ref.actionURL);
+	ref.invalid = true;
+}
+
 var up = new TomatoRefresh('isup.jsx', '', 5);
 up.refresh = function(text) {
-	isup = {};
 	try {
-		eval(text);
+		/* isup.jsx also runs as an initial script. Its two initializer
+		 * guards are unnecessary when reading into a fresh record */
+		var globals = /^(ddnsx(\d*_wanip|\d+_ip_get|_msg|_last)|etherstates|etherwans|jffs2|brcmnand|cifs[12])$/;
+		var data = decodeData(text.replace(/^if \(typeof (nvram|stats) === 'undefined' \|\| \1\.length == 0\) \1 = \{ \};/gm, ''), 'o:isup o:nvram o:stats a:ddnsx_msg a:ddnsx_last', globals);
+		if (typeof data.isup.dnsmasq != 'number') invalidReply();
+		checkWanDns(data.stats.dns);
+		checkReplyArray(data.ddnsx_msg, typeof clients_num == 'number' ? clients_num : data.ddnsx_msg.length, 'string');
+		checkReplyArray(data.ddnsx_last, data.ddnsx_msg.length, 'string');
+		/* Service states also appear in generated button handlers. */
+		for (var key in data.isup)
+			if (typeof data.isup[key] != (/^(time|ntp|notice_(ip6?tables|jffs|cifs))$/.test(key) ? 'string' : 'number')) invalidReply();
+		isup = data.isup;
+		stats.dns = data.stats.dns;
+		for (key in data.nvram)
+			if (/^wan\d*_(dns|proto)$/.test(key)
+/* DNSCRYPT-BEGIN */
+			    || key == 'dnscrypt_proxy' || key == 'dnscrypt_priority'
+/* DNSCRYPT-END */
+/* STUBBY-BEGIN */
+			    || key == 'stubby_proxy' || key == 'stubby_priority'
+/* STUBBY-END */
+/* CTRLD-BEGIN */
+			    || key == 'ctrld_proxy' || key == 'ctrld_priority'
+/* CTRLD-END */
+			) nvram[key] = data.nvram[key];
+		for (var name in data)
+			if (globals.test(name)) window[name] = data[name];
 	}
 	catch (ex) {
-		//alert('ex='+ex);
-		isup = {};
+		return refreshError(this);
 	}
+	this.invalid = false;
 	if (typeof show === 'function') show();
 }
 

@@ -55,7 +55,7 @@ ref.refresh = function(text) {
 	++updating;
 	try {
 		iptmon = null;
-		eval(text);
+		iptmon = decodeData(text, 'o:iptmon').iptmon;
 
 		n = (new Date()).getTime();
 		if (this.timeExpect) {

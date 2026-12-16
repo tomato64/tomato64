@@ -123,7 +123,7 @@ ref.refresh = function(text) {
 
 	try {
 		ctdump = [];
-		eval(text);
+		ctdump = decodeArray(text, 'ctdump');
 		data = ctdump;
 	}
 	catch (ex) {

@@ -4,9 +4,6 @@
 
 //	<% jsdefaults(); %>
 
-if (typeof stats === 'undefined' || stats.length == 0) stats = { };
-stats.dns = [<% dns(); %>];
-
 isup = {};
 
 isup.notice_iptables = '<% notice("iptables"); %>';
@@ -28,3 +25,6 @@ isup.time = '<% time(); %>';
 isup.ntp = '<% ntp(); %>';
 
 //	<% psup("all"); %>
+
+if (typeof stats === 'undefined' || stats.length == 0) stats = { };
+stats.dns = [<% dns(); %>];

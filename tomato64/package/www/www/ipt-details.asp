@@ -72,7 +72,7 @@ ref.refresh = function(text) {
 	thistimestamp = new Date().getTime();
 
 	try {
-		eval(text);
+		iptraffic = decodeArray(text, 'iptraffic');
 	}
 	catch (ex) {
 		iptraffic = [];

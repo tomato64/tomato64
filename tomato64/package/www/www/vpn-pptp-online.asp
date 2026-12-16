@@ -98,7 +98,7 @@ REMOVE-END */
 var ref = new TomatoRefresh('update.cgi', 'exec=pptpd_userol', 0, 'pptpd_userol_refresh');
 
 ref.refresh = function(text) {
-	eval(text);
+	pptpd_online = decodeArray(text, 'pptpd_online');
 	dg.removeAllData();
 	dg.populate();
 	dg.resort();

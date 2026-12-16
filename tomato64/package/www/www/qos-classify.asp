@@ -32,8 +32,7 @@
 //      <% ndpi(); %>
 /* TOMATO64-END */
 function show() {
-	elem.setInnerHTML('notice_container', '<div id="notice">'+isup.notice_iptables.replace(/\n/g, '<br>')+'<\/div><br style="clear:both">');
-	elem.display('notice_container', isup.notice_iptables != '');
+	showNotice(isup.notice_iptables);
 }
 
 var abc = nvram.qos_classnames.split(' ');

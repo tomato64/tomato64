@@ -220,54 +220,34 @@ function spin(x, which) {
 		cmd = null;
 }
 
-/* Borrowed from http://snipplr.com/view/14074/ */
-String.prototype.between = function(prefix, suffix) {
-	s = this;
-	var i = s.indexOf(prefix);
-	if (i >= 0)
-		s = s.substring(i+prefix.length);
-	else
-		return '';
-
-	if (suffix) {
-		i = s.indexOf(suffix);
-		if (i >= 0)
-			s = s.substring(0, i);
-		else
-			return '';
-	}
-
-	return s;
-}
-
-function displayKeys() {
-	E('_rsa_private_key').value = '-----BEGIN RSA PRIVATE KEY-----\n'+cmdresult.between('-----BEGIN RSA PRIVATE KEY-----\n','\n-----END RSA PRIVATE KEY-----')+'\n-----END RSA PRIVATE KEY-----';
-	E('_rsa_public_key').value = '-----BEGIN RSA PUBLIC KEY-----\n'+cmdresult.between('-----BEGIN RSA PUBLIC KEY-----\n','\n-----END RSA PUBLIC KEY-----')+'\n-----END RSA PUBLIC KEY-----';
-	E('_ed25519_private_key').value = '-----BEGIN ED25519 PRIVATE KEY-----\n'+cmdresult.between('-----BEGIN ED25519 PRIVATE KEY-----\n','\n-----END ED25519 PRIVATE KEY-----')+'\n-----END ED25519 PRIVATE KEY-----';
-	E('_ed25519_public_key').value = cmdresult.between('-----END ED25519 PRIVATE KEY-----\n','\n');
-
-	cmdresult = '';
-	spin(0, 'generateWait');
-	E('execb').disabled = 0;
-}
-
 function generateKeys() {
 	E('execb').disabled = 1;
 	spin(1, 'generateWait');
 
-	E('_rsa_private_key').value = '';
-	E('_rsa_public_key').value = '';
-	E('_ed25519_private_key').value = '';
-	E('_ed25519_public_key').value = '';
-
 	cmd = new XmlHttp();
-	cmd.onCompleted = function(text, xml) {
-		eval(text);
-		displayKeys();
+	cmd.onCompleted = function(text) {
+		var keys = decodeText(text);
+		function pem(type) {
+			var key = keys.match(new RegExp('-----BEGIN '+type+' KEY-----[\\r\\n]+[A-Za-z0-9+/=\\r\\n]+-----END '+type+' KEY-----'));
+			if (!key) invalidReply();
+			return key[0];
+		}
+		var rsa = pem('RSA PRIVATE'), pub = pem('RSA PUBLIC'), ed = pem('ED25519 PRIVATE');
+		var edpub = keys.match(/^Ed25519PublicKey = [A-Za-z0-9+/_=-]+$/m);
+		if (!edpub) invalidReply();
+		E('_rsa_private_key').value = rsa;
+		E('_rsa_public_key').value = pub;
+		E('_ed25519_private_key').value = ed;
+		E('_ed25519_public_key').value = edpub[0];
+		finishKeys();
 	}
-	cmd.onError = function(x) {
-		cmdresult = 'ERROR: '+x;
-		displayKeys();
+	function finishKeys() {
+		spin(0, 'generateWait');
+		E('execb').disabled = 0;
+	}
+	cmd.onError = function() {
+		finishKeys();
+		alert('Failed to generate Tinc keys.');
 	}
 
 	var c = '/bin/rm -rf /etc/keys \n\
@@ -303,7 +283,7 @@ function updateStatus(type) {
 
 	cmd = new XmlHttp();
 	cmd.onCompleted = function(text, xml) {
-		eval(text);
+		cmdresult = decodeText(text);
 		displayStatus();
 	}
 	cmd.onError = function(x) {
@@ -339,7 +319,7 @@ function updateNodes() {
 	if (isup.tincd) {
 		cmd = new XmlHttp();
 		cmd.onCompleted = function(text, xml) {
-			eval(text);
+			cmdresult = decodeText(text);
 			displayNodes();
 		}
 		cmd.onError = function(x) {

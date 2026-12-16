@@ -92,8 +92,7 @@ function refreshChannels(uidx) {
 		try {
 			var e, i, buf, val;
 
-			var wl_channels = [];
-			eval(text);
+			var wl_channels = decodeArray(text, 'wl_channels');
 
 			ghz[uidx] = [];
 			max_channel[uidx] = 0;
@@ -318,8 +317,7 @@ function startWirelessScan(u, button, spinner, completed, showScanning, hideScan
 		var error = '', changed = null;
 		if (!task.cancelled) {
 			try {
-				var wlscandata = [];
-				eval(text);
+				var wlscandata = decodeArray(text, 'wlscandata');
 				if (wlscandata.length && wlscandata[0][0] === null) throw new Error(wlscandata[0][1]);
 				changed = completed(wlscandata);
 			}

@@ -50,7 +50,7 @@ function umountHost(a, host) {
 	a.innerHTML = 'Please wait...';
 
 	xob.onCompleted = function(text, xml) {
-		eval(text);
+		var usb = decodeArray(text, 'usb');
 		if (usb.length == 1) {
 			if (usb[0] != 0)
 				ferror.set(a, 'The device is busy. Please make sure no applications are using it, and try again.', 0);
@@ -79,7 +79,7 @@ function mountHost(a, host) {
 	a.innerHTML = 'Please wait...';
 
 	xob.onCompleted = function(text, xml) {
-		eval(text);
+		var usb = decodeArray(text, 'usb');
 		if (usb.length == 1) {
 			if (usb[0] == 0)
 				ferror.set(a, 'Failed to mount. Verify the device is plugged in, and try again.', 0);
@@ -100,7 +100,7 @@ var ref = new TomatoRefresh('update.cgi', 'exec=usbdevices', 5);
 
 ref.refresh = function(text) {
 	try {
-		eval(text);
+		usbdev = decodeArray(text, 'usbdev');
 	}
 	catch (ex) {
 		return;
