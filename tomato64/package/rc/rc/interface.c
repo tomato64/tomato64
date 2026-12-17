@@ -380,7 +380,8 @@ void start_vlan(void)
 			continue;
 #endif /* TOMATO64 */
 #ifdef TOMATO64
-		if (!(hwnames = nvram_get(nvvar_name)))
+		/* strsep() writes into its input: split a copy, not nvram_get()'s cached buffer */
+		if (!(hwnames = nvram_get(nvvar_name)) || !(hwnames = strdup(hwnames)))
 			continue;
 		p = hwnames;
 		while ((hwname = strsep(&p, " ")) != NULL) {
@@ -460,6 +461,7 @@ void start_vlan(void)
 #endif /* TOMATO64 */
 #ifdef TOMATO64
 		}
+		free(hwnames);
 #endif /* TOMATO64 */
 	}
 
