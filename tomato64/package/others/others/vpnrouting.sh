@@ -121,6 +121,7 @@ startRouting() {
 
 	$LOGI "starting routing policy for openvpn-$SERVICE - Interface $IFACE - Table $FWMARK - Mode $VPN_REDIR"
 
+# TOMATO64-REMOVE-BEGIN
 	# strict - copy routes from main routing table only for this interface
 	[ "$VPN_REDIR" -eq 3 ] && \
 		ip route show table main dev $IFACE | grep -Ev 'proto (mdu|mwwatchdog|98|99)([[:space:]]|$)' | while read ROUTE; do
@@ -132,6 +133,25 @@ startRouting() {
 		ip route show table main | grep -Ev 'wg0|wg1|wg2|tun11|tun12|tun13|^default |^0.0.0.0/1 |^128.0.0.0/1 |proto (mdu|mwwatchdog|98|99)([[:space:]]|$)' | while read ROUTE; do
 			ip route add table $FWMARK $ROUTE
 		done
+# TOMATO64-REMOVE-END
+# TOMATO64-BEGIN
+	# "ip route show" prints status flags (e.g. "linkdown" on an idle docker0)
+	# that "ip route add" rejects, so the route would be skipped: drop them.
+	# Applied twice because adjacent flags share the separating blank.
+	RTFLAGS="s/[[:space:]](linkdown|dead|pervasive|offload|trap|notify|unresolved|rt_offload|rt_trap|rt_offload_failed)([[:space:]]|\$)/ /g"
+
+	# strict - copy routes from main routing table only for this interface
+	[ "$VPN_REDIR" -eq 3 ] && \
+		ip route show table main dev $IFACE | grep -Ev 'proto (mdu|mwwatchdog|98|99)([[:space:]]|$)' | sed -E -e "$RTFLAGS" -e "$RTFLAGS" | while read ROUTE; do
+			ip route add table $FWMARK $ROUTE dev $IFACE
+		done
+
+	# standard - copy routes from main routing table (exclude vpns and all unneeded routes)
+	[ "$VPN_REDIR" -eq 2 ] && \
+		ip route show table main | grep -Ev 'wg0|wg1|wg2|tun11|tun12|tun13|^default |^0.0.0.0/1 |^128.0.0.0/1 |proto (mdu|mwwatchdog|98|99)([[:space:]]|$)' | sed -E -e "$RTFLAGS" -e "$RTFLAGS" | while read ROUTE; do
+			ip route add table $FWMARK $ROUTE
+		done
+# TOMATO64-END
 
 	# test for presence of vpn gateway override in main routing table
 	if ip route | grep -q "^0\.0\.0\.0/1 .*$(env_get dev)"; then

@@ -207,6 +207,11 @@ ifneq ($(TCONFIG_BCMARM),y)
 else
 	sed -i $(INSTALLDIR)/usr/sbin/vpnrouting.sh -e "/BCMARMNO-BEGIN/,/BCMARMNO-END/d"
 endif
+ifeq ($(TCONFIG_TOMATO64),y)
+	sed -i $(INSTALLDIR)/usr/sbin/vpnrouting.sh -e "/TOMATO64-REMOVE-BEGIN/,/TOMATO64-REMOVE-END/d"
+else
+	sed -i $(INSTALLDIR)/usr/sbin/vpnrouting.sh -e "/TOMATO64-BEGIN/,/TOMATO64-END/d"
+endif #TOMATO64
 endif
 
 ifeq ($(TCONFIG_TOMATO64),y)

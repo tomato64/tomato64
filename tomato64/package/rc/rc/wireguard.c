@@ -1462,6 +1462,51 @@ static int wg_route_has_dev(const char *route, const char *iface)
 	return 0;
 }
 
+#ifdef TOMATO64
+/*
+ * "ip route show" prints status flags (e.g. "linkdown" on a bridge with no
+ * port up, such as an idle docker0) that "ip route replace" rejects as
+ * garbage. One such route failed the routing script and rolled the tunnel
+ * back. Drop them in place; the kernel sets them again by itself.
+ */
+static void wg_strip_route_flags(char *line)
+{
+	static const char *const flags[] = {
+		"dead", "linkdown", "pervasive", "offload", "trap", "notify",
+		"unresolved", "rt_offload", "rt_trap", "rt_offload_failed", NULL
+	};
+	char *src = line, *dst = line;
+	size_t len;
+	int i;
+
+	while (*src) {
+		if ((*src == ' ') || (*src == '\t')) {
+			*dst++ = *src++;
+			continue;
+		}
+
+		len = strcspn(src, " \t");
+
+		for (i = 0; flags[i] != NULL; i++) {
+			if ((strlen(flags[i]) == len) && (strncmp(src, flags[i], len) == 0))
+				break;
+		}
+
+		if (flags[i] == NULL) {
+			memmove(dst, src, len);
+			dst += len;
+		}
+		src += len;
+	}
+
+	/* trailing blanks left by a dropped flag */
+	while ((dst > line) && ((dst[-1] == ' ') || (dst[-1] == '\t')))
+		dst--;
+
+	*dst = '\0';
+}
+#endif /* TOMATO64 */
+
 static void wg_process_routes(const int unit, FILE *fp, const char *iface, int strict, wg_route_cb_t cb)
 {
 	char line[BUF_SIZE];
@@ -1476,6 +1521,9 @@ static void wg_process_routes(const int unit, FILE *fp, const char *iface, int s
 
 	while (fgets(line, BUF_SIZE, fp)) {
 		line[strcspn(line, "\n")] = '\0';
+#ifdef TOMATO64
+		wg_strip_route_flags(line);
+#endif /* TOMATO64 */
 
 		if (!line[0])
 			continue;
