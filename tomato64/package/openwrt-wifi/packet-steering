@@ -13,6 +13,10 @@ if [ "$packet_steering" != "0" ]; then
 	fi
 
 	[ "${steering_flows:-0}" -gt 0 ] && opts="-l $steering_flows"
+
+	# Advanced > Bonding: one CPU per ethernet NAPI thread, receive
+	# steering on the rest (software bonds forward everything on the CPU)
+	[ "$(NG bond_steering)" = "1" ] && opts="$opts -s"
 fi
 
 # Platform-specific IRQ affinity, applied whatever the steering setting
@@ -24,6 +28,23 @@ if [ -e /usr/libexec/platform/packet-steering.sh ]; then
 	/usr/libexec/platform/packet-steering.sh "$packet_steering"
 else
 	/usr/libexec/network/packet-steering.uc $opts "$packet_steering"
+fi
+
+# Advanced > Bonding: at multi-gigabit CPU forwarding rates the 4 MiB
+# fq_codel memory limit drops in batches before CoDel ever acts; give every
+# leaf on the DSA conduits 32 MiB. Only when the option is on.
+if [ "$packet_steering" != "0" ] && [ "$(NG bond_steering)" = "1" ]; then
+	for dev in /sys/class/net/*/dsa; do
+		[ -d "$dev" ] || continue
+		dev="${dev%/dsa}"; dev="${dev##*/}"
+		tc qdisc replace dev "$dev" root handle 1: mq 2>/dev/null || continue
+		n=$(ls -d /sys/class/net/$dev/queues/tx-* 2>/dev/null | wc -l)
+		i=1
+		while [ $i -le $n ]; do
+			tc qdisc replace dev "$dev" parent 1:$(printf %x $i) fq_codel memory_limit 32Mb
+			i=$((i+1))
+		done
+	done
 fi
 
 # Platform-specific adjustments on top of the steering above

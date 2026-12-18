@@ -2402,6 +2402,44 @@ struct nvram_tuple router_defaults[] = {
 	{ "packet_steering",		"1"				},	/* enabled, same as OpenWrt's default */
 	{ "steering_flows",		"0"				},
 	{ "steering_flows_custom",	"0"				},
+#ifdef TOMATO64_HAS_BONDING
+	/* Advanced > Bonding. bond_list: one record per bond (bond0, bond1, ...),
+	 * records split by '>', fields by '<':
+	 *   ports<mode<hash<lacp_rate<miimon<min_links<primary
+	 * ports is a space-separated list of port ids (ethN); mode is 802.3ad,
+	 * balance-xor or active-backup; primary is a port id or empty.
+	 */
+	{ "bond_list",			""				},
+	{ "bond_steering",		"0"				},	/* 1 = tune packet steering for software bonds */
+	/* bond_portgroups: the ports that may be bonded, one group per switch or
+	 * stand-alone MAC (groups only order the Bonding page; a bond may span
+	 * them, in software). bond_hwxor: ports whose switch offloads static
+	 * (balance-xor) bonds, empty where none does. */
+#ifdef TOMATO64_BE14000
+	{ "bond_portgroups",		"0,2,3,4,5 6,7,8,9 1"		},	/* YT9224, MT7988 switch, 10G eth1 */
+	{ "bond_hwxor",			"0,2,3,4,5"			},
+#endif /* TOMATO64_BE14000 */
+#if defined(TOMATO64_X86_64) || defined(TOMATO64_ARMSR)
+	{ "bond_portgroups",		"0,1,2,3,4,5,6,7,8"		},	/* separate NICs; absent ones are hidden (nics) */
+	{ "bond_hwxor",			""				},
+#endif /* TOMATO64_X86_64 || TOMATO64_ARMSR */
+#ifdef TOMATO64_MT6000
+	{ "bond_portgroups",		"1,2,3,4,5 0"			},	/* MT7531 switch, WAN MAC */
+	{ "bond_hwxor",			""				},
+#endif /* TOMATO64_MT6000 */
+#ifdef TOMATO64_BPIR3
+	{ "bond_portgroups",		"2,3,4,5,6 0 1"			},	/* MT7531 switch, SFP1, SFP2 */
+	{ "bond_hwxor",			""				},
+#endif /* TOMATO64_BPIR3 */
+#ifdef TOMATO64_BE12PRO
+	{ "bond_portgroups",		"2,3,4 1 0"			},	/* switch, 2.5G LAN MAC, WAN MAC */
+	{ "bond_hwxor",			""				},
+#endif /* TOMATO64_BE12PRO */
+#if defined(TOMATO64_R5S) || defined(TOMATO64_R6S)
+	{ "bond_portgroups",		"0,1,2"				},	/* separate NICs */
+	{ "bond_hwxor",			""				},
+#endif /* TOMATO64_R5S || TOMATO64_R6S */
+#endif /* TOMATO64_HAS_BONDING */
 	{ "tty_login",			"1"				},
 
 	{ "port0_label",		""				},

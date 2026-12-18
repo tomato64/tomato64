@@ -388,6 +388,22 @@ void start_vlan(void)
 		if (!*hwname)
 			continue;
 #endif /* TOMATO64 */
+#ifdef TOMATO64
+		/* A bond (Advanced > Bonding) has no <hwname>macaddr of its own and
+		 * shares a member's MAC, so the lookup below would land on the
+		 * member. Use it by name. */
+		if (strncmp(hwname, "bond", 4) == 0) {
+			snprintf(nvvar_name, sizeof(nvvar_name), "vlan%dvid", i);
+			vid_map = nvram_get_int(nvvar_name);
+			if ((vid_map < 1) || (vid_map > 4094))
+				vid_map = i;
+			snprintf(vlan_id, sizeof(vlan_id), "%d", vid_map);
+			snprintf(iface_name, sizeof(iface_name), "%s.%s", hwname, vlan_id);
+			ifconfig(hwname, IFUP, 0, 0);
+			eval("ip", "link", "add", "link", hwname, "name", iface_name, "type", "vlan", "id", vlan_id, "ingress-qos-map", "0:0", "1:1", "2:2", "3:3", "4:4", "5:5", "6:6", "7:7");
+			continue;
+		}
+#endif /* TOMATO64 */
 		snprintf(nvvar_name, sizeof(nvvar_name), "%smacaddr", hwname);
 		if (!(hwaddr = nvram_get(nvvar_name)))
 			continue;

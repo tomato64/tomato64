@@ -34,6 +34,11 @@ On top of what upstream does for the YT9215:
   would have been refused the hardware bridge.
 - Count VLAN subinterfaces on an offloaded LAG device as subinterfaces of
   its members for the hardware-bridge rule.
+- Refuse a bond that has a member on another device (the MT7988 switch,
+  a stand-alone MAC). The bridge would count the whole bond in this
+  switch's forwarding domain and never flood this switch's traffic out of
+  the foreign members. Only members enslaved before this switch's ports
+  are visible at join time, so such ports must be enslaved first.
 
 Static FDB entries on the LAG device (lag_fdb_add) are not offloaded.
 Learned entries are, and are still left out of the FDB dump.
@@ -153,7 +158,7 @@ offloaded, 0% loss under load, both links carry traffic, failover works.
  		NL_SET_ERR_MSG_MOD(extack, "Unsupported YT9224 bridge port flags");
  		return -EOPNOTSUPP;
  	}
-@@ -5469,6 +5498,202 @@
+@@ -5469,6 +5498,220 @@
  	mutex_unlock(&priv->reg_lock);
  }
  
@@ -231,6 +236,8 @@ offloaded, 0% loss under load, both links carry traffic, failover works.
 +			 struct netlink_ext_ack *extack)
 +{
 +	struct yt921x_priv *priv = to_yt921x_priv(ds);
++	struct net_device *lower;
++	struct list_head *iter;
 +	bool unique_lag = true;
 +	unsigned int i;
 +	u32 hash, cur;
@@ -258,6 +265,22 @@ offloaded, 0% loss under load, both links carry traffic, failover works.
 +		NL_SET_ERR_MSG_MOD(extack,
 +				   "YT9224 can only offload a static (balance-xor) bond");
 +		return -EOPNOTSUPP;
++	}
++
++	/* All members must be ports of this switch. With a member on another
++	 * device (the other switch, a stand-alone MAC) the bridge would count
++	 * the whole bond in this switch's forwarding domain and never send
++	 * this switch's floods out of the other members, which go dark
++	 * whenever this switch's members are down. Members enslaved after
++	 * this port are not seen here, so add foreign ports to a bond first.
++	 */
++	netdev_for_each_lower_dev(lag.dev, lower, iter) {
++		if (!dsa_user_dev_check(lower) ||
++		    dsa_port_from_netdev(lower)->ds != ds) {
++			NL_SET_ERR_MSG_MOD(extack,
++					   "YT9224 can only offload a bond of its own ports");
++			return -EOPNOTSUPP;
++		}
 +	}
 +
 +	switch (info->hash_type) {
@@ -356,7 +379,7 @@ offloaded, 0% loss under load, both links carry traffic, failover works.
  static int
  yt922x_dsa_port_pre_bridge_flags(struct dsa_switch *ds, int port,
  				 struct switchdev_brport_flags flags,
-@@ -5584,6 +5809,9 @@
+@@ -5584,6 +5827,9 @@
  	.port_bridge_leave	= yt922x_dsa_port_bridge_leave,
  	.port_stp_state_set	= yt922x_dsa_port_stp_state_set,
  	.port_fast_age		= yt922x_dsa_port_fast_age,

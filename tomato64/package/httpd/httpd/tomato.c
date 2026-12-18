@@ -19,6 +19,9 @@
 #ifdef TOMATO64_HAS_MT7996APP
 #include "mt7996app.h"
 #endif /* TOMATO64_HAS_MT7996APP */
+#ifdef TOMATO64_HAS_BONDING
+#include "bonding.h"
+#endif /* TOMATO64_HAS_BONDING */
 #ifdef TCONFIG_DOCKER
 #include "docker_api.h"
 #endif /* TCONFIG_DOCKER */
@@ -237,6 +240,9 @@ const aspapi_t aspapi[] = {
 #ifdef TOMATO64
 	{ "cpufreq",			asp_cpufreq			},
 	{ "storage",			asp_storage			},
+#ifdef TOMATO64_HAS_BONDING
+	{ "bondstatus",			asp_bondstatus			},
+#endif /* TOMATO64_HAS_BONDING */
 #endif
 	{ NULL,				NULL				}
 };
@@ -2055,6 +2061,10 @@ static const nvset_t nvset_list[] = {
 	{"packet_steering",		V_RANGE(0, 2)			},
 	{"steering_flows",		V_NONE				},
 	{"steering_flows_custom",	V_RANGE(0, 99999)		},
+#ifdef TOMATO64_HAS_BONDING
+	{"bond_list",			V_LENGTH(0, 512)		},	/* Advanced > Bonding */
+	{"bond_steering",		V_01				},
+#endif /* TOMATO64_HAS_BONDING */
 
 	{ "port0_label",		V_LENGTH(0, 20)			},
 	{ "port1_label",		V_LENGTH(0, 20)			},

@@ -337,6 +337,10 @@ extern void stop_fan(void);
 /* bridger.c */
 extern void start_bridger(void);
 extern void stop_bridger(void);
+
+/* bonding.c */
+extern void start_bonding(void);
+extern void stop_bonding(void);
 #endif /* TOMATO64_HAS_BRIDGER */
 #ifdef TOMATO64_HAS_MT7996APP
 /* mt7996app.c */

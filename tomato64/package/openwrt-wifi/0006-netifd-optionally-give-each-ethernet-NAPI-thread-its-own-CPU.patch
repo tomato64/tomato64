@@ -1,0 +1,102 @@
+From: lancethepants <lancethepants@gmail.com>
+Subject: [PATCH] netifd: optionally give each ethernet NAPI thread its own CPU
+
+packet-steering.uc pins all NAPI threads of a device to one CPU unless
+the device has several receive queues. mtk_eth_soc has one receive queue
+but two threaded NAPIs (RX and TX completion), so on MediaTek boards both
+land on the same core, which then caps everything the CPU forwards: a
+GL-BE14000 with a software 802.3ad bond topped out at ~3 Gbit/s with that
+core at 99.8% and the others mostly idle.
+
+Add -s. With it, each NAPI thread of an ethernet device gets its own CPU,
+all of them are biased against further work, and the device's receive
+steering goes to every CPU not running its NAPI. WLAN devices keep their
+threads together. Without -s the output is unchanged.
+
+Tomato64 passes -s when Advanced > Bonding's packet steering option is
+on. Measured on a GL-BE14000 with 2x2.5G software LACP: 2.71/2.69 Gbit/s
+(TX/RX) before, 4.06/4.32 Gbit/s with -s and a larger fq_codel limit.
+---
+--- a/package/network/config/netifd/files/usr/libexec/network/packet-steering.uc
++++ b/package/network/config/netifd/files/usr/libexec/network/packet-steering.uc
+@@ -11,6 +11,7 @@
+ let cpus;
+ let all_cpus;
+ let local_flows = 0;
++let split_napi = false;
+ 
+ while (length(ARGV) > 0) {
+ 	let arg = shift(ARGV);
+@@ -30,6 +31,9 @@
+ 	case '-l':
+ 		local_flows = +shift(ARGV);
+ 		break;
++	case '-s':
++		split_napi = true;
++		break;
+ 	}
+ }
+ 
+@@ -57,8 +61,11 @@
+ 
+ function cpu_mask(cpu)
+ {
+-	let mask;
+-	if (cpu < 0)
++	let mask = 0;
++	if (type(cpu) == "array")
++		for (let c in cpu)
++			mask |= 1 << int(c);
++	else if (cpu < 0)
+ 		mask = (1 << length(cpus)) - 1;
+ 	else
+ 		mask = (1 << int(cpu));
+@@ -249,15 +256,36 @@
+ 		return assign_dev_queues_cpu(dev);
+ 
+ 	if (length(dev.tasks) > 0) {
+-		let cpu = dev.napi_cpu = get_next_cpu(napi_weight);
+-		for (let task in dev.tasks)
++		// With -s, an ethernet device with one receive queue but several
++		// NAPI threads (the separate RX and TX completion NAPIs of
++		// mtk_eth_soc) gets one CPU per thread instead of all on one,
++		// which otherwise caps CPU forwarding (software bonds, NAT
++		// without offload) at that CPU. WLAN devices keep theirs together.
++		let spread = split_napi && !length(dev.phy);
++		let cpu;
++		dev.napi_cpus = [];
++		for (let task in dev.tasks) {
++			if (cpu == null || spread) {
++				cpu = get_next_cpu(napi_weight, cpu);
++				push(dev.napi_cpus, cpu);
++			}
+ 			set_task_cpu(task, cpu);
++		}
++		dev.napi_cpu = dev.napi_cpus[0];
+ 	}
+ 
+ 	if (length(dev.netdev) > 0) {
+ 		let cpu;
++		let others = filter(fast_cpus,
++			(c) => index(dev.napi_cpus ?? [], c.id) < 0);
+ 		if (all_cpus)
+ 			cpu = -1;
++		else if (length(dev.napi_cpus) > 1 && length(others) > 0) {
++			// receive work goes to every CPU not running its NAPI
++			cpu = map(others, (c) => c.id);
++			for (let c in cpu)
++				cpu_add_weight(c, rx_weight / length(cpu));
++		}
+ 		else
+ 			cpu = get_next_cpu(rx_weight, dev.napi_cpu);
+ 		for (let netdev in dev.netdev)
+@@ -277,7 +305,8 @@
+ 	let dev = phys_devs[devname];
+ 	if (!length(dev.tasks) || dev.napi_cpu == null)
+ 		continue;
+-	cpu_add_weight(dev.napi_cpu, eth_bias);
++	for (let cpu in dev.napi_cpus)
++		cpu_add_weight(cpu, eth_bias);
+ }
+ 
+ // Assign WLAN devices

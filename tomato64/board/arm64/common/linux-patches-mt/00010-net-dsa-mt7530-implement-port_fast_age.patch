@@ -1,0 +1,68 @@
+From: Daniel Golle <daniel@makrotopia.org>
+Subject: [PATCH] net: dsa: mt7530: implement port_fast_age
+
+Backport of Daniel Golle's "net: dsa: mt7530: implement port_fast_age"
+(net-next v4 7/8, July 2026), adapted to 6.12's register accessors.
+
+Without .port_fast_age, an address learned on a port while it was
+bridged stays in the switch FDB for the full ageing time (~300 s) after
+the port becomes standalone, e.g. when it is enslaved to a software
+bond. Unicast from the other bridged ports to that host then follows the
+stale entry to a port they are isolated from and is dropped until the
+entry ages out.
+
+Flush all non-static entries (ATC match mode 4). The switch has no
+non-static-and-per-port match, so the flush is global; other ports'
+entries are relearned at once.
+
+Link: https://lkml.iu.edu/2607.2/06010.html
+---
+--- a/drivers/net/dsa/mt7530.c
++++ b/drivers/net/dsa/mt7530.c
+@@ -297,6 +297,28 @@
+ 	return 0;
+ }
+ 
++static void mt7530_port_fast_age(struct dsa_switch *ds, int port)
++{
++	struct mt7530_priv *priv = ds->priv;
++	struct mt7530_dummy_poll p;
++	u32 val;
++	int ret;
++
++	mutex_lock(&priv->reg_mutex);
++
++	/* Flush all non-static MAC address entries */
++	val = ATC_BUSY | ATC_MAT_NON_STATIC_MAC | MT7530_FDB_FLUSH;
++	mt7530_write(priv, MT7530_ATC, val);
++
++	INIT_MT7530_DUMMY_POLL(&p, priv, MT7530_ATC);
++	ret = readx_poll_timeout(_mt7530_read, &p, val,
++				 !(val & ATC_BUSY), 20, 20000);
++	if (ret < 0)
++		dev_err(priv->dev, "fast age timeout\n");
++
++	mutex_unlock(&priv->reg_mutex);
++}
++
+ static void
+ mt7530_fdb_read(struct mt7530_priv *priv, struct mt7530_fdb *fdb)
+ {
+@@ -3168,6 +3190,7 @@
+ 	.port_bridge_flags	= mt7530_port_bridge_flags,
+ 	.port_bridge_join	= mt7530_port_bridge_join,
+ 	.port_bridge_leave	= mt7530_port_bridge_leave,
++	.port_fast_age		= mt7530_port_fast_age,
+ 	.port_fdb_add		= mt7530_port_fdb_add,
+ 	.port_fdb_del		= mt7530_port_fdb_del,
+ 	.port_fdb_dump		= mt7530_port_fdb_dump,
+--- a/drivers/net/dsa/mt7530.h
++++ b/drivers/net/dsa/mt7530.h
+@@ -155,6 +155,7 @@
+ #define  ATC_INVALID			BIT(12)
+ #define  ATC_MAT(x)			(((x) & 0xf) << 8)
+ #define  ATC_MAT_MACTAB			ATC_MAT(0)
++#define  ATC_MAT_NON_STATIC_MAC		ATC_MAT(4)
+ 
+ enum mt7530_fdb_cmd {
+ 	MT7530_FDB_READ	= 0,

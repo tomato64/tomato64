@@ -11233,6 +11233,9 @@ int init_main(int argc, char *argv[])
 			stop_arpbind();
 			stop_lan();
 			stop_vlan();
+#ifdef TOMATO64
+			stop_bonding();
+#endif /* TOMATO64 */
 
 			if ((state == SIGTERM) || /* REBOOT */
 			    (state == SIGQUIT)) { /* HALT */
@@ -11299,6 +11302,9 @@ int init_main(int argc, char *argv[])
 
 			create_passwd();
 			init_lan_hwaddr();
+#ifdef TOMATO64
+			start_bonding();
+#endif /* TOMATO64 */
 			start_vlan();
 			start_lan();
 			start_arpbind();

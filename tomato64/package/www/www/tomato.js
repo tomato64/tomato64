@@ -2797,6 +2797,11 @@ function navi() {
 			['Tor',				'tor.asp'],
 /* TOR-END */
 			['VLAN',			'vlan.asp'],
+/* TOMATO64-BEGIN */
+/* TOMATO64-BONDING-BEGIN */
+			['Bonding',		'bonding.asp'],
+/* TOMATO64-BONDING-END */
+/* TOMATO64-END */
 			['LAN Access',			'access.asp'],
 /* BCM53XX-BEGIN */
 			['Virtual Wireless',		'wlanvifs.asp'],
@@ -3935,4 +3940,179 @@ var PortNames = {
 		return custom || this.getHardwareLabel(port);
 	}
 };
+/* TOMATO64-END */
+
+/* TOMATO64-BEGIN */
+/* TOMATO64-BONDING-BEGIN */
+// -----------------------------------------------------------------------------
+// Link aggregation (Advanced > Bonding)
+// -----------------------------------------------------------------------------
+// bond_list holds one record per bond (bond0, bond1, ...), records split by
+// '>', fields by '<':  ports<mode<hash<lacp_rate<miimon<min_links<primary
+//
+// A bond stands in for its members in every derived interface list (the
+// lan*_ifnames, wan*_ifnameX and vlan*hwname values the VLAN page writes):
+// the lowest member's ethN / ethN.VID become bondK / bondK.VID and the other
+// members' names are dropped. That is only reversible because the members
+// must share one VLAN layout, which both pages check before saving.
+var Bonds = {
+	MAX: 4,
+	MODES: [['802.3ad','802.3ad (LACP)'],['balance-xor','Static (balance-xor)'],['active-backup','Active-backup (failover)']],
+	HASHES: [['layer2','Layer 2 (MAC)'],['layer2+3','Layer 2+3 (MAC + IP)'],['layer3+4','Layer 3+4 (IP + port)']],
+
+	parse: function(s) {
+		var out = [], recs = (s || '').split('>');
+		for (var i = 0; i < recs.length; ++i) {
+			if (recs[i] == '')
+				continue;
+			var f = recs[i].split('<'), ports = [], p = (f[0] || '').split(' ');
+			for (var j = 0; j < p.length; ++j)
+				if (p[j].match(/^\d+$/))
+					ports.push(parseInt(p[j], 10));
+			ports.sort(function(a, b) { return a - b; });
+			out.push({ ports: ports, mode: f[1] || '802.3ad', hash: f[2] || 'layer2+3', lacp: f[3] || 'fast',
+			           miimon: f[4] || '100', minlinks: f[5] || '0', primary: (f[6] || '') });
+		}
+		return out;
+	},
+
+	format: function(bonds) {
+		var r = [];
+		for (var i = 0; i < bonds.length; ++i) {
+			var b = bonds[i];
+			r.push([b.ports.join(' '), b.mode, b.hash, b.lacp, b.miimon, b.minlinks, b.primary].join('<'));
+		}
+		return r.join('>');
+	},
+
+	/* bond index a port belongs to, or -1 */
+	portBond: function(bonds, port) {
+		for (var i = 0; i < bonds.length; ++i)
+			if (bonds[i].ports.indexOf(port) >= 0)
+				return i;
+		return -1;
+	},
+
+	/* bondable ports, one group per switch or stand-alone MAC
+	 * ("0,2,3 6,7" -> [[0,2,3],[6,7]]); ports beyond nvram nics (NICs
+	 * that this machine doesn't have) are left out */
+	groups: function() {
+		var out = [], g = (nvram.bond_portgroups || '').split(' ');
+		var nics = parseInt(nvram.nics || '', 10);
+		for (var i = 0; i < g.length; ++i) {
+			if (g[i] == '')
+				continue;
+			var p = g[i].split(','), grp = [];
+			for (var j = 0; j < p.length; ++j)
+				if (p[j] != '' && !(nics > 0 && parseInt(p[j], 10) >= nics))
+					grp.push(parseInt(p[j], 10));
+			if (grp.length)
+				out.push(grp);
+		}
+		return out;
+	},
+
+	groupOf: function(port) {
+		var g = this.groups();
+		for (var i = 0; i < g.length; ++i)
+			if (g[i].indexOf(port) >= 0)
+				return i;
+		return -1;
+	},
+
+	/* forwarded in the switch: balance-xor, every member a hwxor port */
+	hwOffload: function(b) {
+		if (b.mode != 'balance-xor')
+			return 0;
+		var hw = (nvram.bond_hwxor || '').split(',');
+		for (var i = 0; i < b.ports.length; ++i)
+			if (hw.indexOf(b.ports[i].toString()) < 0)
+				return 0;
+		return 1;
+	},
+
+	_dedup: function(l) {
+		var out = [];
+		for (var i = 0; i < l.length; ++i)
+			if (l[i] != '' && out.indexOf(l[i]) < 0)
+				out.push(l[i]);
+		return out.join(' ');
+	},
+
+	/* ethN[.VID] of bond members -> bondK[.VID] */
+	collapse: function(s, bonds) {
+		var t = (s || '').split(' '), out = [];
+		for (var i = 0; i < t.length; ++i) {
+			var m = t[i].match(/^eth(\d+)(\.\d+)?$/), k;
+			if (m && (k = this.portBond(bonds, parseInt(m[1], 10))) >= 0) {
+				if (bonds[k].ports[0] == parseInt(m[1], 10))
+					out.push('bond'+k+(m[2] || ''));
+				continue;
+			}
+			out.push(t[i]);
+		}
+		return this._dedup(out);
+	},
+
+	/* bondK[.VID] -> every member's ethN[.VID] */
+	expand: function(s, bonds) {
+		var t = (s || '').split(' '), out = [];
+		for (var i = 0; i < t.length; ++i) {
+			var m = t[i].match(/^bond(\d+)(\.\d+)?$/);
+			if (m && bonds[parseInt(m[1], 10)]) {
+				var b = bonds[parseInt(m[1], 10)];
+				for (var j = 0; j < b.ports.length; ++j)
+					out.push('eth'+b.ports[j]+(m[2] || ''));
+				continue;
+			}
+			out.push(t[i]);
+		}
+		return this._dedup(out);
+	},
+
+	/* the nvram variables holding derived interface names */
+	ifnameVars: function() {
+		var v = [], i;
+		for (i = 0; i <= MAX_BRIDGE_ID; ++i)
+			v.push('lan'+(i ? i : '')+'_ifnames');
+		for (i = 0; i < MAXWAN_NUM; ++i)
+			v.push('wan'+((i > 0) ? (i + 1) : '')+'_ifnameX');
+		for (i = 0; i <= MAX_VLAN_ID; ++i)
+			v.push('vlan'+i+'hwname');
+		return v;
+	},
+
+	/* port -> 'u'ntagged / 't'agged / '' for one vlanNports value */
+	_vlanMembership: function(ports, port) {
+		var t = (ports || '').split(' ');
+		for (var i = 0; i < t.length; ++i) {
+			var m = t[i].match(/^(\d+)(t?)\*?$/);
+			if (m && parseInt(m[1], 10) == port)
+				return m[2] ? 't' : 'u';
+		}
+		return '';
+	},
+
+	/* '' if every bond's members share one VLAN layout and stay off the WAN,
+	 * else a message. vlanPorts(i) returns vlan<i>ports; wanIfs is the list
+	 * of WAN interface names (members' ethN form). */
+	checkLayout: function(bonds, vlanPorts, wanIfs) {
+		for (var k = 0; k < bonds.length; ++k) {
+			var b = bonds[k], names = [];
+			for (var j = 0; j < b.ports.length; ++j)
+				names.push(PortNames.getHardwareLabel(b.ports[j]));
+			for (var j = 0; j < b.ports.length; ++j)
+				if ((' '+wanIfs.join(' ')+' ').match(new RegExp(' eth'+b.ports[j]+'(\\.\\d+)? ')))
+					return 'bond'+k+': '+names[j]+' carries a WAN; bonds are for LAN ports only.';
+			for (var i = 0; i <= MAX_VLAN_ID; ++i) {
+				var v = vlanPorts(i), first = this._vlanMembership(v, b.ports[0]);
+				for (var j = 1; j < b.ports.length; ++j)
+					if (this._vlanMembership(v, b.ports[j]) != first)
+						return 'bond'+k+': ports '+names.join(', ')+' must be in the same VLANs, tagged the same way (Advanced: VLAN).';
+			}
+		}
+		return '';
+	}
+};
+/* TOMATO64-BONDING-END */
 /* TOMATO64-END */

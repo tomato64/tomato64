@@ -26,6 +26,10 @@ ifeq ($(PLATFORM_HAS_MT7996APP),y)
 ALL_CPPFLAGS += -DTOMATO64_HAS_MT7996APP
 endif
 
+ifeq ($(PLATFORM_HAS_BONDING),y)
+ALL_CPPFLAGS += -DTOMATO64_HAS_BONDING
+endif
+
 ifeq ($(PLATFORM_HAS_UBI_SYSUPGRADE),y)
 ALL_CPPFLAGS += -DTOMATO64_HAS_UBI_SYSUPGRADE
 endif
@@ -123,6 +127,11 @@ endif
 # Tools > Wireless Monitor: proxy to the mt7996app dashboard
 ifeq ($(PLATFORM_HAS_MT7996APP),y)
 OBJS += mt7996app.o
+endif
+
+# Advanced > Bonding: live bond state
+ifeq ($(PLATFORM_HAS_BONDING),y)
+OBJS += bonding.o
 endif
 
 # Administration > Docker: page data and stack actions

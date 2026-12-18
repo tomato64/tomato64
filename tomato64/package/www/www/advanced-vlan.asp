@@ -14,6 +14,13 @@
 <title>[<% ident(); %>] Advanced: VLAN</title>
 <link rel="stylesheet" type="text/css" href="tomato.css?r=@GIT_HASH@">
 <% css(); %>
+/* TOMATO64-BEGIN */
+/* TOMATO64-BONDING-BEGIN */
+<style>
+#vlan-grid select.bond-linked { outline: 2px solid #f39c12; outline-offset: 1px; }
+</style>
+/* TOMATO64-BONDING-END */
+/* TOMATO64-END */
 <script src="isup.jsx?_http_id=<% nv(http_id); %>"></script>
 <script src="tomato.js?r=@GIT_HASH@"></script>
 <script src="wireless.jsx?_http_id=<% nv(http_id); %>"></script>
@@ -34,10 +41,15 @@ wl_ifaces=[];
 /* TOMATO64-SKIP-END */
 /* TOMATO64-BEGIN */
 
-//	<% nvram ("t_model_name,nics,vlan0ports,vlan1ports,vlan2ports,vlan3ports,vlan4ports,vlan5ports,vlan6ports,vlan7ports,vlan8ports,vlan9ports,vlan10ports,vlan11ports,vlan12ports,vlan13ports,vlan14ports,vlan15ports,vlan0hwname,vlan1hwname,vlan2hwname,vlan3hwname,vlan4hwname,vlan5hwname,vlan6hwname,vlan7hwname,vlan8hwname,vlan9hwname,vlan10hwname,vlan11hwname,vlan12hwname,vlan13hwname,vlan14hwname,vlan15hwname,wan_ifnameX,wan_ifnameX_vlan,manual_boot_nv,boardtype,boardflags,lan_ifname,lan_ifnames,lan_ifnames_vlan,vlan0vid,vlan1vid,vlan2vid,vlan3vid,vlan4vid,vlan5vid,vlan6vid,vlan7vid,vlan8vid,vlan9vid,vlan10vid,vlan11vid,vlan12vid,vlan13vid,vlan14vid,vlan15vid,model,wl_ssid,wl_radio,wl_net_mode,wl_nband");%>
+//	<% nvram ("t_model_name,nics,vlan0ports,vlan1ports,vlan2ports,vlan3ports,vlan4ports,vlan5ports,vlan6ports,vlan7ports,vlan8ports,vlan9ports,vlan10ports,vlan11ports,vlan12ports,vlan13ports,vlan14ports,vlan15ports,vlan0hwname,vlan1hwname,vlan2hwname,vlan3hwname,vlan4hwname,vlan5hwname,vlan6hwname,vlan7hwname,vlan8hwname,vlan9hwname,vlan10hwname,vlan11hwname,vlan12hwname,vlan13hwname,vlan14hwname,vlan15hwname,wan_ifnameX,wan_ifnameX_vlan,manual_boot_nv,boardtype,boardflags,lan_ifname,lan_ifnames,lan_ifnames_vlan,bond_list,bond_portgroups,vlan0vid,vlan1vid,vlan2vid,vlan3vid,vlan4vid,vlan5vid,vlan6vid,vlan7vid,vlan8vid,vlan9vid,vlan10vid,vlan11vid,vlan12vid,vlan13vid,vlan14vid,vlan15vid,model,wl_ssid,wl_radio,wl_net_mode,wl_nband");%>
 /* TOMATO64-END */
 
 var cprefix = 'advanced_vlan';
+/* TOMATO64-BEGIN */
+/* TOMATO64-BONDING-BEGIN */
+var vlanBonds = Bonds.parse(nvram.bond_list);
+/* TOMATO64-BONDING-END */
+/* TOMATO64-END */
 var port_vlan_supported = 0;
 /* MIPSR2P-NO-BEGIN */
 var trunk_vlan_supported = 0; /* Disable on all routers */
@@ -559,6 +571,10 @@ if (port_vlan_supported) {
 		var headers = ['VLAN', 'VID'];
 		for (var i = 0; i <= MAX_PORT_ID; i++) {
 			var label = (typeof PortNames !== 'undefined' && PortNames.getVlanLabel) ? PortNames.getVlanLabel(i) : i.toString();
+/* TOMATO64-BONDING-BEGIN */
+			if (Bonds.portBond(vlanBonds, i) >= 0)
+				label += '<br><small>bond'+Bonds.portBond(vlanBonds, i)+'<\/small>';
+/* TOMATO64-BONDING-END */
 			headers.push('<div id="vport_'+i+'"><img src="eth_off.gif" id="eth_off_'+(i+1)+'" alt=""><\/div>'+label);
 		}
 		headers.push('Native<br>VLAN', 'Bridge');
@@ -835,6 +851,81 @@ REMOVE-END */
 
 		return valid;
 	}
+
+/* TOMATO64-BEGIN */
+/* TOMATO64-BONDING-BEGIN */
+	/* Bond members must share one VLAN layout, so the editor keeps their
+	 * cells in lockstep: picking a value in one member's dropdown sets it on
+	 * every member, and the linked dropdowns are highlighted together while
+	 * one has focus or the pointer. */
+	vlg.bondPeers = function(row, el) {
+		var f = fields.getAll(row);
+		for (var i = 0; i <= MAX_PORT_ID; ++i) {
+			if (f[portCol(i)] != el)
+				continue;
+			var b = Bonds.portBond(vlanBonds, i), peers = [];
+			if (b < 0)
+				return peers;
+			for (var j = 0; j < vlanBonds[b].ports.length; ++j) {
+				var p = vlanBonds[b].ports[j];
+				if (p <= MAX_PORT_ID && f[portCol(p)])
+					peers.push(f[portCol(p)]);
+			}
+			return peers;
+		}
+		return [];
+	}
+
+	vlg.bondSync = function(row, el) {
+		var peers = this.bondPeers(row, el);
+		for (var i = 0; i < peers.length; ++i)
+			if (peers[i] != el)
+				peers[i].value = el.value;
+	}
+
+	vlg.onChange = function(which, cell) {
+		var row = (which == 'new') ? this.newEditor : this.editor;
+		this.bondSync(row, cell);
+		return this.verifyFields(row, true);
+	}
+
+	vlg.bondCreateEditor = vlg.createEditor;
+	vlg.createEditor = function(which, rowIndex, source) {
+		var row = this.bondCreateEditor(which, rowIndex, source);
+		if (!vlanBonds.length)
+			return row;
+
+		var me = this, f = fields.getAll(row);
+		var mark = function(el, on) {
+			var peers = me.bondPeers(row, el);
+			if (peers.length < 2)
+				return;
+			if (!on) {
+				for (var i = 0; i < peers.length; ++i)
+					if (peers[i] == document.activeElement)
+						return;
+			}
+			for (var i = 0; i < peers.length; ++i) {
+				if (on)
+					peers[i].classList.add('bond-linked');
+				else
+					peers[i].classList.remove('bond-linked');
+			}
+		};
+		for (var i = 0; i <= MAX_PORT_ID; ++i) {
+			var el = f[portCol(i)];
+			if (!el || Bonds.portBond(vlanBonds, i) < 0)
+				continue;
+			el.addEventListener('input', function() { me.bondSync(row, this); });
+			el.addEventListener('focus', function() { mark(this, 1); });
+			el.addEventListener('mouseenter', function() { mark(this, 1); });
+			el.addEventListener('blur', function() { var t = this; setTimeout(function() { mark(t, 0); }, 0); });
+			el.addEventListener('mouseleave', function() { mark(this, 0); });
+		}
+		return row;
+	}
+/* TOMATO64-BONDING-END */
+/* TOMATO64-END */
 
 	vlg.dataToView = function(data) {
 		var pv = function(v) {
@@ -1243,6 +1334,25 @@ REMOVE-END */
 	}
 	alert(debugLan.join('\n'));
 REMOVE-END */
+
+/* TOMATO64-BEGIN */
+/* TOMATO64-BONDING-BEGIN */
+	/* Advanced > Bonding: a bond stands in for its ports, which must share
+	 * one VLAN layout; write bondN[.VID] in place of their ethN[.VID] */
+	if (vlanBonds.length) {
+		var bvars = Bonds.ifnameVars(), bwan = [];
+		for (i = 0; i < MAXWAN_NUM; ++i)
+			bwan = bwan.concat(fom[wanPrefix(i)+'_ifnameX'].value.split(' '));
+		var berr = Bonds.checkLayout(vlanBonds, function(n) { return fom['vlan'+n+'ports'].value; }, bwan);
+		if (berr) {
+			alert(berr+'\n\nChange the VLANs, or the bond (Advanced: Bonding).');
+			return;
+		}
+		for (i = 0; i < bvars.length; ++i)
+			fom[bvars[i]].value = Bonds.collapse(fom[bvars[i]].value, vlanBonds);
+	}
+/* TOMATO64-BONDING-END */
+/* TOMATO64-END */
 
 	/* Prevent vlan reset to default at init */
 	fom['manual_boot_nv'].value = 1;

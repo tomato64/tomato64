@@ -848,6 +848,14 @@ else
 	rm -f $(INSTALLDIR)/www/tools-wmonitor.asp
 endif
 
+# Advanced > Bonding: only on boards that declare bondable ports (PLATFORM_HAS_BONDING).
+ifeq ($(PLATFORM_HAS_BONDING),y)
+else
+	rm -f $(INSTALLDIR)/www/advanced-bonding.asp
+	sed -i $(INSTALLDIR)/www/tomato.js -e "/TOMATO64-BONDING-BEGIN/,/TOMATO64-BONDING-END/d"
+	sed -i $(INSTALLDIR)/www/advanced-vlan.asp -e "/TOMATO64-BONDING-BEGIN/,/TOMATO64-BONDING-END/d"
+endif
+
 # Wireless Ethernet Dispatch: only on MediaTek SoCs with the WED block and a WiFi
 # driver that uses it (PLATFORM_HAS_WED). The MT7987 (GL-MT3600BE) has a WED
 # block, but neither the kernel's mtk_wed nor mt76 supports it there yet, so it
@@ -1049,6 +1057,7 @@ endif
 		-e "/TOMATO64-FAN-BEGIN/d"	-e "/TOMATO64-FAN-END/d" \
 		-e "/TOMATO64-WED-BEGIN/d"		-e "/TOMATO64-WED-END/d" \
 		-e "/TOMATO64-BRIDGER-BEGIN/d"	-e "/TOMATO64-BRIDGER-END/d" \
+		-e "/TOMATO64-BONDING-BEGIN/d"	-e "/TOMATO64-BONDING-END/d" \
 		-e "/TOMATO64-MT7996APP-BEGIN/d"	-e "/TOMATO64-MT7996APP-END/d" \
 		-e "/TOMATO64-BE14000-NO-BEGIN/d"	-e "/TOMATO64-BE14000-NO-END/d" \
 		-e "/TOMATO64-BE14000-BEGIN/d"		-e "/TOMATO64-BE14000-END/d" \
