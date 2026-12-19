@@ -180,8 +180,10 @@ switch (nvram['t_model_name']) {
 	case 'Cisco Linksys EA6400':
 	case 'Cisco Linksys EA6500v2':
 	case 'Cisco Linksys EA6700':
+/* TOMATO64-SKIP-BEGIN */
 	case 'Netgear R7900':
 	case 'Netgear R8000':
+/* TOMATO64-SKIP-END */
 		COL_P0N = '4';
 		COL_P1N = '0';
 		COL_P2N = '1';
@@ -245,7 +247,7 @@ switch (nvram['t_model_name']) {
 	case 'Linksys EA9200':
 	case 'Netgear R7000':
 	case 'Netgear R7900':
-	case 'Netgear R8000 (BCM4709)':
+	case 'Netgear R8000':
 	case 'TP-LINK Archer C9 V1':
 	case 'ASUS RT-AC3100':
 	case 'ASUS RT-AC5300':

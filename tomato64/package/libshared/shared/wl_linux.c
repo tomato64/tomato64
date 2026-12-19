@@ -69,7 +69,21 @@ typedef u_int8_t u8;
 int wl_ioctl(char *name, int cmd, void *buf, int len)
 {
 	struct ifreq ifr;
+#ifndef TOMATO64
 	wl_ioctl_t ioc;
+#else
+	/*
+	 * dhd.ko (R8000/R7900) reads a 28-byte dhd_ioctl_t, one word past
+	 * wl_ioctl_t, and routes on that word (->driver: DHD_IOCTL_MAGIC =
+	 * the host driver, anything else = the dongle). Keep it zero rather
+	 * than stack garbage. wl.ko reads only the 24 bytes.
+	 */
+	struct {
+		wl_ioctl_t ioc;
+		uint32 driver;
+	} dioc = { .driver = 0 };
+#define ioc dioc.ioc
+#endif /* TOMATO64 */
 	int ret = 0;
 	int s;
 #ifdef TCONFIG_BCMARM
@@ -117,6 +131,9 @@ int wl_ioctl(char *name, int cmd, void *buf, int len)
 	/* cleanup */
 	close(s);
 	return ret;
+#ifdef TOMATO64
+#undef ioc
+#endif /* TOMATO64 */
 }
 
 // xref: wl.c:wl_probe()

@@ -13,5 +13,10 @@ config BR2_PACKAGE_BROADCOM_WL
 	  userspace side the driver needs: wlconf (radio configuration through
 	  the driver's private ioctls), eapd and nas (WPA), and wldiag.
 
+	  Also builds dhd.ko for the Netgear R8000/R7900, whose BCM43602
+	  radios run Broadcom's full-dongle firmware: FreshTomato's prebuilt
+	  dhd.o (DHD 1.194.33, firmware 7.10.274.33 built in) on the same
+	  shadow layer.
+
 	  These radios have no open-source driver: b43's AC-PHY support is
 	  "depends on BROKEN" and brcmfmac only handles fullmac parts.

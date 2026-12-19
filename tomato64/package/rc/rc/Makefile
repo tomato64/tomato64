@@ -123,6 +123,7 @@ OBJS += mt7996app.o
 
 ifeq ($(PLATFORM_BCM53XX),y)
 OBJS += wnas.o
+OBJS += bcm53xx_board.o
 endif
 
 ifeq ($(TCONFIG_CTRLD),y)

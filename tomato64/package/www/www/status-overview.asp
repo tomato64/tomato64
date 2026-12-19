@@ -302,10 +302,12 @@ ref.refresh = function(text) {
 /* TOMATO64-BEGIN */
 		/* status-data.jsx also sends wl_info, which formatStats() reads by the same index as wlstats */
 		var data = decodeData(text, 'o:nvram o:nvstat o:sysinfo a:wlstats o:stats o:etherstates o:anonupdate', /^(etherwans|wl_info)$/);
+/* BCM53XX-NO-BEGIN */
 		if (data.wl_info) {
 			if (!Array.isArray(data.wl_info) || data.wl_info.length < wl_ifaces.length) invalidReply();
 			wl_info = data.wl_info;
 		}
+/* BCM53XX-NO-END */
 /* TOMATO64-END */
 		if (data.wlstats.length < wl_ifaces.length) invalidReply();
 		checkWanDns(data.stats.dns);

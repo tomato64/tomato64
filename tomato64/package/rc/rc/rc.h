@@ -463,6 +463,14 @@ extern void remove_storage_main(int shutdn);
 #define remove_storage_main(args...) do { } while(0)
 #endif /* TCONFIG_USB */
 
+/* bcm53xx_board.c */
+#ifdef TOMATO64_BCM53XX
+extern int bcm53xx_board_dhd(void);
+extern void bcm53xx_load_wl(void);
+extern void bcm53xx_unload_wl(void);
+extern void bcm53xx_board_defaults(void);
+#endif /* TOMATO64_BCM53XX */
+
 /* wnas.c */
 #if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
 extern int wds_enable(void);

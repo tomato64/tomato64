@@ -10426,8 +10426,14 @@ static int init_nvram(void)
 		FILE *f = fopen("/proc/device-tree/model", "r");
 		if (f) {
 			char dtmodel[128] = {0};
-			if (fgets(dtmodel, sizeof(dtmodel), f))
+			if (fgets(dtmodel, sizeof(dtmodel), f)) {
+				/* The R8000's DTS model is "Netgear R8000 (BCM4709)", unlike the
+				 * R7000's plain "Netgear R7000"; drop the SoC suffix. The VLAN
+				 * page matches on this name (advanced-vlan.asp). */
+				if (!strcmp(dtmodel, "Netgear R8000 (BCM4709)"))
+					dtmodel[strlen("Netgear R8000")] = '\0';
 				nvram_set("t_model_name", dtmodel);
+			}
 			else
 				nvram_set("t_model_name", "BCM53XX");
 			fclose(f);
@@ -10439,6 +10445,8 @@ static int init_nvram(void)
 	features |= SUP_80211N | SUP_80211AC;
 
 	nvram_set("wl_ifname", "wl0");	/* first entry of wl_ifnames */
+
+	bcm53xx_board_defaults(); /* per-board radios (R8000/R7900: three, dhd.ko) */
 #endif /* TOMATO64_BCM53XX */
 #endif /* TOMATO64 */
 #ifndef CONFIG_BCMWL6A

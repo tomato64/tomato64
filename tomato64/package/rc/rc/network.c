@@ -687,6 +687,9 @@ void unload_wl(void)
 #ifdef TCONFIG_DHDAP
 	modprobe_r("dhd");
 #else
+#ifdef TOMATO64_BCM53XX
+	bcm53xx_unload_wl();
+#endif /* TOMATO64_BCM53XX */
 	/* do not unload the wifi driver by default, it can cause problems for some router */
 	if (nvram_match("wl_unload_enable", "1")) {
 		modprobe_r("wl");
@@ -840,7 +843,7 @@ void load_wl(void)
 #ifndef TOMATO64_BCM53XX
 	modprobe("wl");
 #else
-	modprobe("wl", "intf_name=wl%d");
+	bcm53xx_load_wl(); /* wl.ko, or dhd.ko on the R8000/R7900 */
 #endif /* TOMATO64_BCM53XX */
 #endif /* TCONFIG_DHDAP */
 }
