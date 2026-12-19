@@ -1,0 +1,180 @@
+ARM: dts: BCM5301X: Add Netgear R6400 v1 with port 8 as sole CPU port
+
+Add Device Tree for Netgear R6400 v1 (BCM4708) with port 8 configured as
+the single CPU port for 802.1Q VLAN compatibility.
+--- a/arch/arm/boot/dts/broadcom/Makefile
++++ b/arch/arm/boot/dts/broadcom/Makefile
+@@ -56,6 +56,7 @@
+ 	bcm4708-luxul-xwc-1000.dtb \
+ 	bcm4708-netgear-r6250.dtb \
+ 	bcm4708-netgear-r6300-v2.dtb \
++	bcm4708-netgear-r6400.dtb \
+ 	bcm4708-smartrg-sr400ac.dtb \
+ 	bcm47081-asus-rt-n18u.dtb \
+ 	bcm47081-buffalo-wzr-600dhp2.dtb \
+--- /dev/null
++++ b/arch/arm/boot/dts/broadcom/bcm4708-netgear-r6400.dts
+@@ -0,0 +1,162 @@
++// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
++/*
++ * Broadcom BCM470X / BCM5301X ARM platform code.
++ * DTS for Netgear R6400 v1
++ */
++
++/dts-v1/;
++
++#include "bcm4708.dtsi"
++#include "bcm5301x-nand-cs0-bch8.dtsi"
++
++/ {
++	compatible = "netgear,r6400", "brcm,bcm4708";
++	model = "Netgear R6400";
++
++	chosen {
++		bootargs = "console=ttyS0,115200";
++	};
++
++	memory@0 {
++		device_type = "memory";
++		reg = <0x00000000 0x08000000>,
++		      <0x88000000 0x08000000>;
++	};
++
++	leds {
++		compatible = "gpio-leds";
++
++		led-power-white {
++			label = "bcm53xx:white:power";
++			gpios = <&chipcommon 1 GPIO_ACTIVE_LOW>;
++			linux,default-trigger = "default-on";
++		};
++
++		led-power-amber {
++			label = "bcm53xx:amber:power";
++			gpios = <&chipcommon 2 GPIO_ACTIVE_LOW>;
++		};
++
++		led-wan-amber {
++			label = "bcm53xx:amber:wan";
++			gpios = <&chipcommon 6 GPIO_ACTIVE_HIGH>;
++		};
++
++		led-wan-white {
++			label = "bcm53xx:white:wan";
++			gpios = <&chipcommon 7 GPIO_ACTIVE_LOW>;
++		};
++
++		led-2ghz {
++			label = "bcm53xx:white:2ghz";
++			gpios = <&chipcommon 8 GPIO_ACTIVE_LOW>;
++		};
++
++		led-5ghz {
++			label = "bcm53xx:white:5ghz";
++			gpios = <&chipcommon 9 GPIO_ACTIVE_LOW>;
++		};
++
++		led-wps {
++			label = "bcm53xx:white:wps";
++			gpios = <&chipcommon 10 GPIO_ACTIVE_HIGH>;
++		};
++
++		led-wireless {
++			label = "bcm53xx:white:wireless";
++			gpios = <&chipcommon 11 GPIO_ACTIVE_HIGH>;
++		};
++
++		led-usb3 {
++			label = "bcm53xx:white:usb3";
++			gpios = <&chipcommon 12 GPIO_ACTIVE_LOW>;
++		};
++
++		led-usb2 {
++			label = "bcm53xx:white:usb2";
++			gpios = <&chipcommon 13 GPIO_ACTIVE_LOW>;
++		};
++	};
++
++	gpio-keys {
++		compatible = "gpio-keys";
++
++		button-wps {
++			label = "WPS";
++			linux,code = <KEY_WPS_BUTTON>;
++			gpios = <&chipcommon 4 GPIO_ACTIVE_LOW>;
++		};
++
++		button-rfkill {
++			label = "WiFi";
++			linux,code = <KEY_RFKILL>;
++			gpios = <&chipcommon 5 GPIO_ACTIVE_LOW>;
++		};
++
++		button-restart {
++			label = "Reset";
++			linux,code = <KEY_RESTART>;
++			gpios = <&chipcommon 3 GPIO_ACTIVE_LOW>;
++		};
++	};
++};
++
++&usb2 {
++	vcc-gpio = <&chipcommon 0 GPIO_ACTIVE_HIGH>;
++};
++
++&usb3 {
++	vcc-gpio = <&chipcommon 0 GPIO_ACTIVE_HIGH>;
++};
++
++&usb3_phy {
++	status = "okay";
++};
++
++&srab {
++	status = "okay";
++
++	ports {
++		port@0 {
++			label = "wan";
++		};
++
++		port@1 {
++			label = "lan1";
++		};
++
++		port@2 {
++			label = "lan2";
++		};
++
++		port@3 {
++			label = "lan3";
++		};
++
++		port@4 {
++			label = "lan4";
++		};
++
++		port@5 {
++			status = "disabled";
++
++			fixed-link {
++				speed = <1000>;
++				full-duplex;
++			};
++		};
++
++		port@7 {
++			status = "disabled";
++
++			fixed-link {
++				speed = <1000>;
++				full-duplex;
++			};
++		};
++
++		port@8 {
++			label = "cpu";
++		};
++	};
++};
+

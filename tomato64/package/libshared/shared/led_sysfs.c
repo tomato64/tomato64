@@ -776,7 +776,28 @@ static void led_setup_network(void)
 	 */
 
 #else
-	/* Generic/x86_64: No network LEDs */
+	/* Broadcom BCM53XX runtime LEDs (e.g. Netgear R6400) */
+	if (led_exists("bcm53xx:white:2ghz"))
+		led_set_netdev("bcm53xx:white:2ghz", "wl0", 1, 1, 1);
+
+	if (led_exists("bcm53xx:white:5ghz"))
+		led_set_netdev("bcm53xx:white:5ghz", "wl1", 1, 1, 1);
+
+	if (led_exists("bcm53xx:white:wan"))
+		led_set_netdev("bcm53xx:white:wan", "wan", 1, 1, 1);
+
+	if (led_exists("bcm53xx:white:usb2")) {
+		led_set_trigger("bcm53xx:white:usb2", "usbport");
+		sysfs_write("/sys/class/leds/bcm53xx:white:usb2/ports/usb1-port2", "1");
+		sysfs_write("/sys/class/leds/bcm53xx:white:usb2/ports/usb2-port2", "1");
+	}
+
+	if (led_exists("bcm53xx:white:usb3")) {
+		led_set_trigger("bcm53xx:white:usb3", "usbport");
+		sysfs_write("/sys/class/leds/bcm53xx:white:usb3/ports/usb3-port1", "1");
+		sysfs_write("/sys/class/leds/bcm53xx:white:usb3/ports/usb1-port1", "1");
+		sysfs_write("/sys/class/leds/bcm53xx:white:usb3/ports/usb2-port1", "1");
+	}
 
 #endif
 }
