@@ -14,7 +14,7 @@ the single CPU port for 802.1Q VLAN compatibility.
  	bcm47081-buffalo-wzr-600dhp2.dtb \
 --- /dev/null
 +++ b/arch/arm/boot/dts/broadcom/bcm4708-netgear-r6400.dts
-@@ -0,0 +1,177 @@
+@@ -0,0 +1,162 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
 +/*
 + * Broadcom BCM470X / BCM5301X ARM platform code.
@@ -177,34 +177,4 @@ the single CPU port for 802.1Q VLAN compatibility.
 +		};
 +	};
 +};
-+
-+&nandcs {
-+	partitions {
-+		compatible = "fixed-partitions";
-+		#address-cells = <1>;
-+		#size-cells = <1>;
-+
-+		partition@0 {
-+			label = "boot";
-+			reg = <0x00000000 0x00080000>;
-+			read-only;
-+		};
-+
-+		partition@80000 {
-+			label = "nvram";
-+			reg = <0x00080000 0x00180000>;
-+		};
-+
-+		partition@200000 {
-+			label = "firmware";
-+			reg = <0x00200000 0x07000000>;
-+			compatible = "brcm,trx";
-+		};
-+
-+		partition@7200000 {
-+			label = "board_data";
-+			reg = <0x07200000 0x00080000>;
-+			read-only;
-+		};
-+	};
-+};
+
