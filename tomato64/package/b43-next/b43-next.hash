@@ -1,0 +1,3 @@
+# Firmware 784.2 from Broadcom driver 6.30.163.46 (matches OpenWrt PR #26717)
+sha256  a07c3b6b277833c7dbe61daa511f908cd66c5e2763eb7a0859abc36cd9335c2d  broadcom-wl-6.30.163.46.tar.bz2
+sha256  a44aa82a4940a8e9f8dac1c50244e18d7d800fe9000739677f326f2321addf92  b43-next-44b7ba4c606ccf3bbc9db0d850abf0ea8315dd19.tar.gz
