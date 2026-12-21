@@ -1,4 +1,12 @@
 config BR2_PACKAGE_MEDIATEK_BOOTLOADERS
 	bool "mediatek-bootloaders"
+	depends on BR2_TARGET_UBOOT
+	depends on BR2_TARGET_ARM_TRUSTED_FIRMWARE
 	help
-	  Pre-compile mediatek bootloaders
+	  Build the Banana Pi BPI-R3 eMMC boot chain (TF-A BL2 + U-Boot
+	  FIP) from source, next to the SD card chain that the uboot
+	  and arm-trusted-firmware packages build. Uses the same U-Boot
+	  version, TF-A commit and patches as those packages.
+
+comment "mediatek-bootloaders needs U-Boot and ARM Trusted Firmware"
+	depends on !BR2_TARGET_UBOOT || !BR2_TARGET_ARM_TRUSTED_FIRMWARE
