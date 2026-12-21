@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-IWINFO_VERSION = 66bdd1a071895d91babc9b9228bb84626bbce226
+IWINFO_VERSION = fddb86425d7ac61b7366a43236647ab7756768cc
 IWINFO_SITE = https://git.openwrt.org/project/iwinfo.git
 IWINFO_SITE_METHOD = git
 IWINFO_DEPENDENCIES = libnl-tiny libubox ubus libuci

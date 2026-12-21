@@ -1,6 +1,8 @@
+diff --git a/iwinfo_nl80211.c b/iwinfo_nl80211.c
+index f6218aa..5f2d003 100644
 --- a/iwinfo_nl80211.c
 +++ b/iwinfo_nl80211.c
-@@ -2821,7 +2821,13 @@
+@@ -2828,7 +2828,13 @@ static void nl80211_get_scanlist_ie(struct nlattr **bss,
  			if (ie[1] >= 3) {
  				e->ht_chan_info.primary_chan = ie[2];
  				e->ht_chan_info.secondary_chan_off = ie[3] & 0x3;

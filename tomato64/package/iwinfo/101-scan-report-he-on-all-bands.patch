@@ -1,10 +1,10 @@
 diff --git a/iwinfo_nl80211.c b/iwinfo_nl80211.c
-index 1dd6a67..54d4536 100644
+index 86c8e04..686d6b5 100644
 --- a/iwinfo_nl80211.c
 +++ b/iwinfo_nl80211.c
-@@ -2663,9 +2663,49 @@ static void nl80211_get_scanlist_he_operation(unsigned char len,
- {
- 	uint8_t offset = 6;
+@@ -2697,9 +2697,49 @@ static void nl80211_get_scanlist_he_operation(unsigned char len,
+ 	if (len < offset)
+ 		return;
  
 -	/* 6 GHz Operation Info not present */
 -	if (!(ie[2] & 0x02))

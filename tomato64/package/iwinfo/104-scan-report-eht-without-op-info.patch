@@ -1,12 +1,19 @@
+diff --git a/iwinfo_nl80211.c b/iwinfo_nl80211.c
+index 5f2d003..26e9897 100644
 --- a/iwinfo_nl80211.c
 +++ b/iwinfo_nl80211.c
-@@ -2755,12 +2755,24 @@
+@@ -2761,13 +2761,28 @@ static void nl80211_get_scanlist_he_operation(unsigned char len,
  static void nl80211_get_scanlist_eht_operation(unsigned char len,
  		unsigned char *ie, struct iwinfo_scanlist_entry *e)
  {
+-	/* EHT Operation Parameters, Basic EHT-MCS And NSS Set, EHT Operation Info */
+-	if (len < 8)
++	/* EHT Operation Parameters */
++	if (len < 1)
+ 		return;
+ 
 -	/* EHT Operation Info not present */
 -	if (!(ie[0] & 0x01))
--		return;
 +	/*
 +	 * The EHT Operation Information field is optional: an AP whose EHT
 +	 * channel is already described by its HE operation element may leave it
@@ -22,8 +29,7 @@
 +			e->eht_chan_info.center_chan_1 = e->he_chan_info.center_chan_1;
 +			e->eht_chan_info.center_chan_2 = e->he_chan_info.center_chan_2;
 +		}
- 
--	if (len < 8)
++
  		return;
 +	}
  
