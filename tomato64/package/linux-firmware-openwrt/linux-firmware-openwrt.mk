@@ -4,12 +4,7 @@
 #
 ################################################################################
 
-LINUX_FIRMWARE_OPENWRT_VERSION = 20260221
-# BE14000 only: rtl_nic/rtl8261c.bin (WAN PHY) is not in 20260221; 20260810 has it. Its
-# mt7988_wo_{0,1}.bin are byte-identical to 20260221, so WED is unchanged.
-ifeq ($(BR2_PACKAGE_PLATFORM_BE14000),y)
-LINUX_FIRMWARE_OPENWRT_VERSION = 20260810
-endif
+LINUX_FIRMWARE_OPENWRT_VERSION = 20261019
 LINUX_FIRMWARE_OPENWRT_SOURCE = linux-firmware-$(LINUX_FIRMWARE_OPENWRT_VERSION).tar.xz
 LINUX_FIRMWARE_OPENWRT_SITE = $(BR2_KERNEL_MIRROR)/linux/kernel/firmware
 
