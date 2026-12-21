@@ -1,6 +1,6 @@
-From d256d35e71f7aab50f5480b2b1d9e9d122b95502 Mon Sep 17 00:00:00 2001
+From 263bde052f57f4d534b31a637b4028fbced3077e Mon Sep 17 00:00:00 2001
 From: lancethepants <lancethepants@gmail.com>
-Date: Tue, 20 Oct 2026 12:38:26 -0600
+Date: Mon, 21 Dec 2026 10:59:23 -0700
 Subject: [PATCH] mac80211
 
 ---
@@ -10,6 +10,7 @@ Subject: [PATCH] mac80211
  Makefile.real                                 |  29 +-
  backport-include/asm/unaligned.h              |   4 +
  backport-include/net/genetlink.h              |  11 +
+ backport-include/net/sock.h                   |   5 +-
  compat/Makefile                               |   3 +-
  compat/backport-genetlink.c                   |  61 ++
  compat/main.c                                 |  25 -
@@ -116,7 +117,6 @@ Subject: [PATCH] mac80211
  .../broadcom/brcm80211/brcmfmac/debug.h       |   1 +
  .../broadcom/brcm80211/brcmfmac/firmware.c    |  21 +-
  .../broadcom/brcm80211/brcmfmac/fweh.h        |  31 +-
- .../broadcom/brcm80211/brcmfmac/p2p.c         |   5 +
  .../broadcom/brcm80211/brcmfmac/pcie.c        |   2 +-
  .../broadcom/brcm80211/brcmfmac/sdio.c        | 265 +++++-
  .../broadcom/brcm80211/brcmfmac/sdio.h        | 110 +++
@@ -154,33 +154,62 @@ Subject: [PATCH] mac80211
  .../net/wireless/ralink/rt2x00/rt2x00eeprom.c | 221 +++++
  .../net/wireless/ralink/rt2x00/rt2x00leds.c   |   3 +
  .../net/wireless/ralink/rt2x00/rt2x00queue.h  |  20 +
- drivers/net/wireless/realtek/rtw88/tx.c       |   9 +-
- drivers/net/wireless/realtek/rtw88/tx.h       |   3 +-
- drivers/net/wireless/realtek/rtw88/usb.c      |   4 +
+ drivers/net/wireless/realtek/rtw88/rtw8822b.c |   6 +
+ drivers/net/wireless/realtek/rtw88/rtw8822b.h |   2 +
+ drivers/net/wireless/realtek/rtw88/usb.c      |  70 +-
+ drivers/net/wireless/realtek/rtw89/Kconfig    |  37 +
+ drivers/net/wireless/realtek/rtw89/Makefile   |   9 +
+ drivers/net/wireless/realtek/rtw89/core.c     |  81 +-
+ drivers/net/wireless/realtek/rtw89/core.h     |  76 +-
+ drivers/net/wireless/realtek/rtw89/fw.c       |   4 +-
+ drivers/net/wireless/realtek/rtw89/fw.h       |  41 +
+ drivers/net/wireless/realtek/rtw89/mac.c      | 192 ++++-
+ drivers/net/wireless/realtek/rtw89/mac.h      | 150 ++++
+ drivers/net/wireless/realtek/rtw89/pci.c      |   2 +-
+ drivers/net/wireless/realtek/rtw89/pci.h      |   4 -
+ drivers/net/wireless/realtek/rtw89/phy.c      |   8 +
+ drivers/net/wireless/realtek/rtw89/reg.h      |  31 +
+ drivers/net/wireless/realtek/rtw89/regd.c     |  24 +
+ drivers/net/wireless/realtek/rtw89/rtw8851b.c |   5 +-
+ .../net/wireless/realtek/rtw89/rtw8851bu.c    |  23 +
+ drivers/net/wireless/realtek/rtw89/rtw8852a.c |  85 +-
+ .../net/wireless/realtek/rtw89/rtw8852au.c    |  88 ++
+ drivers/net/wireless/realtek/rtw89/rtw8852b.c |   5 +-
+ .../net/wireless/realtek/rtw89/rtw8852bt.c    |   6 +-
+ .../net/wireless/realtek/rtw89/rtw8852bu.c    |  25 +
+ drivers/net/wireless/realtek/rtw89/rtw8852c.c | 131 ++-
+ drivers/net/wireless/realtek/rtw89/rtw8852c.h |   2 +-
+ .../net/wireless/realtek/rtw89/rtw8852cu.c    |  76 ++
+ drivers/net/wireless/realtek/rtw89/rtw8922a.c | 270 +++++-
+ .../net/wireless/realtek/rtw89/rtw8922au.c    |  97 +++
+ drivers/net/wireless/realtek/rtw89/sar.c      |   4 +
+ drivers/net/wireless/realtek/rtw89/txrx.h     |   6 +-
+ drivers/net/wireless/realtek/rtw89/usb.c      | 351 ++++++--
+ drivers/net/wireless/realtek/rtw89/usb.h      |  38 +-
  drivers/net/wireless/virtual/mac80211_hwsim.c |  14 +
  include/linux/ath5k_platform.h                |  30 +
  include/linux/ieee80211-eht.h                 |  11 +
  include/linux/ieee80211.h                     |   6 +
  include/linux/mhi.h                           | 812 ------------------
- include/net/cfg80211.h                        |   4 +
- include/net/mac80211.h                        |  34 +-
+ include/net/cfg80211.h                        |   3 +
+ include/net/mac80211.h                        |  32 +
  include/trace/events/qrtr.h                   |   4 +
  kconf/Makefile                                |   6 +-
  kconf/conf.c                                  |  46 +-
  kconf/confdata.c                              |   4 +-
- local-symbols                                 |  14 +-
+ local-symbols                                 |  17 +-
  net/mac80211/airtime.c                        |  87 +-
  net/mac80211/cfg.c                            |  58 +-
  net/mac80211/chan.c                           |  28 +-
- net/mac80211/debugfs.c                        |  40 +-
+ net/mac80211/debugfs.c                        |  27 +-
  net/mac80211/debugfs_key.c                    |   9 +-
  net/mac80211/debugfs_netdev.c                 |   3 +-
  net/mac80211/debugfs_sta.c                    |   9 +-
  net/mac80211/driver-ops.h                     |  21 +
  net/mac80211/eht.c                            | 175 ++++
- net/mac80211/ieee80211_i.h                    |  23 +-
+ net/mac80211/ieee80211_i.h                    |  21 +-
  net/mac80211/iface.c                          |  10 +-
- net/mac80211/main.c                           |  19 +-
+ net/mac80211/main.c                           |  18 -
  net/mac80211/offchannel.c                     |  40 +-
  net/mac80211/rate.c                           |   3 +-
  net/mac80211/rate.h                           |   2 +-
@@ -188,28 +217,29 @@ Subject: [PATCH] mac80211
  net/mac80211/rc80211_minstrel_ht.h            |   2 +-
  net/mac80211/rx.c                             |   8 +
  net/mac80211/scan.c                           |  90 +-
- net/mac80211/sta_info.c                       |  50 +-
- net/mac80211/sta_info.h                       |   3 +-
- net/mac80211/status.c                         |   5 +-
+ net/mac80211/sta_info.c                       |  33 +
  net/mac80211/trace.h                          |  38 +
- net/mac80211/tx.c                             |  63 +-
+ net/mac80211/tx.c                             |   7 +-
  net/mac80211/util.c                           |  17 +
  net/wireless/ap.c                             |   6 +-
  net/wireless/chan.c                           |  49 ++
- net/wireless/core.c                           |  27 +-
+ net/wireless/core.c                           |  30 +-
  net/wireless/core.h                           |   2 +
  net/wireless/mlme.c                           |   7 +-
  net/wireless/reg.c                            |   3 +
  net/wireless/sysfs.c                          |  27 +-
  net/wireless/trace.h                          |   4 +
  net/wireless/util.c                           |   3 +
- 199 files changed, 5137 insertions(+), 2209 deletions(-)
+ 226 files changed, 6831 insertions(+), 2354 deletions(-)
  create mode 100644 compat_version
  create mode 100644 drivers/net/wireless/ath/ath12k/thermal.c
  create mode 100644 drivers/net/wireless/ath/ath12k/thermal.h
  create mode 100644 drivers/net/wireless/ath/ath9k/hsr.c
  create mode 100644 drivers/net/wireless/ath/ath9k/hsr.h
  create mode 100644 drivers/net/wireless/ralink/rt2x00/rt2x00eeprom.c
+ create mode 100644 drivers/net/wireless/realtek/rtw89/rtw8852au.c
+ create mode 100644 drivers/net/wireless/realtek/rtw89/rtw8852cu.c
+ create mode 100644 drivers/net/wireless/realtek/rtw89/rtw8922au.c
  create mode 100644 include/linux/ath5k_platform.h
  delete mode 100644 include/linux/mhi.h
 
@@ -496,6 +526,26 @@ index c3f05fc..02f9dc0 100644
 +	  LINUX_VERSION_IN_RANGE(6,6,0,6,6,58) */
 +
  #endif /* __BACKPORT_NET_GENETLINK_H */
+diff --git a/backport-include/net/sock.h b/backport-include/net/sock.h
+index 6aff63f..db59aec 100644
+--- a/backport-include/net/sock.h
++++ b/backport-include/net/sock.h
+@@ -23,12 +23,13 @@ static inline void backport_sk_error_report(struct sock *sk)
+ #define sk_error_report(sk) LINUX_BACKPORT(sk_error_report(sk))
+ #endif /* <= 5.14 */
+ 
+-#if LINUX_VERSION_IS_LESS(6,16,0)
++#if LINUX_VERSION_IS_LESS(6,16,0) && \
++    !LINUX_VERSION_IN_RANGE(6,12,119, 6,13,0)
+ static inline bool
+ sk_requests_wifi_status(struct sock *sk)
+ {
+ 	return sk && sk_fullsock(sk) && sock_flag(sk, SOCK_WIFI_STATUS);
+ }
+-#endif /* <= 6.16 */
++#endif /* <= 6.16 && !(6.12.119 <= version < 6.13) */
+ 
+ #endif /* __BACKPORT_NET_SOCK_H */
 diff --git a/compat/Makefile b/compat/Makefile
 index 0468c69..470de48 100644
 --- a/compat/Makefile
@@ -624,11 +674,11 @@ index d4f3340..651ab63 100644
  }
 diff --git a/compat_version b/compat_version
 new file mode 100644
-index 0000000..d135650
+index 0000000..13f2c9f
 --- /dev/null
 +++ b/compat_version
 @@ -0,0 +1 @@
-+compat-wireless-6.18.55-1-v25.12.6
++compat-wireless-6.18.67-1-v25.12.7
 diff --git a/drivers/bus/mhi/host/trace.h b/drivers/bus/mhi/host/trace.h
 index 3e0c417..059ed3c 100644
 --- a/drivers/bus/mhi/host/trace.h
@@ -1349,10 +1399,10 @@ index db8fcbe..7b3f488 100644
  		memcpy(__get_dynamic_array(data), data, len);
  	),
 diff --git a/drivers/net/wireless/ath/ath11k/Kconfig b/drivers/net/wireless/ath/ath11k/Kconfig
-index f8e2af0..f50a905 100644
+index f9bed76..50c6522 100644
 --- a/drivers/net/wireless/ath/ath11k/Kconfig
 +++ b/drivers/net/wireless/ath/ath11k/Kconfig
-@@ -25,9 +25,9 @@ config ATH11K_PCI
+@@ -28,9 +28,9 @@ config ATH11K_PCI
  	tristate "Atheros ath11k PCI support"
  	depends on m
  	depends on ATH11K && PCI
@@ -1365,7 +1415,7 @@ index f8e2af0..f50a905 100644
  	select PCI_PWRCTRL_PWRSEQ if HAVE_PWRCTRL
  	help
  	  This module adds support for PCIE bus
-@@ -62,3 +62,10 @@ config ATH11K_SPECTRAL
+@@ -65,3 +65,10 @@ config ATH11K_SPECTRAL
  	  Enable ath11k spectral scan support
  
  	  Say Y to enable access to the FFT/spectral data via debugfs.
@@ -1390,7 +1440,7 @@ index 8f288ec..78d9822 100644
  ath11k-$(CONFIG_PM) += wow.o
  ath11k-$(CONFIG_DEV_COREDUMP) += coredump.o
 diff --git a/drivers/net/wireless/ath/ath11k/ahb.c b/drivers/net/wireless/ath/ath11k/ahb.c
-index a513596..6e707db 100644
+index 175fc2c..40811f2 100644
 --- a/drivers/net/wireless/ath/ath11k/ahb.c
 +++ b/drivers/net/wireless/ath/ath11k/ahb.c
 @@ -37,6 +37,9 @@ static const struct of_device_id ath11k_ahb_of_match[] = {
@@ -1457,8 +1507,8 @@ index a513596..6e707db 100644
 +	ab->qmi.service_ins_id += ab->userpd_id;
  }
  
- static void ath11k_ahb_free_ext_irq(struct ath11k_base *ab)
-@@ -762,6 +772,18 @@ static int ath11k_ahb_hif_resume(struct ath11k_base *ab)
+ static void ath11k_ahb_free_ext_irq_grp(struct ath11k_base *ab,
+@@ -793,6 +803,18 @@ static int ath11k_ahb_hif_resume(struct ath11k_base *ab)
  	return 0;
  }
  
@@ -1477,7 +1527,7 @@ index a513596..6e707db 100644
  static const struct ath11k_hif_ops ath11k_ahb_hif_ops_ipq8074 = {
  	.start = ath11k_ahb_start,
  	.stop = ath11k_ahb_stop,
-@@ -794,6 +816,24 @@ static const struct ath11k_hif_ops ath11k_ahb_hif_ops_wcn6750 = {
+@@ -825,6 +847,24 @@ static const struct ath11k_hif_ops ath11k_ahb_hif_ops_wcn6750 = {
  	.ce_irq_disable = ath11k_pci_disable_ce_irqs_except_wake_irq,
  };
  
@@ -1502,7 +1552,7 @@ index a513596..6e707db 100644
  static int ath11k_core_get_rproc(struct ath11k_base *ab)
  {
  	struct ath11k_ahb *ab_ahb = ath11k_ahb_priv(ab);
-@@ -1021,10 +1061,10 @@ static int ath11k_ahb_fw_resources_init(struct ath11k_base *ab)
+@@ -1052,10 +1092,10 @@ static int ath11k_ahb_fw_resources_init(struct ath11k_base *ab)
  
  	ab_ahb->fw.dev = &pdev->dev;
  
@@ -1516,7 +1566,7 @@ index a513596..6e707db 100644
  		goto err_unregister;
  	}
  
-@@ -1072,6 +1112,27 @@ err_unregister:
+@@ -1103,6 +1143,27 @@ err_unregister:
  	return ret;
  }
  
@@ -1544,7 +1594,7 @@ index a513596..6e707db 100644
  static int ath11k_ahb_fw_resource_deinit(struct ath11k_base *ab)
  {
  	struct ath11k_ahb *ab_ahb = ath11k_ahb_priv(ab);
-@@ -1113,7 +1174,7 @@ static int ath11k_ahb_probe(struct platform_device *pdev)
+@@ -1144,7 +1205,7 @@ static int ath11k_ahb_probe(struct platform_device *pdev)
  	const struct ath11k_hif_ops *hif_ops;
  	const struct ath11k_pci_ops *pci_ops;
  	enum ath11k_hw_rev hw_rev;
@@ -1553,7 +1603,7 @@ index a513596..6e707db 100644
  
  	hw_rev = (uintptr_t)device_get_match_data(&pdev->dev);
  
-@@ -1128,11 +1189,16 @@ static int ath11k_ahb_probe(struct platform_device *pdev)
+@@ -1159,11 +1220,16 @@ static int ath11k_ahb_probe(struct platform_device *pdev)
  		hif_ops = &ath11k_ahb_hif_ops_wcn6750;
  		pci_ops = &ath11k_ahb_pci_ops_wcn6750;
  		break;
@@ -1570,7 +1620,7 @@ index a513596..6e707db 100644
  	ret = dma_set_mask_and_coherent(&pdev->dev, DMA_BIT_MASK(32));
  	if (ret) {
  		dev_err(&pdev->dev, "failed to set 32-bit consistent dma\n");
-@@ -1149,6 +1215,7 @@ static int ath11k_ahb_probe(struct platform_device *pdev)
+@@ -1180,6 +1246,7 @@ static int ath11k_ahb_probe(struct platform_device *pdev)
  	ab->hif.ops = hif_ops;
  	ab->pdev = pdev;
  	ab->hw_rev = hw_rev;
@@ -1579,7 +1629,7 @@ index a513596..6e707db 100644
  	platform_set_drvdata(pdev, ab);
  
 diff --git a/drivers/net/wireless/ath/ath11k/core.c b/drivers/net/wireless/ath/ath11k/core.c
-index 78a1b0e..6e0490b 100644
+index 620cb9a..1aec949 100644
 --- a/drivers/net/wireless/ath/ath11k/core.c
 +++ b/drivers/net/wireless/ath/ath11k/core.c
 @@ -39,7 +39,7 @@ bool ath11k_ftm_mode;
@@ -1683,7 +1733,7 @@ index 78a1b0e..6e0490b 100644
  };
  
  static const struct dmi_system_id ath11k_pm_quirk_table[] = {
-@@ -2576,7 +2639,8 @@ static void ath11k_core_reset(struct work_struct *work)
+@@ -2571,7 +2634,8 @@ static void ath11k_core_reset(struct work_struct *work)
  static int ath11k_init_hw_params(struct ath11k_base *ab)
  {
  	const struct ath11k_hw_params *hw_params = NULL;
@@ -1693,7 +1743,7 @@ index 78a1b0e..6e0490b 100644
  
  	for (i = 0; i < ARRAY_SIZE(ath11k_hw_params); i++) {
  		hw_params = &ath11k_hw_params[i];
-@@ -2592,7 +2656,31 @@ static int ath11k_init_hw_params(struct ath11k_base *ab)
+@@ -2587,7 +2651,31 @@ static int ath11k_init_hw_params(struct ath11k_base *ab)
  
  	ab->hw_params = *hw_params;
  
@@ -2026,10 +2076,10 @@ index 52d9f4c..af04f9e 100644
  static inline const char *ath11k_bd_ie_type_str(enum ath11k_bd_ie_type type)
  {
 diff --git a/drivers/net/wireless/ath/ath11k/mac.c b/drivers/net/wireless/ath/ath11k/mac.c
-index 1fb0064..8a7d8be 100644
+index 8d6c53f..4db24d3 100644
 --- a/drivers/net/wireless/ath/ath11k/mac.c
 +++ b/drivers/net/wireless/ath/ath11k/mac.c
-@@ -8353,6 +8353,23 @@ static void ath11k_mac_op_flush(struct ieee80211_hw *hw, struct ieee80211_vif *v
+@@ -8355,6 +8355,23 @@ static void ath11k_mac_op_flush(struct ieee80211_hw *hw, struct ieee80211_vif *v
  	ath11k_mac_flush_tx_complete(ar);
  }
  
@@ -2053,7 +2103,7 @@ index 1fb0064..8a7d8be 100644
  static bool
  ath11k_mac_has_single_legacy_rate(struct ath11k *ar,
  				  enum nl80211_band band,
-@@ -9937,6 +9954,7 @@ static const struct ieee80211_ops ath11k_ops = {
+@@ -9939,6 +9956,7 @@ static const struct ieee80211_ops ath11k_ops = {
  	.set_bitrate_mask		= ath11k_mac_op_set_bitrate_mask,
  	.get_survey			= ath11k_mac_op_get_survey,
  	.flush				= ath11k_mac_op_flush,
@@ -2793,7 +2843,7 @@ index 7e7b25d..ae4860d 100644
  			      ETH_ALEN);
  		       __entry->peer_ps_state = peer_ps_state;
 diff --git a/drivers/net/wireless/ath/ath11k/wmi.c b/drivers/net/wireless/ath/ath11k/wmi.c
-index 3305ec6..1c02618 100644
+index f12c1c3..8629c70 100644
 --- a/drivers/net/wireless/ath/ath11k/wmi.c
 +++ b/drivers/net/wireless/ath/ath11k/wmi.c
 @@ -2697,7 +2697,7 @@ int ath11k_wmi_send_wmm_update_cmd_tlv(struct ath11k *ar, u32 vdev_id,
@@ -2846,7 +2896,7 @@ index 57f7589..1d13fb8 100644
  	struct ath12k_ce_ring *dest_ring;
  	struct ath12k_ce_ring *status_ring;
 diff --git a/drivers/net/wireless/ath/ath12k/core.c b/drivers/net/wireless/ath/ath12k/core.c
-index a02db6f..a8c3a33 100644
+index 28269f5..6060770 100644
 --- a/drivers/net/wireless/ath/ath12k/core.c
 +++ b/drivers/net/wireless/ath/ath12k/core.c
 @@ -832,11 +832,22 @@ static int ath12k_core_pdev_create(struct ath12k_base *ab)
@@ -2887,12 +2937,12 @@ index a02db6f..a8c3a33 100644
 +			complete_all(&ar->thermal.wmi_sync);
  
  			wake_up(&ar->dp.tx_empty_waitq);
- 			idr_for_each(&ar->txmgmt_idr,
+ 			ath12k_mac_tx_mgmt_pending_free(ar);
 diff --git a/drivers/net/wireless/ath/ath12k/core.h b/drivers/net/wireless/ath/ath12k/core.h
-index 1ffc3c6..8b44d3d 100644
+index 423abfb..67e8e21 100644
 --- a/drivers/net/wireless/ath/ath12k/core.h
 +++ b/drivers/net/wireless/ath/ath12k/core.h
-@@ -34,6 +34,7 @@
+@@ -33,6 +33,7 @@
  #include "wow.h"
  #include "debugfs_htt_stats.h"
  #include "coredump.h"
@@ -2900,7 +2950,7 @@ index 1ffc3c6..8b44d3d 100644
  
  #define SM(_v, _f) (((_v) << _f##_LSB) & _f##_MASK)
  
-@@ -846,6 +847,8 @@ struct ath12k {
+@@ -845,6 +846,8 @@ struct ath12k {
  
  	s8 max_allowed_tx_power;
  	struct ath12k_pdev_rssi_offsets rssi_info;
@@ -2910,10 +2960,10 @@ index 1ffc3c6..8b44d3d 100644
  
  struct ath12k_hw {
 diff --git a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath12k/mac.c
-index 0892f6a..d420f85 100644
+index 4df89e8..f115eed 100644
 --- a/drivers/net/wireless/ath/ath12k/mac.c
 +++ b/drivers/net/wireless/ath/ath12k/mac.c
-@@ -7731,9 +7731,7 @@ static void ath12k_mac_setup_ht_vht_cap(struct ath12k *ar,
+@@ -7904,9 +7904,7 @@ static void ath12k_mac_setup_ht_vht_cap(struct ath12k *ar,
  						    rate_cap_rx_chainmask);
  	}
  
@@ -2924,7 +2974,7 @@ index 0892f6a..d420f85 100644
  		band = &ar->mac.sbands[NL80211_BAND_5GHZ];
  		ht_cap = cap->band[NL80211_BAND_5GHZ].ht_cap_info;
  		if (ht_cap_info)
-@@ -14132,6 +14130,10 @@ static void ath12k_mac_setup(struct ath12k *ar)
+@@ -14386,6 +14384,10 @@ static void ath12k_mac_setup(struct ath12k *ar)
  	init_completion(&ar->mlo_setup_done);
  	init_completion(&ar->completed_11d_scan);
  	init_completion(&ar->regd_update_completed);
@@ -2936,7 +2986,7 @@ index 0892f6a..d420f85 100644
  	INIT_DELAYED_WORK(&ar->scan.timeout, ath12k_scan_timeout_work);
  	wiphy_work_init(&ar->scan.vdev_clean_wk, ath12k_scan_vdev_clean_work);
 diff --git a/drivers/net/wireless/ath/ath12k/pci.c b/drivers/net/wireless/ath/ath12k/pci.c
-index 6f2c528..39bbd3a 100644
+index afada46..b35b629 100644
 --- a/drivers/net/wireless/ath/ath12k/pci.c
 +++ b/drivers/net/wireless/ath/ath12k/pci.c
 @@ -301,6 +301,9 @@ static void ath12k_pci_enable_ltssm(struct ath12k_base *ab)
@@ -2949,7 +2999,7 @@ index 6f2c528..39bbd3a 100644
  	val = ath12k_pci_read32(ab, PCIE_PCIE_PARF_LTSSM);
  
  	/* PCIE link seems very unstable after the Hot Reset*/
-@@ -449,9 +452,9 @@ static void ath12k_pci_sync_ce_irqs(struct ath12k_base *ab)
+@@ -454,9 +457,9 @@ static void ath12k_pci_sync_ce_irqs(struct ath12k_base *ab)
  	}
  }
  
@@ -2961,7 +3011,7 @@ index 6f2c528..39bbd3a 100644
  	int irq_idx = ATH12K_PCI_IRQ_CE0_OFFSET + ce_pipe->pipe_num;
  
  	ath12k_ce_per_engine_service(ce_pipe->ab, ce_pipe->pipe_num);
-@@ -473,7 +476,7 @@ static irqreturn_t ath12k_pci_ce_interrupt_handler(int irq, void *arg)
+@@ -478,7 +481,7 @@ static irqreturn_t ath12k_pci_ce_interrupt_handler(int irq, void *arg)
  
  	disable_irq_nosync(ab->irq_num[irq_idx]);
  
@@ -2970,7 +3020,7 @@ index 6f2c528..39bbd3a 100644
  
  	return IRQ_HANDLED;
  }
-@@ -703,7 +706,7 @@ static int ath12k_pci_config_irq(struct ath12k_base *ab)
+@@ -708,7 +711,7 @@ static int ath12k_pci_config_irq(struct ath12k_base *ab)
  
  		irq_idx = ATH12K_PCI_IRQ_CE0_OFFSET + i;
  
@@ -2979,7 +3029,7 @@ index 6f2c528..39bbd3a 100644
  
  		ret = request_irq(irq, ath12k_pci_ce_interrupt_handler,
  				  ab_pci->irq_flags, irq_name[irq_idx],
-@@ -986,7 +989,7 @@ static void ath12k_pci_aspm_restore(struct ath12k_pci *ab_pci)
+@@ -995,7 +998,7 @@ static void ath12k_pci_aspm_restore(struct ath12k_pci *ab_pci)
  						   PCI_EXP_LNKCTL_ASPMC);
  }
  
@@ -2988,7 +3038,7 @@ index 6f2c528..39bbd3a 100644
  {
  	int i;
  
-@@ -996,7 +999,7 @@ static void ath12k_pci_cancel_workqueue(struct ath12k_base *ab)
+@@ -1005,7 +1008,7 @@ static void ath12k_pci_cancel_workqueue(struct ath12k_base *ab)
  		if (ath12k_ce_get_attr_flags(ab, i) & CE_ATTR_DIS_INTR)
  			continue;
  
@@ -2997,7 +3047,7 @@ index 6f2c528..39bbd3a 100644
  	}
  }
  
-@@ -1004,7 +1007,7 @@ static void ath12k_pci_ce_irq_disable_sync(struct ath12k_base *ab)
+@@ -1013,7 +1016,7 @@ static void ath12k_pci_ce_irq_disable_sync(struct ath12k_base *ab)
  {
  	ath12k_pci_ce_irqs_disable(ab);
  	ath12k_pci_sync_ce_irqs(ab);
@@ -3243,10 +3293,10 @@ index 8f3aef2..4b9e79c 100644
  		memcpy(__get_dynamic_array(data), data, len);
  	),
 diff --git a/drivers/net/wireless/ath/ath12k/wmi.c b/drivers/net/wireless/ath/ath12k/wmi.c
-index 494477c..714068b 100644
+index bf69590..d6fc179 100644
 --- a/drivers/net/wireless/ath/ath12k/wmi.c
 +++ b/drivers/net/wireless/ath/ath12k/wmi.c
-@@ -2900,6 +2900,9 @@ int ath12k_wmi_send_scan_chan_list_cmd(struct ath12k *ar,
+@@ -2913,6 +2913,9 @@ int ath12k_wmi_send_scan_chan_list_cmd(struct ath12k *ar,
  		max_chan_limit = (wmi->wmi_ab->max_msg_len[ar->pdev_idx] - len) /
  			sizeof(*chan_info);
  
@@ -3256,7 +3306,7 @@ index 494477c..714068b 100644
  		num_send_chans = min(arg->nallchans, max_chan_limit);
  
  		arg->nallchans -= num_send_chans;
-@@ -6675,31 +6678,6 @@ static int ath12k_pull_peer_assoc_conf_ev(struct ath12k_base *ab, struct sk_buff
+@@ -6720,31 +6723,6 @@ static int ath12k_pull_peer_assoc_conf_ev(struct ath12k_base *ab, struct sk_buff
  	return 0;
  }
  
@@ -3288,7 +3338,7 @@ index 494477c..714068b 100644
  static void ath12k_wmi_op_ep_tx_credits(struct ath12k_base *ab)
  {
  	/* try to send pending beacons first. they take priority */
-@@ -8714,25 +8692,45 @@ static void
+@@ -8773,25 +8751,45 @@ static void
  ath12k_wmi_pdev_temperature_event(struct ath12k_base *ab,
  				  struct sk_buff *skb)
  {
@@ -3341,10 +3391,10 @@ index 494477c..714068b 100644
  	rcu_read_unlock();
  }
 diff --git a/drivers/net/wireless/ath/ath12k/wmi.h b/drivers/net/wireless/ath/ath12k/wmi.h
-index 6d9c645..f3a9c5b 100644
+index fdb1736..65c8100 100644
 --- a/drivers/net/wireless/ath/ath12k/wmi.h
 +++ b/drivers/net/wireless/ath/ath12k/wmi.h
-@@ -4004,6 +4004,8 @@ struct wmi_stop_scan_cmd {
+@@ -4014,6 +4014,8 @@ struct wmi_stop_scan_cmd {
  	__le32 pdev_id;
  } __packed;
  
@@ -4056,7 +4106,7 @@ index bf8a1db..5dbe680 100644
  
  #ifdef CPTCFG_ATH9K_DEBUGFS
 diff --git a/drivers/net/wireless/ath/ath9k/channel.c b/drivers/net/wireless/ath/ath9k/channel.c
-index f0f982c..755d671 100644
+index 0a1496b..b827398 100644
 --- a/drivers/net/wireless/ath/ath9k/channel.c
 +++ b/drivers/net/wireless/ath/ath9k/channel.c
 @@ -15,6 +15,7 @@
@@ -5808,7 +5858,7 @@ index 4a1b992..af667a3 100644
  	ATH_ANT_DIV_COMB_LNA1_MINUS_LNA2,
  	ATH_ANT_DIV_COMB_LNA2,
 diff --git a/drivers/net/wireless/ath/carl9170/debug.c b/drivers/net/wireless/ath/carl9170/debug.c
-index 2d73456..bb40889 100644
+index a816e04..6bbcca4 100644
 --- a/drivers/net/wireless/ath/carl9170/debug.c
 +++ b/drivers/net/wireless/ath/carl9170/debug.c
 @@ -54,6 +54,7 @@ struct carl9170_debugfs_fops {
@@ -5857,7 +5907,7 @@ index 2d73456..bb40889 100644
  
  	if (!dfops->write)
  		return -ENOSYS;
-@@ -162,11 +165,6 @@ out_free:
+@@ -163,11 +166,6 @@ out_free:
  	return err;
  }
  
@@ -5869,7 +5919,7 @@ index 2d73456..bb40889 100644
  #define __DEBUGFS_DECLARE_FILE(name, _read, _write, _read_bufsize,	\
  			       _attr, _dstate)				\
  static const struct carl9170_debugfs_fops carl_debugfs_##name ##_ops = {\
-@@ -175,6 +173,12 @@ static const struct carl9170_debugfs_fops carl_debugfs_##name ##_ops = {\
+@@ -176,6 +174,12 @@ static const struct carl9170_debugfs_fops carl_debugfs_##name ##_ops = {\
  	.write = _write,						\
  	.attr = _attr,							\
  	.req_dev_state = _dstate,					\
@@ -5882,7 +5932,7 @@ index 2d73456..bb40889 100644
  }
  
  #define DEBUGFS_DECLARE_FILE(name, _read, _write, _read_bufsize, _attr)	\
-@@ -812,9 +816,9 @@ void carl9170_debugfs_register(struct ar9170 *ar)
+@@ -813,9 +817,9 @@ void carl9170_debugfs_register(struct ar9170 *ar)
  		ar->hw->wiphy->debugfsdir);
  
  #define DEBUGFS_ADD(name)						\
@@ -6164,7 +6214,7 @@ index 0e4ea13..946cfe5 100644
  	/* PHY/Radio device. */
  	struct b43_phy phy;
 diff --git a/drivers/net/wireless/broadcom/b43/debugfs.c b/drivers/net/wireless/broadcom/b43/debugfs.c
-index 5a49970..efa9844 100644
+index 1214f65..3dcf830 100644
 --- a/drivers/net/wireless/broadcom/b43/debugfs.c
 +++ b/drivers/net/wireless/broadcom/b43/debugfs.c
 @@ -30,6 +30,7 @@ static struct dentry *rootdir;
@@ -6262,7 +6312,7 @@ index dfebc64..ec72414 100644
  #define B43_DMA0_RX_FW351_BUFSIZE	(B43_DMA0_RX_FW351_FO + IEEE80211_MAX_FRAME_LEN)
  
 diff --git a/drivers/net/wireless/broadcom/b43/main.c b/drivers/net/wireless/broadcom/b43/main.c
-index ecbdcaa..7bcc3d2 100644
+index 4c6d21b..1a293cd 100644
 --- a/drivers/net/wireless/broadcom/b43/main.c
 +++ b/drivers/net/wireless/broadcom/b43/main.c
 @@ -72,6 +72,11 @@ MODULE_FIRMWARE("b43/ucode40.fw");
@@ -6498,7 +6548,7 @@ index ffbfec6..a3742b7 100644
  
  #endif /* B43_PIO_H_ */
 diff --git a/drivers/net/wireless/broadcom/b43legacy/debugfs.c b/drivers/net/wireless/broadcom/b43legacy/debugfs.c
-index 5d04bcc..6b0e8d1 100644
+index c9f640d..86f0c4b 100644
 --- a/drivers/net/wireless/broadcom/b43legacy/debugfs.c
 +++ b/drivers/net/wireless/broadcom/b43legacy/debugfs.c
 @@ -31,6 +31,7 @@ static struct dentry *rootdir;
@@ -6608,7 +6658,7 @@ index d7686a9..de9d4b2 100644
  void brcmf_detach(struct device *dev);
  void brcmf_free(struct device *dev);
 diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
-index 1fc9ecd..5eca978 100644
+index 1ca879f..bdf7a8a 100644
 --- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
 +++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
 @@ -9,6 +9,7 @@
@@ -6745,7 +6795,7 @@ index 1fc9ecd..5eca978 100644
  	err = brcmf_fil_iovar_int_set(ifp, "pm2_sleep_ret",
  				min_t(u32, timeout, BRCMF_PS_MAX_TIMEOUT_MS));
  	if (err)
-@@ -8012,6 +8049,7 @@ static s32 brcmf_translate_country_code(struct brcmf_pub *drvr, char alpha2[2],
+@@ -8019,6 +8056,7 @@ static s32 brcmf_translate_country_code(struct brcmf_pub *drvr, char alpha2[2],
  	return 0;
  }
  
@@ -6753,7 +6803,7 @@ index 1fc9ecd..5eca978 100644
  static int
  brcmf_parse_dump_obss(char *buf, struct brcmf_dump_survey *survey)
  {
-@@ -8234,6 +8272,7 @@ exit:
+@@ -8241,6 +8279,7 @@ exit:
  		brcmf_set_mpc(ifp, 1);
  	return err;
  }
@@ -6761,7 +6811,7 @@ index 1fc9ecd..5eca978 100644
  
  static void brcmf_cfg80211_reg_notifier(struct wiphy *wiphy,
  					struct regulatory_request *req)
-@@ -8242,31 +8281,45 @@ static void brcmf_cfg80211_reg_notifier(struct wiphy *wiphy,
+@@ -8249,31 +8288,45 @@ static void brcmf_cfg80211_reg_notifier(struct wiphy *wiphy,
  	struct brcmf_if *ifp = brcmf_get_ifp(cfg->pub, 0);
  	struct brcmf_pub *drvr = cfg->pub;
  	struct brcmf_fil_country_le ccreq;
@@ -6819,7 +6869,7 @@ index 1fc9ecd..5eca978 100644
  	if (err)
  		return;
  
-@@ -8386,8 +8439,10 @@ struct brcmf_cfg80211_info *brcmf_cfg80211_attach(struct brcmf_pub *drvr,
+@@ -8393,8 +8446,10 @@ struct brcmf_cfg80211_info *brcmf_cfg80211_attach(struct brcmf_pub *drvr,
  	if (brcmf_feat_is_enabled(ifp, BRCMF_FEAT_WOWL_GTK))
  		ops->set_rekey_data = brcmf_cfg80211_set_rekey_data;
  #endif
@@ -6895,7 +6945,7 @@ index 1b7c001..207af43 100644
  	err = brcmf_fil_cmd_int_set(ifp, BRCMF_C_SET_SCAN_CHANNEL_TIME,
  				    BRCMF_DEFAULT_SCAN_CHANNEL_TIME);
 diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/core.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/core.c
-index 048b5d5..cdcd01c 100644
+index ac5643b..33a1c83 100644
 --- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/core.c
 +++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/core.c
 @@ -1358,7 +1358,7 @@ int brcmf_alloc(struct device *dev, struct brcmf_mp_device *settings)
@@ -7043,29 +7093,6 @@ index e327dd5..b2be07d 100644
  typedef int (*brcmf_fweh_handler_t)(struct brcmf_if *ifp,
  				    const struct brcmf_event_msg *evtmsg,
  				    void *data);
-diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/p2p.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/p2p.c
-index e1752a5..20e5bde 100644
---- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/p2p.c
-+++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/p2p.c
-@@ -1281,6 +1281,10 @@ static s32 brcmf_p2p_abort_action_frame(struct brcmf_cfg80211_info *cfg)
- 	brcmf_dbg(TRACE, "Enter\n");
- 
- 	vif = p2p->bss_idx[P2PAPI_BSSCFG_DEVICE].vif;
-+
-+	if (!vif)
-+		vif = p2p->bss_idx[P2PAPI_BSSCFG_PRIMARY].vif;
-+
- 	err = brcmf_fil_bsscfg_data_set(vif->ifp, "actframe_abort", &int_val,
- 					sizeof(s32));
- 	if (err)
-@@ -1817,6 +1821,7 @@ bool brcmf_p2p_send_action_frame(struct brcmf_if *ifp,
- 	/* validate channel and p2p ies */
- 	if (config_af_params.search_channel &&
- 	    IS_P2P_SOCIAL_CHANNEL(le32_to_cpu(af_params->channel)) &&
-+	    p2p->bss_idx[P2PAPI_BSSCFG_DEVICE].vif &&
- 	    p2p->bss_idx[P2PAPI_BSSCFG_DEVICE].vif->saved_ie.probe_req_ie_len) {
- 		afx_hdl = &p2p->afx_hdl;
- 		afx_hdl->peer_listen_chan = le32_to_cpu(af_params->channel);
 diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
 index 025b80a..6c64e38 100644
 --- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
@@ -7919,7 +7946,7 @@ index dd97f1b..4f8824b 100644
  	dev->ml_priv = priv;
  	SET_NETDEV_DEV(dev, dmdev);
 diff --git a/drivers/net/wireless/marvell/mwifiex/cmdevt.c b/drivers/net/wireless/marvell/mwifiex/cmdevt.c
-index 0f466c3..ad7f6d8 100644
+index 3eac262..86b430e 100644
 --- a/drivers/net/wireless/marvell/mwifiex/cmdevt.c
 +++ b/drivers/net/wireless/marvell/mwifiex/cmdevt.c
 @@ -16,6 +16,85 @@
@@ -8064,10 +8091,10 @@ index 84603f1..80e4410 100644
  
  #define MWIFIEX_A_BAND_START_FREQ	5000
 diff --git a/drivers/net/wireless/marvell/mwifiex/main.h b/drivers/net/wireless/marvell/mwifiex/main.h
-index 27559e2..86559e4 100644
+index eb47ade..a44bde4 100644
 --- a/drivers/net/wireless/marvell/mwifiex/main.h
 +++ b/drivers/net/wireless/marvell/mwifiex/main.h
-@@ -1091,6 +1091,8 @@ void mwifiex_cancel_all_pending_cmd(struct mwifiex_adapter *adapter);
+@@ -1092,6 +1092,8 @@ void mwifiex_cancel_all_pending_cmd(struct mwifiex_adapter *adapter);
  void mwifiex_cancel_pending_scan_cmd(struct mwifiex_adapter *adapter);
  void mwifiex_cancel_scan(struct mwifiex_adapter *adapter);
  
@@ -9968,52 +9995,149 @@ index 23739dd..fe9102e 100644
  /**
   * enum skb_frame_desc_flags: Flags for &struct skb_frame_desc
   *
-diff --git a/drivers/net/wireless/realtek/rtw88/tx.c b/drivers/net/wireless/realtek/rtw88/tx.c
-index e73c06b..b46f4fc 100644
---- a/drivers/net/wireless/realtek/rtw88/tx.c
-+++ b/drivers/net/wireless/realtek/rtw88/tx.c
-@@ -196,7 +196,7 @@ void rtw_tx_report_purge_timer(struct timer_list *t)
- void rtw_tx_report_enqueue(struct rtw_dev *rtwdev, struct sk_buff *skb, u8 sn)
- {
- 	struct rtw_tx_report *tx_report = &rtwdev->tx_report;
--	unsigned long timeout = RTW_TX_PROBE_TIMEOUT;
-+	unsigned long timeout;
- 	unsigned long flags;
- 	u8 *drv_data;
+diff --git a/drivers/net/wireless/realtek/rtw88/rtw8822b.c b/drivers/net/wireless/realtek/rtw88/rtw8822b.c
+index 4d88cc2..8f7aae0 100644
+--- a/drivers/net/wireless/realtek/rtw88/rtw8822b.c
++++ b/drivers/net/wireless/realtek/rtw88/rtw8822b.c
+@@ -1562,6 +1562,12 @@ static void rtw8822b_adaptivity(struct rtw_dev *rtwdev)
+ 	if (dm_info->edcca_mode == RTW_EDCCA_NORMAL) {
+ 		l2h = max_t(s8, igi + EDCCA_IGI_L2H_DIFF, EDCCA_TH_L2H_LB);
+ 		h2l = l2h - EDCCA_L2H_H2L_DIFF_NORMAL;
++	} else if (rtwdev->regd.dfs_region == NL80211_DFS_ETSI &&
++		   rtwdev->hal.current_band_type == RTW_BAND_2G) {
++		/* follow the normal threshold, capped for EN 300 328 */
++		l2h = max_t(s8, igi + EDCCA_IGI_L2H_DIFF, EDCCA_TH_L2H_LB);
++		l2h = min_t(s8, l2h, RTW8822B_EDCCA_ETSI_2G);
++		h2l = l2h - EDCCA_L2H_H2L_DIFF;
+ 	} else {
+ 		l2h = min_t(s8, igi, dm_info->l2h_th_ini);
+ 		h2l = l2h - EDCCA_L2H_H2L_DIFF;
+diff --git a/drivers/net/wireless/realtek/rtw88/rtw8822b.h b/drivers/net/wireless/realtek/rtw88/rtw8822b.h
+index 9fca9ba..1083953 100644
+--- a/drivers/net/wireless/realtek/rtw88/rtw8822b.h
++++ b/drivers/net/wireless/realtek/rtw88/rtw8822b.h
+@@ -151,6 +151,8 @@ _rtw_write32s_mask(struct rtw_dev *rtwdev, u32 addr, u32 mask, u32 data)
  
-@@ -208,9 +208,10 @@ void rtw_tx_report_enqueue(struct rtw_dev *rtwdev, struct sk_buff *skb, u8 sn)
- 	__skb_queue_tail(&tx_report->queue, skb);
- 	spin_unlock_irqrestore(&tx_report->q_lock, flags);
- 
--	if (rtwdev->chip->id == RTW_CHIP_TYPE_8723D &&
--	    rtwdev->hci.type == RTW_HCI_TYPE_USB)
--		timeout = msecs_to_jiffies(2500);
-+	if (rtwdev->hci.type == RTW_HCI_TYPE_PCIE)
-+		timeout = RTW_TX_PROBE_TIMEOUT_SHORT;
-+	else
-+		timeout = RTW_TX_PROBE_TIMEOUT_LONG;
- 
- 	mod_timer(&tx_report->purge_timer, jiffies + timeout);
- }
-diff --git a/drivers/net/wireless/realtek/rtw88/tx.h b/drivers/net/wireless/realtek/rtw88/tx.h
-index d34cdec..168f48e 100644
---- a/drivers/net/wireless/realtek/rtw88/tx.h
-+++ b/drivers/net/wireless/realtek/rtw88/tx.h
-@@ -7,7 +7,8 @@
- 
- #define RTK_TX_MAX_AGG_NUM_MASK		0x1f
- 
--#define RTW_TX_PROBE_TIMEOUT		msecs_to_jiffies(500)
-+#define RTW_TX_PROBE_TIMEOUT_SHORT	msecs_to_jiffies(500)
-+#define RTW_TX_PROBE_TIMEOUT_LONG	msecs_to_jiffies(2500)
- 
- struct rtw_tx_desc {
- 	__le32 w0;
+ #define RTW8822B_EDCCA_MAX	0x7f
+ #define RTW8822B_EDCCA_SRC_DEF	1
++/* nominally -60 dBm: 3 dB below the EN 300 328 level at 20 dBm e.i.r.p. */
++#define RTW8822B_EDCCA_ETSI_2G	50
+ #define REG_HTSTFWT	0x800
+ #define REG_RXCCAMSK	0x814
+ #define REG_L1WT	0x83c
 diff --git a/drivers/net/wireless/realtek/rtw88/usb.c b/drivers/net/wireless/realtek/rtw88/usb.c
-index c7f723c..6dffcfc 100644
+index caba2e2..ece6c0a 100644
 --- a/drivers/net/wireless/realtek/rtw88/usb.c
 +++ b/drivers/net/wireless/realtek/rtw88/usb.c
-@@ -974,7 +974,11 @@ static int rtw_usb_init_rx(struct rtw_dev *rtwdev)
+@@ -391,6 +391,51 @@ static int rtw_usb_write_port(struct rtw_dev *rtwdev, u8 qsel, struct sk_buff *s
+ 	return ret;
+ }
+ 
++static void rtw_usb_write_port_sync_complete(struct urb *urb)
++{
++	complete(urb->context);
++}
++
++static int rtw_usb_write_port_sync(struct rtw_dev *rtwdev, u8 qsel,
++				   struct sk_buff *skb)
++{
++	struct rtw_usb *rtwusb = rtw_get_usb_priv(rtwdev);
++	struct usb_device *usbd = rtwusb->udev;
++	int ep = qsel_to_ep(rtwusb, qsel);
++	DECLARE_COMPLETION_ONSTACK(done);
++	unsigned int pipe;
++	struct urb *urb;
++	int ret;
++
++	if (ep < 0)
++		return ep;
++
++	pipe = usb_sndbulkpipe(usbd, rtwusb->out_ep[ep]);
++	urb = usb_alloc_urb(0, GFP_KERNEL);
++	if (!urb)
++		return -ENOMEM;
++
++	usb_fill_bulk_urb(urb, usbd, pipe, skb->data, skb->len,
++			  rtw_usb_write_port_sync_complete, &done);
++	urb->transfer_flags |= URB_ZERO_PACKET;
++	ret = usb_submit_urb(urb, GFP_KERNEL);
++	if (ret)
++		goto out;
++
++	if (wait_for_completion_timeout(&done, secs_to_jiffies(5))) {
++		ret = urb->status;
++	} else {
++		/* timed out; usb_kill_urb() waits for the completion handler */
++		usb_kill_urb(urb);
++		ret = urb->status == -ENOENT ? -ETIMEDOUT : urb->status;
++	}
++
++out:
++	usb_free_urb(urb);
++
++	return ret;
++}
++
+ static bool rtw_usb_tx_agg_skb(struct rtw_usb *rtwusb, struct sk_buff_head *list)
+ {
+ 	struct rtw_dev *rtwdev = rtwusb->rtwdev;
+@@ -503,13 +548,13 @@ static void rtw_usb_write_port_complete(struct urb *urb)
+ 
+ static int rtw_usb_write_data(struct rtw_dev *rtwdev,
+ 			      struct rtw_tx_pkt_info *pkt_info,
+-			      u8 *buf)
++			      u8 *buf, bool sync)
+ {
+ 	const struct rtw_chip_info *chip = rtwdev->chip;
+ 	struct sk_buff *skb;
+ 	unsigned int size;
+ 	u8 qsel;
+-	int ret = 0;
++	int ret;
+ 
+ 	size = pkt_info->tx_pkt_size;
+ 	qsel = pkt_info->qsel;
+@@ -525,12 +570,16 @@ static int rtw_usb_write_data(struct rtw_dev *rtwdev,
+ 	rtw_tx_fill_tx_desc(rtwdev, pkt_info, skb);
+ 	rtw_tx_fill_txdesc_checksum(rtwdev, pkt_info, skb->data);
+ 
+-	ret = rtw_usb_write_port(rtwdev, qsel, skb,
+-				 rtw_usb_write_port_complete, skb);
+-	if (unlikely(ret)) {
++	if (sync)
++		ret = rtw_usb_write_port_sync(rtwdev, qsel, skb);
++	else
++		ret = rtw_usb_write_port(rtwdev, qsel, skb,
++					 rtw_usb_write_port_complete, skb);
++	if (unlikely(ret))
+ 		rtw_err(rtwdev, "failed to do USB write, ret=%d\n", ret);
++
++	if (ret || sync)
+ 		dev_kfree_skb_any(skb);
+-	}
+ 
+ 	return ret;
+ }
+@@ -546,7 +595,8 @@ static int rtw_usb_write_data_rsvd_page(struct rtw_dev *rtwdev, u8 *buf,
+ 	pkt_info.offset = chip->tx_pkt_desc_sz;
+ 	pkt_info.ls = true;
+ 
+-	return rtw_usb_write_data(rtwdev, &pkt_info, buf);
++	/* the caller checks BCN_VALID right after this, so wait for the URB */
++	return rtw_usb_write_data(rtwdev, &pkt_info, buf, true);
+ }
+ 
+ static int rtw_usb_write_data_h2c(struct rtw_dev *rtwdev, u8 *buf, u32 size)
+@@ -556,7 +606,7 @@ static int rtw_usb_write_data_h2c(struct rtw_dev *rtwdev, u8 *buf, u32 size)
+ 	pkt_info.tx_pkt_size = size;
+ 	pkt_info.qsel = TX_DESC_QSEL_H2C;
+ 
+-	return rtw_usb_write_data(rtwdev, &pkt_info, buf);
++	return rtw_usb_write_data(rtwdev, &pkt_info, buf, false);
+ }
+ 
+ static bool rtw_usb_bmc_needs_dtim(struct sk_buff *skb)
+@@ -1030,7 +1080,11 @@ static int rtw_usb_init_rx(struct rtw_dev *rtwdev)
  	struct sk_buff *rx_skb;
  	int i;
  
@@ -10025,11 +10149,3279 @@ index c7f723c..6dffcfc 100644
  	if (!rtwusb->rxwq) {
  		rtw_err(rtwdev, "failed to create RX work queue\n");
  		return -ENOMEM;
+diff --git a/drivers/net/wireless/realtek/rtw89/Kconfig b/drivers/net/wireless/realtek/rtw89/Kconfig
+index 5e19530..f1fcfe5 100644
+--- a/drivers/net/wireless/realtek/rtw89/Kconfig
++++ b/drivers/net/wireless/realtek/rtw89/Kconfig
+@@ -88,6 +88,18 @@ config RTW89_8852AE
+ 
+ 	  802.11ax PCIe wireless network (Wi-Fi 6) adapter
+ 
++config RTW89_8852AU
++	tristate "Realtek 8852AU USB wireless network (Wi-Fi 6) adapter"
++	depends on m
++	depends on USB
++	select RTW89_CORE
++	select RTW89_USB
++	select RTW89_8852A
++	help
++	  Select this option will enable support for 8852AU chipset
++
++	  802.11ax USB wireless network (Wi-Fi 6) adapter
++
+ config RTW89_8852BE
+ 	tristate "Realtek 8852BE PCI wireless network (Wi-Fi 6) adapter"
+ 	depends on m
+@@ -139,6 +151,18 @@ config RTW89_8852CE
+ 
+ 	  802.11ax PCIe wireless network (Wi-Fi 6E) adapter
+ 
++config RTW89_8852CU
++	tristate "Realtek 8852CU USB wireless network (Wi-Fi 6E) adapter"
++	depends on m
++	depends on USB
++	select RTW89_CORE
++	select RTW89_USB
++	select RTW89_8852C
++	help
++	  Select this option will enable support for 8852CU chipset
++
++	  802.11ax USB wireless network (Wi-Fi 6E) adapter
++
+ config RTW89_8922AE
+ 	tristate "Realtek 8922AE/8922AE-VS PCI wireless network (Wi-Fi 7) adapter"
+ 	depends on m
+@@ -154,6 +178,19 @@ config RTW89_8922AE
+ 
+ 	  The variant 8922AE-VS has the same features except 1024-QAM.
+ 
++config RTW89_8922AU
++	tristate "Realtek 8922AU USB wireless network (Wi-Fi 7) adapter"
++	depends on m
++	depends on USB
++	select RTW89_CORE
++	select RTW89_USB
++	select RTW89_8922A
++	help
++	  Select this option will enable support for 8922AU chipset
++
++	  802.11be USB wireless network (Wi-Fi 7) adapter
++	  supporting 2x2 2GHz/5GHz/6GHz 4096-QAM 160MHz channels.
++
+ config RTW89_DEBUG
+ 	bool
+ 
+diff --git a/drivers/net/wireless/realtek/rtw89/Makefile b/drivers/net/wireless/realtek/rtw89/Makefile
+index 8bbfcee..a36e725 100644
+--- a/drivers/net/wireless/realtek/rtw89/Makefile
++++ b/drivers/net/wireless/realtek/rtw89/Makefile
+@@ -43,6 +43,9 @@ rtw89_8852a-objs := rtw8852a.o \
+ obj-$(CPTCFG_RTW89_8852AE) += rtw89_8852ae.o
+ rtw89_8852ae-objs := rtw8852ae.o
+ 
++obj-$(CPTCFG_RTW89_8852AU) += rtw89_8852au.o
++rtw89_8852au-objs := rtw8852au.o
++
+ obj-$(CPTCFG_RTW89_8852B_COMMON) += rtw89_8852b_common.o
+ rtw89_8852b_common-objs := rtw8852b_common.o
+ 
+@@ -75,6 +78,9 @@ rtw89_8852c-objs := rtw8852c.o \
+ obj-$(CPTCFG_RTW89_8852CE) += rtw89_8852ce.o
+ rtw89_8852ce-objs := rtw8852ce.o
+ 
++obj-$(CPTCFG_RTW89_8852CU) += rtw89_8852cu.o
++rtw89_8852cu-objs := rtw8852cu.o
++
+ obj-$(CPTCFG_RTW89_8922A) += rtw89_8922a.o
+ rtw89_8922a-objs := rtw8922a.o \
+ 		    rtw8922a_rfk.o
+@@ -82,6 +88,9 @@ rtw89_8922a-objs := rtw8922a.o \
+ obj-$(CPTCFG_RTW89_8922AE) += rtw89_8922ae.o
+ rtw89_8922ae-objs := rtw8922ae.o
+ 
++obj-$(CPTCFG_RTW89_8922AU) += rtw89_8922au.o
++rtw89_8922au-objs := rtw8922au.o
++
+ rtw89_core-$(CPTCFG_RTW89_DEBUG) += debug.o
+ 
+ obj-$(CPTCFG_RTW89_PCI) += rtw89_pci.o
+diff --git a/drivers/net/wireless/realtek/rtw89/core.c b/drivers/net/wireless/realtek/rtw89/core.c
+index 6bc1d7c..4578e51 100644
+--- a/drivers/net/wireless/realtek/rtw89/core.c
++++ b/drivers/net/wireless/realtek/rtw89/core.c
+@@ -759,6 +759,28 @@ u8 rtw89_core_get_ch_dma_v1(struct rtw89_dev *rtwdev, u8 qsel)
+ }
+ EXPORT_SYMBOL(rtw89_core_get_ch_dma_v1);
+ 
++u8 rtw89_core_get_ch_dma_v2(struct rtw89_dev *rtwdev, u8 qsel)
++{
++	switch (qsel) {
++	default:
++		rtw89_warn(rtwdev, "Cannot map qsel to dma v2: %d\n", qsel);
++		fallthrough;
++	case RTW89_TX_QSEL_BE_0:
++	case RTW89_TX_QSEL_VO_0:
++		return RTW89_TXCH_ACH0;
++	case RTW89_TX_QSEL_BK_0:
++	case RTW89_TX_QSEL_VI_0:
++		return RTW89_TXCH_ACH2;
++	case RTW89_TX_QSEL_B0_MGMT:
++	case RTW89_TX_QSEL_B0_HI:
++		return RTW89_TXCH_CH8;
++	case RTW89_TX_QSEL_B1_MGMT:
++	case RTW89_TX_QSEL_B1_HI:
++		return RTW89_TXCH_CH10;
++	}
++}
++EXPORT_SYMBOL(rtw89_core_get_ch_dma_v2);
++
+ static void
+ rtw89_core_tx_update_mgmt_info(struct rtw89_dev *rtwdev,
+ 			       struct rtw89_core_tx_request *tx_req)
+@@ -1091,32 +1113,38 @@ rtw89_core_tx_update_desc_info(struct rtw89_dev *rtwdev,
+ 	struct ieee80211_tx_info *info = IEEE80211_SKB_CB(skb);
+ 	struct ieee80211_hdr *hdr = (void *)skb->data;
+ 	struct rtw89_addr_cam_entry *addr_cam;
+-	enum rtw89_core_tx_type tx_type;
+ 	enum btc_pkt_type pkt_type;
+ 	bool upd_wlan_hdr = false;
+ 	bool is_bmc;
+ 	u16 seq;
+ 
++	desc_info->pkt_size = skb->len;
++
++	if (unlikely(tx_req->tx_type == RTW89_CORE_TX_TYPE_FWCMD)) {
++		rtw89_core_tx_update_h2c_info(rtwdev, tx_req);
++		return;
++	}
++
++	tx_req->tx_type = rtw89_core_get_tx_type(rtwdev, skb);
++
+ 	if (tx_req->sta)
+ 		desc_info->mlo = tx_req->sta->mlo;
+ 	else if (tx_req->vif)
+ 		desc_info->mlo = ieee80211_vif_is_mld(tx_req->vif);
+ 
+ 	seq = (le16_to_cpu(hdr->seq_ctrl) & IEEE80211_SCTL_SEQ) >> 4;
+-	if (tx_req->tx_type != RTW89_CORE_TX_TYPE_FWCMD) {
+-		tx_type = rtw89_core_get_tx_type(rtwdev, skb);
+-		tx_req->tx_type = tx_type;
++	addr_cam = rtw89_get_addr_cam_of(tx_req->rtwvif_link,
++					 tx_req->rtwsta_link);
++	if (addr_cam->valid && desc_info->mlo)
++		upd_wlan_hdr = true;
++
++	if (info->flags & IEEE80211_TX_CTL_REQ_TX_STATUS || tx_req->with_wait)
++		rtw89_tx_rpt_init(rtwdev, tx_req);
+ 
+-		addr_cam = rtw89_get_addr_cam_of(tx_req->rtwvif_link,
+-						 tx_req->rtwsta_link);
+-		if (addr_cam->valid && desc_info->mlo)
+-			upd_wlan_hdr = true;
+-	}
+ 	is_bmc = (is_broadcast_ether_addr(hdr->addr1) ||
+ 		  is_multicast_ether_addr(hdr->addr1));
+ 
+ 	desc_info->seq = seq;
+-	desc_info->pkt_size = skb->len;
+ 	desc_info->is_bmc = is_bmc;
+ 	desc_info->wd_page = true;
+ 	desc_info->hiq = info->flags & IEEE80211_TX_CTL_SEND_AFTER_DTIM;
+@@ -1133,8 +1161,7 @@ rtw89_core_tx_update_desc_info(struct rtw89_dev *rtwdev,
+ 		rtw89_core_tx_update_ampdu_info(rtwdev, tx_req, pkt_type);
+ 		rtw89_core_tx_update_llc_hdr(rtwdev, desc_info, skb);
+ 		break;
+-	case RTW89_CORE_TX_TYPE_FWCMD:
+-		rtw89_core_tx_update_h2c_info(rtwdev, tx_req);
++	default:
+ 		break;
+ 	}
+ }
+@@ -1243,6 +1270,7 @@ static int rtw89_core_tx_write_link(struct rtw89_dev *rtwdev,
+ 	tx_req.rtwvif_link = rtwvif_link;
+ 	tx_req.rtwsta_link = rtwsta_link;
+ 	tx_req.desc_info.sw_mld = sw_mld;
++	tx_req.with_wait = !!wait;
+ 
+ 	rtw89_traffic_stats_accu(rtwdev, rtwvif, skb, true, true);
+ 	rtw89_wow_parse_akm(rtwdev, skb);
+@@ -1400,7 +1428,10 @@ static __le32 rtw89_build_txwd_info1(struct rtw89_tx_desc_info *desc_info)
+ 	u32 dword = FIELD_PREP(RTW89_TXWD_INFO1_MAX_AGGNUM, desc_info->ampdu_num) |
+ 		    FIELD_PREP(RTW89_TXWD_INFO1_A_CTRL_BSR, desc_info->a_ctrl_bsr) |
+ 		    FIELD_PREP(RTW89_TXWD_INFO1_DATA_RTY_LOWEST_RATE,
+-			       desc_info->data_retry_lowest_rate);
++			       desc_info->data_retry_lowest_rate) |
++		    FIELD_PREP(RTW89_TXWD_INFO1_DATA_TXCNT_LMT_SEL,
++			       desc_info->tx_cnt_lmt_en) |
++		    FIELD_PREP(RTW89_TXWD_INFO1_DATA_TXCNT_LMT, desc_info->tx_cnt_lmt);
+ 
+ 	return cpu_to_le32(dword);
+ }
+@@ -1424,11 +1455,19 @@ static __le32 rtw89_build_txwd_info2_v1(struct rtw89_tx_desc_info *desc_info)
+ 	return cpu_to_le32(dword);
+ }
+ 
++static __le32 rtw89_build_txwd_info3(struct rtw89_tx_desc_info *desc_info)
++{
++	u32 dword = FIELD_PREP(RTW89_TXWD_INFO3_SPE_RPT, desc_info->report);
++
++	return cpu_to_le32(dword);
++}
++
+ static __le32 rtw89_build_txwd_info4(struct rtw89_tx_desc_info *desc_info)
+ {
+ 	bool rts_en = !desc_info->is_bmc;
+ 	u32 dword = FIELD_PREP(RTW89_TXWD_INFO4_RTS_EN, rts_en) |
+-		    FIELD_PREP(RTW89_TXWD_INFO4_HW_RTS_EN, 1);
++		    FIELD_PREP(RTW89_TXWD_INFO4_HW_RTS_EN, 1) |
++		    FIELD_PREP(RTW89_TXWD_INFO4_SW_DEFINE, desc_info->sn);
+ 
+ 	return cpu_to_le32(dword);
+ }
+@@ -1451,6 +1490,7 @@ void rtw89_core_fill_txdesc(struct rtw89_dev *rtwdev,
+ 	txwd_info->dword0 = rtw89_build_txwd_info0(desc_info);
+ 	txwd_info->dword1 = rtw89_build_txwd_info1(desc_info);
+ 	txwd_info->dword2 = rtw89_build_txwd_info2(desc_info);
++	txwd_info->dword3 = rtw89_build_txwd_info3(desc_info);
+ 	txwd_info->dword4 = rtw89_build_txwd_info4(desc_info);
+ 
+ }
+@@ -1480,6 +1520,7 @@ void rtw89_core_fill_txdesc_v1(struct rtw89_dev *rtwdev,
+ 	txwd_info->dword0 = rtw89_build_txwd_info0_v1(desc_info);
+ 	txwd_info->dword1 = rtw89_build_txwd_info1(desc_info);
+ 	txwd_info->dword2 = rtw89_build_txwd_info2_v1(desc_info);
++	txwd_info->dword3 = rtw89_build_txwd_info3(desc_info);
+ 	txwd_info->dword4 = rtw89_build_txwd_info4(desc_info);
+ }
+ EXPORT_SYMBOL(rtw89_core_fill_txdesc_v1);
+@@ -1565,7 +1606,10 @@ static __le32 rtw89_build_txwd_info0_v2(struct rtw89_tx_desc_info *desc_info)
+ 	u32 dword = FIELD_PREP(BE_TXD_INFO0_DATA_STBC, desc_info->stbc) |
+ 		    FIELD_PREP(BE_TXD_INFO0_DATA_LDPC, desc_info->ldpc) |
+ 		    FIELD_PREP(BE_TXD_INFO0_DISDATAFB, desc_info->dis_data_fb) |
+-		    FIELD_PREP(BE_TXD_INFO0_MULTIPORT_ID, desc_info->port);
++		    FIELD_PREP(BE_TXD_INFO0_MULTIPORT_ID, desc_info->port) |
++		    FIELD_PREP(BE_TXD_INFO0_DATA_TXCNT_LMT_SEL,
++			       desc_info->tx_cnt_lmt_en) |
++		    FIELD_PREP(BE_TXD_INFO0_DATA_TXCNT_LMT, desc_info->tx_cnt_lmt);
+ 
+ 	return cpu_to_le32(dword);
+ }
+@@ -1575,7 +1619,8 @@ static __le32 rtw89_build_txwd_info1_v2(struct rtw89_tx_desc_info *desc_info)
+ 	u32 dword = FIELD_PREP(BE_TXD_INFO1_MAX_AGG_NUM, desc_info->ampdu_num) |
+ 		    FIELD_PREP(BE_TXD_INFO1_A_CTRL_BSR, desc_info->a_ctrl_bsr) |
+ 		    FIELD_PREP(BE_TXD_INFO1_DATA_RTY_LOWEST_RATE,
+-			       desc_info->data_retry_lowest_rate);
++			       desc_info->data_retry_lowest_rate) |
++		    FIELD_PREP(BE_TXD_INFO1_SW_DEFINE, desc_info->sn);
+ 
+ 	return cpu_to_le32(dword);
+ }
+@@ -1584,7 +1629,8 @@ static __le32 rtw89_build_txwd_info2_v2(struct rtw89_tx_desc_info *desc_info)
+ {
+ 	u32 dword = FIELD_PREP(BE_TXD_INFO2_AMPDU_DENSITY, desc_info->ampdu_density) |
+ 		    FIELD_PREP(BE_TXD_INFO2_FORCE_KEY_EN, desc_info->sec_en) |
+-		    FIELD_PREP(BE_TXD_INFO2_SEC_CAM_IDX, desc_info->sec_cam_idx);
++		    FIELD_PREP(BE_TXD_INFO2_SEC_CAM_IDX, desc_info->sec_cam_idx) |
++		    FIELD_PREP(BE_TXD_INFO2_SPE_RPT_V1, desc_info->report);
+ 
+ 	return cpu_to_le32(dword);
+ }
+@@ -5837,6 +5883,7 @@ int rtw89_core_init(struct rtw89_dev *rtwdev)
+ 	wiphy_work_init(&rtwdev->cancel_6ghz_probe_work, rtw89_cancel_6ghz_probe_work);
+ 	INIT_WORK(&rtwdev->load_firmware_work, rtw89_load_firmware_work);
+ 
++	spin_lock_init(&rtwdev->tx_rpt.skb_lock);
+ 	skb_queue_head_init(&rtwdev->c2h_queue);
+ 	rtw89_core_ppdu_sts_init(rtwdev);
+ 	rtw89_traffic_stats_init(rtwdev, &rtwdev->stats);
+diff --git a/drivers/net/wireless/realtek/rtw89/core.h b/drivers/net/wireless/realtek/rtw89/core.h
+index 4f2a9ac..fa246bf 100644
+--- a/drivers/net/wireless/realtek/rtw89/core.h
++++ b/drivers/net/wireless/realtek/rtw89/core.h
+@@ -15,6 +15,7 @@
+ 
+ struct rtw89_dev;
+ struct rtw89_pci_info;
++struct rtw89_usb_info;
+ struct rtw89_mac_gen_def;
+ struct rtw89_phy_gen_def;
+ struct rtw89_fw_blacklist;
+@@ -1169,6 +1170,10 @@ struct rtw89_tx_desc_info {
+ 	u8 ampdu_density;
+ 	u8 ampdu_num;
+ 	bool sec_en;
++	bool report;
++	bool tx_cnt_lmt_en;
++	u8 sn: 4;
++	u8 tx_cnt_lmt: 6;
+ 	u8 addr_info_nr;
+ 	u8 sec_keyid;
+ 	u8 sec_type;
+@@ -1202,6 +1207,8 @@ struct rtw89_core_tx_request {
+ 	struct rtw89_vif_link *rtwvif_link;
+ 	struct rtw89_sta_link *rtwsta_link;
+ 	struct rtw89_tx_desc_info desc_info;
++
++	bool with_wait;
+ };
+ 
+ struct rtw89_txq {
+@@ -3509,6 +3516,20 @@ struct rtw89_phy_rate_pattern {
+ 	bool enable;
+ };
+ 
++#define RTW89_TX_DONE			0x0
++#define RTW89_TX_RETRY_LIMIT		0x1
++#define RTW89_TX_LIFE_TIME		0x2
++#define RTW89_TX_MACID_DROP		0x3
++
++#define RTW89_MAX_TX_RPTS		16
++#define RTW89_MAX_TX_RPTS_MASK		(RTW89_MAX_TX_RPTS - 1)
++struct rtw89_tx_rpt {
++	struct sk_buff *skbs[RTW89_MAX_TX_RPTS];
++	/* protect skbs array access/modification */
++	spinlock_t skb_lock;
++	atomic_t sn;
++};
++
+ #define RTW89_TX_WAIT_WORK_TIMEOUT msecs_to_jiffies(500)
+ struct rtw89_tx_wait_info {
+ 	struct rcu_head rcu_head;
+@@ -3520,6 +3541,8 @@ struct rtw89_tx_wait_info {
+ 
+ struct rtw89_tx_skb_data {
+ 	struct rtw89_tx_wait_info __rcu *wait;
++	u8 tx_rpt_sn;
++	u8 tx_pkt_cnt_lmt;
+ 	u8 hci_priv[];
+ };
+ 
+@@ -3691,6 +3714,7 @@ struct rtw89_hci_info {
+ 	u32 rpwm_addr;
+ 	u32 cpwm_addr;
+ 	bool paused;
++	bool tx_rpt_enabled;
+ };
+ 
+ struct rtw89_chip_ops {
+@@ -3767,7 +3791,7 @@ struct rtw89_chip_ops {
+ 	void (*fill_txdesc_fwcmd)(struct rtw89_dev *rtwdev,
+ 				  struct rtw89_tx_desc_info *desc_info,
+ 				  void *txdesc);
+-	u8 (*get_ch_dma)(struct rtw89_dev *rtwdev, u8 qsel);
++	u8 (*get_ch_dma[RTW89_HCI_TYPE_NUM])(struct rtw89_dev *rtwdev, u8 qsel);
+ 	int (*cfg_ctrl_path)(struct rtw89_dev *rtwdev, bool wl);
+ 	int (*mac_cfg_gnt)(struct rtw89_dev *rtwdev,
+ 			   const struct rtw89_mac_ax_coex_gnt *gnt_cfg);
+@@ -3956,13 +3980,14 @@ struct rtw89_dle_size {
+ 	u16 pge_size;
+ 	u16 lnk_pge_num;
+ 	u16 unlnk_pge_num;
+-	/* for WiFi 7 chips below */
++	/* for WiFi 7 chips below (suffix v1) */
+ 	u32 srt_ofst;
+ };
+ 
+ struct rtw89_wde_quota {
+ 	u16 hif;
+ 	u16 wcpu;
++	/* unused dcpu isn't listed */
+ 	u16 pkt_in;
+ 	u16 cpu_io;
+ };
+@@ -3980,8 +4005,10 @@ struct rtw89_ple_quota {
+ 	u16 wd_rel;
+ 	u16 cpu_io;
+ 	u16 tx_rpt;
+-	/* for WiFi 7 chips below */
++	/* for WiFi 7 chips below (suffix v1) */
+ 	u16 h2d;
++	/* for WiFi 7 chips after 8922D (suffix v2) */
++	u16 snrpt;
+ };
+ 
+ struct rtw89_rsvd_quota {
+@@ -4002,6 +4029,17 @@ struct rtw89_dle_rsvd_size {
+ 	u32 size;
+ };
+ 
++struct rtw89_dle_input {
++	u32 tx_ampdu_num_b0;
++	u32 tx_ampdu_num_b1;
++	u32 tx_amsdu_size; /* unit: KB */
++	u32 h2c_max_size;
++	u32 rx_amsdu_size; /* unit: KB */
++	u32 c2h_max_size;
++	u32 mpdu_info_tbl_b0;
++	u32 mpdu_info_tbl_b1;
++};
++
+ struct rtw89_dle_mem {
+ 	enum rtw89_qta_mode mode;
+ 	const struct rtw89_dle_size *wde_size;
+@@ -4014,6 +4052,8 @@ struct rtw89_dle_mem {
+ 	const struct rtw89_rsvd_quota *rsvd_qt;
+ 	const struct rtw89_dle_rsvd_size *rsvd0_size;
+ 	const struct rtw89_dle_rsvd_size *rsvd1_size;
++	/* for WiFi 7 chips after 8922D */
++	const struct rtw89_dle_input *dle_input;
+ };
+ 
+ struct rtw89_reg_def {
+@@ -4393,7 +4433,7 @@ struct rtw89_chip_info {
+ 	u16 max_amsdu_limit;
+ 	bool dis_2g_40m_ul_ofdma;
+ 	u32 rsvd_ple_ofst;
+-	const struct rtw89_hfc_param_ini *hfc_param_ini[RTW89_HCI_TYPE_NUM];
++	const struct rtw89_hfc_param_ini *hfc_param_ini[RTW89_HCI_DLE_TYPE_NUM];
+ 	const struct rtw89_dle_mem *dle_mem[RTW89_HCI_DLE_TYPE_NUM];
+ 	u8 wde_qempty_acq_grpnum;
+ 	u8 wde_qempty_mgq_grpsel;
+@@ -4517,6 +4557,7 @@ struct rtw89_chip_variant {
+ 
+ union rtw89_bus_info {
+ 	const struct rtw89_pci_info *pci;
++	const struct rtw89_usb_info *usb;
+ };
+ 
+ struct rtw89_driver_info {
+@@ -6011,6 +6052,8 @@ struct rtw89_dev {
+ 	struct list_head tx_waits;
+ 	struct wiphy_delayed_work tx_wait_work;
+ 
++	struct rtw89_tx_rpt tx_rpt;
++
+ 	struct rtw89_cam_info cam_info;
+ 
+ 	struct sk_buff_head c2h_queue;
+@@ -6302,6 +6345,7 @@ static inline int rtw89_hci_tx_write(struct rtw89_dev *rtwdev,
+ static inline void rtw89_hci_reset(struct rtw89_dev *rtwdev)
+ {
+ 	rtwdev->hci.ops->reset(rtwdev);
++	/* hci.ops->reset must complete all pending TX wait SKBs */
+ 	rtw89_tx_wait_list_clear(rtwdev);
+ }
+ 
+@@ -7261,7 +7305,7 @@ u8 rtw89_chip_get_ch_dma(struct rtw89_dev *rtwdev, u8 qsel)
+ {
+ 	const struct rtw89_chip_info *chip = rtwdev->chip;
+ 
+-	return chip->ops->get_ch_dma(rtwdev, qsel);
++	return chip->ops->get_ch_dma[rtwdev->hci.type](rtwdev, qsel);
+ }
+ 
+ static inline
+@@ -7392,27 +7436,28 @@ static inline struct sk_buff *rtw89_alloc_skb_for_rx(struct rtw89_dev *rtwdev,
+ 	return dev_alloc_skb(length);
+ }
+ 
++static inline bool rtw89_core_is_tx_wait(struct rtw89_dev *rtwdev,
++					 struct rtw89_tx_skb_data *skb_data)
++{
++	return rcu_access_pointer(skb_data->wait);
++}
++
+ static inline bool rtw89_core_tx_wait_complete(struct rtw89_dev *rtwdev,
+ 					       struct rtw89_tx_skb_data *skb_data,
+-					       bool tx_done)
++					       u8 tx_status)
+ {
+ 	struct rtw89_tx_wait_info *wait;
+-	bool ret = false;
+ 
+-	rcu_read_lock();
++	guard(rcu)();
+ 
+ 	wait = rcu_dereference(skb_data->wait);
+ 	if (!wait)
+-		goto out;
++		return false;
+ 
+-	ret = true;
+-	wait->tx_done = tx_done;
++	wait->tx_done = tx_status == RTW89_TX_DONE;
+ 	/* Don't access skb anymore after completion */
+ 	complete_all(&wait->completion);
+-
+-out:
+-	rcu_read_unlock();
+-	return ret;
++	return true;
+ }
+ 
+ static inline bool rtw89_is_mlo_1_1(struct rtw89_dev *rtwdev)
+@@ -7515,6 +7560,7 @@ void rtw89_core_fill_txdesc_fwcmd_v2(struct rtw89_dev *rtwdev,
+ 				     void *txdesc);
+ u8 rtw89_core_get_ch_dma(struct rtw89_dev *rtwdev, u8 qsel);
+ u8 rtw89_core_get_ch_dma_v1(struct rtw89_dev *rtwdev, u8 qsel);
++u8 rtw89_core_get_ch_dma_v2(struct rtw89_dev *rtwdev, u8 qsel);
+ void rtw89_core_rx(struct rtw89_dev *rtwdev,
+ 		   struct rtw89_rx_desc_info *desc_info,
+ 		   struct sk_buff *skb);
+diff --git a/drivers/net/wireless/realtek/rtw89/fw.c b/drivers/net/wireless/realtek/rtw89/fw.c
+index c4fb9c2..383bfe1 100644
+--- a/drivers/net/wireless/realtek/rtw89/fw.c
++++ b/drivers/net/wireless/realtek/rtw89/fw.c
+@@ -3254,6 +3254,7 @@ int rtw89_fw_h2c_default_cmac_tbl(struct rtw89_dev *rtwdev,
+ 		SET_CMC_TBL_ANTSEL_C(skb->data, 0);
+ 		SET_CMC_TBL_ANTSEL_D(skb->data, 0);
+ 	}
++	SET_CMC_TBL_MGQ_RPT_EN(skb->data, rtwdev->hci.tx_rpt_enabled);
+ 	SET_CMC_TBL_DOPPLER_CTRL(skb->data, 0);
+ 	SET_CMC_TBL_TXPWR_TOLERENCE(skb->data, 0);
+ 	if (rtwvif_link->net_type == RTW89_NET_TYPE_AP_MODE)
+@@ -3299,7 +3300,8 @@ int rtw89_fw_h2c_default_cmac_tbl_g7(struct rtw89_dev *rtwdev,
+ 	h2c->c0 = le32_encode_bits(mac_id, CCTLINFO_G7_C0_MACID) |
+ 		  le32_encode_bits(1, CCTLINFO_G7_C0_OP);
+ 
+-	h2c->w0 = le32_encode_bits(4, CCTLINFO_G7_W0_DATARATE);
++	h2c->w0 = le32_encode_bits(4, CCTLINFO_G7_W0_DATARATE) |
++		  le32_encode_bits(rtwdev->hci.tx_rpt_enabled, CCTLINFO_G7_W0_MGQ_RPT_EN);
+ 	h2c->m0 = cpu_to_le32(CCTLINFO_G7_W0_ALL);
+ 
+ 	h2c->w1 = le32_encode_bits(4, CCTLINFO_G7_W1_DATA_RTY_LOWEST_RATE) |
+diff --git a/drivers/net/wireless/realtek/rtw89/fw.h b/drivers/net/wireless/realtek/rtw89/fw.h
+index 98078a3..3d8a2b1 100644
+--- a/drivers/net/wireless/realtek/rtw89/fw.h
++++ b/drivers/net/wireless/realtek/rtw89/fw.h
+@@ -3751,6 +3751,47 @@ struct rtw89_c2h_scanofld {
+ #define RTW89_GET_MAC_C2H_MCC_REQ_ACK_H2C_FUNC(c2h) \
+ 	le32_get_bits(*((const __le32 *)(c2h) + 2), GENMASK(15, 8))
+ 
++struct rtw89_c2h_mac_tx_rpt {
++	struct rtw89_c2h_hdr hdr;
++	__le32 w2;
++	__le32 w3;
++	__le32 w4;
++	__le32 w5;
++	__le32 w6;
++	__le32 w7;
++} __packed;
++
++#define RTW89_C2H_MAC_TX_RPT_W2_TX_STATE GENMASK(7, 6)
++#define RTW89_C2H_MAC_TX_RPT_W2_SW_DEFINE GENMASK(11, 8)
++#define RTW89_C2H_MAC_TX_RPT_W5_DATA_TX_CNT GENMASK(13, 8)
++#define RTW89_C2H_MAC_TX_RPT_W5_DATA_TX_CNT_V1 GENMASK(15, 10)
++
++struct rtw89_c2h_mac_tx_rpt_v2 {
++	struct rtw89_c2h_hdr hdr;
++	__le32 w2;
++	__le32 w3;
++	__le32 w4;
++	__le32 w5;
++	__le32 w6;
++	__le32 w7;
++	__le32 w8;
++	__le32 w9;
++	__le32 w10;
++	__le32 w11;
++	__le32 w12;
++	__le32 w13;
++	__le32 w14;
++	__le32 w15;
++	__le32 w16;
++	__le32 w17;
++	__le32 w18;
++	__le32 w19;
++} __packed;
++
++#define RTW89_C2H_MAC_TX_RPT_W12_TX_STATE_V2 GENMASK(9, 8)
++#define RTW89_C2H_MAC_TX_RPT_W12_SW_DEFINE_V2 GENMASK(15, 12)
++#define RTW89_C2H_MAC_TX_RPT_W14_DATA_TX_CNT_V2 GENMASK(15, 10)
++
+ struct rtw89_mac_mcc_tsf_rpt {
+ 	u32 macid_x;
+ 	u32 macid_y;
+diff --git a/drivers/net/wireless/realtek/rtw89/mac.c b/drivers/net/wireless/realtek/rtw89/mac.c
+index f0773f7..0bdcfc0 100644
+--- a/drivers/net/wireless/realtek/rtw89/mac.c
++++ b/drivers/net/wireless/realtek/rtw89/mac.c
+@@ -880,7 +880,7 @@ static int hfc_reset_param(struct rtw89_dev *rtwdev)
+ 	struct rtw89_hfc_param *param = &rtwdev->mac.hfc_param;
+ 	u8 qta_mode = rtwdev->mac.dle_info.qta_mode;
+ 
+-	param_inis = rtwdev->chip->hfc_param_ini[rtwdev->hci.type];
++	param_inis = rtwdev->chip->hfc_param_ini[rtwdev->hci.dle_type];
+ 	if (!param_inis)
+ 		return -EINVAL;
+ 
+@@ -1294,11 +1294,26 @@ static int rtw89_mac_sub_pwr_seq(struct rtw89_dev *rtwdev, u8 cv_msk,
+ static int rtw89_mac_pwr_seq(struct rtw89_dev *rtwdev,
+ 			     const struct rtw89_pwr_cfg * const *cfg_seq)
+ {
++	u8 intf_msk;
+ 	int ret;
+ 
++	switch (rtwdev->hci.type) {
++	case RTW89_HCI_TYPE_PCIE:
++		intf_msk = PWR_INTF_MSK_PCIE;
++		break;
++	case RTW89_HCI_TYPE_USB:
++		intf_msk = PWR_INTF_MSK_USB;
++		break;
++	case RTW89_HCI_TYPE_SDIO:
++		intf_msk = PWR_INTF_MSK_SDIO;
++		break;
++	default:
++		return -EOPNOTSUPP;
++	}
++
+ 	for (; *cfg_seq; cfg_seq++) {
+ 		ret = rtw89_mac_sub_pwr_seq(rtwdev, BIT(rtwdev->hal.cv),
+-					    PWR_INTF_MSK_PCIE, *cfg_seq);
++					    intf_msk, *cfg_seq);
+ 		if (ret)
+ 			return -EBUSY;
+ 	}
+@@ -1648,71 +1663,138 @@ const struct rtw89_mac_size_set rtw89_mac_size = {
+ 	.hfc_preccfg_pcie = {2, 40, 0, 0, 1, 0, 0, 0},
+ 	.hfc_prec_cfg_c0 = {2, 32, 0, 0, 0, 0, 0, 0},
+ 	.hfc_prec_cfg_c2 = {0, 256, 0, 0, 0, 0, 0, 0},
++	.hfc_prec_cfg_c3 = {18, 32, 148, 148, 1, 1, 1, 1},
++	.hfc_prec_cfg_c5 = {18, 32, 148, 148, 1, 1, 0, 1},
++	.hfc_prec_cfg_c6 = {8, 32, 148, 148, 1, 1, 0, 1},
+ 	/* PCIE 64 */
+ 	.wde_size0 = {RTW89_WDE_PG_64, 4095, 1,},
+ 	.wde_size0_v1 = {RTW89_WDE_PG_64, 3328, 0, 0,},
++	/* 8852A USB */
++	.wde_size1 = {RTW89_WDE_PG_64, 768, 0,},
+ 	/* DLFW */
++	.wde_size3_v1 = {RTW89_WDE_PG_64, 0, 3328, 0,},
+ 	.wde_size4 = {RTW89_WDE_PG_64, 0, 4096,},
+-	.wde_size4_v1 = {RTW89_WDE_PG_64, 0, 3328, 0,},
++	/* 8922A USB3.0 */
++	.wde_size4_v1 = {RTW89_WDE_PG_64, 892, 4, 0,},
++	.wde_size5_v1 = {RTW89_WDE_PG_64, 864, 32, 0,},
+ 	/* PCIE 64 */
+ 	.wde_size6 = {RTW89_WDE_PG_64, 512, 0,},
+ 	/* 8852B PCIE SCC */
+ 	.wde_size7 = {RTW89_WDE_PG_64, 510, 2,},
++	/* 8922A USB2.0 */
++	.wde_size7_v1 = {RTW89_WDE_PG_64, 508, 4,},
++	.wde_size8_v1 = {RTW89_WDE_PG_64, 634, 6,},
+ 	/* DLFW */
+ 	.wde_size9 = {RTW89_WDE_PG_64, 0, 1024,},
++	.wde_size16_v1 = {RTW89_WDE_PG_64, 639, 1, 0,},
++	/* 8852C USB3.0 */
++	.wde_size17 = {RTW89_WDE_PG_64, 354, 30,},
+ 	/* 8852C DLFW */
+ 	.wde_size18 = {RTW89_WDE_PG_64, 0, 2048,},
++	.wde_size18_v1 = {RTW89_WDE_PG_64, 0, 640, 0,},
+ 	/* 8852C PCIE SCC */
+ 	.wde_size19 = {RTW89_WDE_PG_64, 3328, 0,},
+ 	.wde_size23 = {RTW89_WDE_PG_64, 1022, 2,},
+ 	/* 8852B USB2.0/USB3.0 SCC */
+ 	.wde_size25 = {RTW89_WDE_PG_64, 162, 94,},
++	/* 8852C USB2.0 */
++	.wde_size31 = {RTW89_WDE_PG_64, 384, 0,},
+ 	/* PCIE */
+ 	.ple_size0 = {RTW89_PLE_PG_128, 1520, 16,},
+ 	.ple_size0_v1 = {RTW89_PLE_PG_128, 2688, 240, 212992,},
++	/* 8852A USB */
++	.ple_size1 = {RTW89_PLE_PG_128, 3184, 16,},
+ 	.ple_size3_v1 = {RTW89_PLE_PG_128, 2928, 0, 212992,},
+ 	/* DLFW */
+ 	.ple_size4 = {RTW89_PLE_PG_128, 64, 1472,},
++	/* 8922A USB3.0 */
++	.ple_size4_v1 = {RTW89_PLE_PG_256, 1963, 109, 57344,},
+ 	/* PCIE 64 */
+ 	.ple_size6 = {RTW89_PLE_PG_128, 496, 16,},
++	/* 8922A USB2.0 */
++	.ple_size6_v1 = {RTW89_PLE_PG_256, 2059, 109, 32768,},
++	.ple_size7_v1 = {RTW89_PLE_PG_256, 2027, 109, 40960,},
+ 	/* DLFW */
+ 	.ple_size8 = {RTW89_PLE_PG_128, 64, 960,},
+ 	.ple_size9 = {RTW89_PLE_PG_128, 2288, 16,},
++	/* 8852C USB */
++	.ple_size17 = {RTW89_PLE_PG_128, 3368, 24,},
+ 	/* 8852C DLFW */
+ 	.ple_size18 = {RTW89_PLE_PG_128, 2544, 16,},
+ 	/* 8852C PCIE SCC */
+ 	.ple_size19 = {RTW89_PLE_PG_128, 1904, 16,},
++	.ple_size20_v1 = {RTW89_PLE_PG_128, 2554, 182, 40960,},
++	.ple_size22_v1 = {RTW89_PLE_PG_128, 2736, 0, 40960,},
+ 	/* 8852B USB2.0 SCC */
+ 	.ple_size32 = {RTW89_PLE_PG_128, 620, 20,},
+ 	/* 8852B USB3.0 SCC */
+ 	.ple_size33 = {RTW89_PLE_PG_128, 632, 8,},
++	/* 8852C USB2.0 */
++	.ple_size34 = {RTW89_PLE_PG_128, 3374, 18,},
+ 	/* PCIE 64 */
+ 	.wde_qt0 = {3792, 196, 0, 107,},
+ 	.wde_qt0_v1 = {3302, 6, 0, 20,},
++	/* 8852A USB */
++	.wde_qt1 = {512, 196, 0, 60,},
++	.wde_qt3 = {0, 0, 0, 0,},
+ 	/* DLFW */
+ 	.wde_qt4 = {0, 0, 0, 0,},
++	/* 8922A USB3.0 */
++	.wde_qt4_v1 = {876, 6, 0, 10,},
++	.wde_qt5_v1 = {838, 6, 0, 20,},
+ 	/* PCIE 64 */
+ 	.wde_qt6 = {448, 48, 0, 16,},
+ 	/* 8852B PCIE SCC */
+ 	.wde_qt7 = {446, 48, 0, 16,},
++	/* 8922A USB2.0 */
++	.wde_qt7_v1 = {492, 6, 0, 10,},
++	.wde_qt8_v1 = {608, 6, 0, 20,},
++	/* 8852C USB3.0 */
++	.wde_qt16 = {344, 2, 0, 8,},
+ 	/* 8852C DLFW */
+ 	.wde_qt17 = {0, 0, 0,  0,},
+ 	/* 8852C PCIE SCC */
+ 	.wde_qt18 = {3228, 60, 0, 40,},
++	.wde_qt19_v1 = {613, 6, 0, 20,},
+ 	.wde_qt23 = {958, 48, 0, 16,},
+ 	/* 8852B USB2.0/USB3.0 SCC */
+ 	.wde_qt25 = {152, 2, 0, 8,},
++	/* 8852C USB2.0 */
++	.wde_qt31 = {338, 6, 0, 40,},
+ 	.ple_qt0 = {320, 320, 32, 16, 13, 13, 292, 292, 64, 18, 1, 4, 0,},
+ 	.ple_qt1 = {320, 320, 32, 16, 1316, 1316, 1595, 1595, 1367, 1321, 1, 1307, 0,},
+ 	/* PCIE SCC */
+ 	.ple_qt4 = {264, 0, 16, 20, 26, 13, 356, 0, 32, 40, 8,},
+ 	/* PCIE SCC */
+ 	.ple_qt5 = {264, 0, 32, 20, 64, 13, 1101, 0, 64, 128, 120,},
++	.ple_qt5_v2 = {0, 0, 32, 256, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0,},
++	/* 8922A USB3.0 */
++	.ple_qt6_v1 = {1806, 0, 16, 24, 7, 14, 57, 0, 12, 9, 1, 4, 0,},
++	.ple_qt7_v1 = {1806, 0, 16, 24, 20, 27, 70, 0, 25, 9, 1, 17, 0,},
++	.ple_qt8_v1 = {1638, 0, 16, 24, 7, 14, 99, 99, 24, 9, 1, 4, 0,},
++	/* PCIE SCC */
+ 	.ple_qt9 = {0, 0, 32, 256, 0, 0, 0, 0, 0, 0, 1, 0, 0,},
++	/* 8922A USB3.0 */
++	.ple_qt9_v1 = {1638, 0, 16, 24, 35, 42, 127, 127, 52, 9, 1, 32, 0,},
++	/* 8922A USB2.0 */
++	.ple_qt12_v1 = {463, 0, 16, 24, 7, 14, 57, 0, 12, 9, 1, 4, 0,},
+ 	/* DLFW */
+ 	.ple_qt13 = {0, 0, 16, 48, 0, 0, 0, 0, 0, 0, 0,},
++	/* 8922A USB2.0 */
++	.ple_qt13_v1 = {463, 0, 16, 24, 1459, 1466, 1509, 0, 1464, 9, 1, 1456, 0,},
++	.ple_qt14_v1 = {939, 0, 16, 24, 7, 14, 57, 57, 24, 9, 1, 4, 0,},
++	.ple_qt15_v1 = {939, 0, 16, 24, 882, 889, 932, 932, 899, 9, 1, 879, 0,},
+ 	/* PCIE 64 */
+ 	.ple_qt18 = {147, 0, 16, 20, 17, 13, 89, 0, 32, 14, 8, 0,},
++	/* 8852A USB SCC */
++	.ple_qt25 = {1536, 0, 16, 48, 13, 13, 360, 0, 32, 40, 8, 0,},
++	.ple_qt26 = {2654, 0, 1134, 48, 64, 13, 1478, 0, 64, 128, 120, 0,},
++	/* USB 52C USB3.0 */
++	.ple_qt42 = {1068, 0, 16, 48, 4, 13, 178, 0, 16, 1, 8, 16, 0,},
++	.ple_qt42_v2 = {91, 91, 32, 16, 19, 13, 91, 91, 44, 18, 1, 4, 0, 0,},
++	/* USB 52C USB3.0 */
++	.ple_qt43 = {3068, 0, 32, 48, 4, 13, 178, 0, 16, 1, 8, 16, 0,},
++	.ple_qt43_v2 = {645, 645, 32, 16, 2062, 2056, 2134, 2134, 2087, 2061, 1, 2047, 0, 0,},
+ 	/* DLFW 52C */
+ 	.ple_qt44 = {0, 0, 16, 256, 0, 0, 0, 0, 0, 0, 0, 0,},
+ 	/* DLFW 52C */
+@@ -1732,6 +1814,10 @@ const struct rtw89_mac_size_set rtw89_mac_size = {
+ 	/* USB3.0 52B 92K */
+ 	.ple_qt74 = {286, 0, 16, 48, 4, 13, 178, 0, 32, 14, 8, 0, 0,},
+ 	.ple_qt75 = {286, 0, 32, 48, 37, 13, 211, 0, 65, 14, 24, 0, 0,},
++	/* USB2.0 52C */
++	.ple_qt78 = {1560, 0, 16, 48, 13, 13, 390, 0, 32, 38, 8, 16, 0,},
++	/* USB2.0 52C */
++	.ple_qt79 = {1560, 0, 32, 48, 1253, 13, 1630, 0, 1272, 38, 120, 1256, 0,},
+ 	/* 8852A PCIE WOW */
+ 	.ple_qt_52a_wow = {264, 0, 32, 20, 64, 13, 1005, 0, 64, 128, 120,},
+ 	/* 8852B PCIE WOW */
+@@ -1742,8 +1828,16 @@ const struct rtw89_mac_size_set rtw89_mac_size = {
+ 	.ple_qt_51b_wow = {147, 0, 16, 20, 157, 13, 133, 0, 172, 14, 24, 0,},
+ 	.ple_rsvd_qt0 = {2, 107, 107, 6, 6, 6, 6, 0, 0, 0,},
+ 	.ple_rsvd_qt1 = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0,},
++	.ple_rsvd_qt2 = {1, 56, 28, 6, 6, 6, 6, 0, 0, 0,},
++	.ple_rsvd_qt9 = {1, 44, 44, 6, 6, 6, 6, 69, 0, 0,},
+ 	.rsvd0_size0 = {212992, 0,},
++	.rsvd0_size3 = {57344, 0,},
++	.rsvd0_size5 = {32768, 0,},
++	.rsvd0_size6 = {40960, 0,},
+ 	.rsvd1_size0 = {587776, 2048,},
++	.rsvd1_size2 = {391168, 2048,},
++	.dle_input3 = {0, 0, 0, 16384, 0, 2048, 0, 0,},
++	.dle_input18 = {128, 128, 11454, 2048, 0, 2048, 24, 24,},
+ };
+ EXPORT_SYMBOL(rtw89_mac_size);
+ 
+@@ -2324,7 +2418,8 @@ static int sec_eng_init_ax(struct rtw89_dev *rtwdev)
+ 	if (chip->chip_id == RTL8852C)
+ 		val |= B_AX_UC_MGNT_DEC;
+ 	if (chip->chip_id == RTL8852A || chip->chip_id == RTL8852B ||
+-	    chip->chip_id == RTL8851B)
++	    chip->chip_id == RTL8851B ||
++	    (chip->chip_id == RTL8852C && rtwdev->hci.type == RTW89_HCI_TYPE_USB))
+ 		val &= ~B_AX_TX_PARTIAL_MODE;
+ 	rtw89_write32(rtwdev, R_AX_SEC_ENG_CTRL, val);
+ 
+@@ -3985,8 +4080,15 @@ static void rtw89_mac_dmac_func_pre_en_ax(struct rtw89_dev *rtwdev)
+ 
+ 	val = rtw89_read32(rtwdev, R_AX_HAXI_INIT_CFG1);
+ 	val &= ~(B_AX_DMA_MODE_MASK | B_AX_STOP_AXI_MST);
+-	val |= FIELD_PREP(B_AX_DMA_MODE_MASK, DMA_MOD_PCIE_1B) |
+-	       B_AX_TXHCI_EN_V1 | B_AX_RXHCI_EN_V1;
++	val |= B_AX_TXHCI_EN_V1 | B_AX_RXHCI_EN_V1;
++
++	if (rtwdev->hci.type == RTW89_HCI_TYPE_PCIE)
++		val |= FIELD_PREP(B_AX_DMA_MODE_MASK, DMA_MOD_PCIE_1B);
++	else if (rtwdev->hci.type == RTW89_HCI_TYPE_USB)
++		val |= FIELD_PREP(B_AX_DMA_MODE_MASK, DMA_MOD_USB);
++	else
++		val |= FIELD_PREP(B_AX_DMA_MODE_MASK, DMA_MOD_SDIO);
++
+ 	rtw89_write32(rtwdev, R_AX_HAXI_INIT_CFG1, val);
+ 
+ 	rtw89_write32_clr(rtwdev, R_AX_HAXI_DMA_STOP1,
+@@ -5474,6 +5576,72 @@ rtw89_mac_c2h_mcc_status_rpt(struct rtw89_dev *rtwdev, struct sk_buff *c2h, u32
+ 	rtw89_complete_cond(&rtwdev->mcc.wait, cond, &data);
+ }
+ 
++static void
++rtw89_mac_c2h_tx_rpt(struct rtw89_dev *rtwdev, struct sk_buff *c2h, u32 len)
++{
++	struct rtw89_tx_rpt *tx_rpt = &rtwdev->tx_rpt;
++	struct rtw89_tx_skb_data *skb_data;
++	u8 sw_define, tx_status, txcnt;
++	struct sk_buff *skb;
++
++	if (rtwdev->chip->chip_id == RTL8922A) {
++		const struct rtw89_c2h_mac_tx_rpt_v2 *rpt_v2;
++
++		rpt_v2 = (const struct rtw89_c2h_mac_tx_rpt_v2 *)c2h->data;
++		sw_define = le32_get_bits(rpt_v2->w12,
++					  RTW89_C2H_MAC_TX_RPT_W12_SW_DEFINE_V2);
++		tx_status = le32_get_bits(rpt_v2->w12,
++					  RTW89_C2H_MAC_TX_RPT_W12_TX_STATE_V2);
++		txcnt = le32_get_bits(rpt_v2->w14,
++				      RTW89_C2H_MAC_TX_RPT_W14_DATA_TX_CNT_V2);
++	} else {
++		const struct rtw89_c2h_mac_tx_rpt *rpt;
++
++		rpt = (const struct rtw89_c2h_mac_tx_rpt *)c2h->data;
++		sw_define = le32_get_bits(rpt->w2, RTW89_C2H_MAC_TX_RPT_W2_SW_DEFINE);
++		tx_status = le32_get_bits(rpt->w2, RTW89_C2H_MAC_TX_RPT_W2_TX_STATE);
++		if (rtwdev->chip->chip_id == RTL8852C)
++			txcnt = le32_get_bits(rpt->w5,
++					      RTW89_C2H_MAC_TX_RPT_W5_DATA_TX_CNT_V1);
++		else
++			txcnt = le32_get_bits(rpt->w5,
++					      RTW89_C2H_MAC_TX_RPT_W5_DATA_TX_CNT);
++	}
++
++	rtw89_debug(rtwdev, RTW89_DBG_TXRX,
++		    "C2H TX RPT: sn %d, tx_status %d, txcnt %d\n",
++		    sw_define, tx_status, txcnt);
++
++	/* claim sw_define is not over size of tx_rpt->skbs[] */
++	static_assert(hweight32(RTW89_MAX_TX_RPTS_MASK) ==
++		      hweight32(RTW89_C2H_MAC_TX_RPT_W12_SW_DEFINE_V2) &&
++		      hweight32(RTW89_MAX_TX_RPTS_MASK) ==
++		      hweight32(RTW89_C2H_MAC_TX_RPT_W2_SW_DEFINE));
++
++	scoped_guard(spinlock_irqsave, &tx_rpt->skb_lock) {
++		skb = tx_rpt->skbs[sw_define];
++
++		/* skip if no skb (normally shouldn't happen) */
++		if (!skb) {
++			rtw89_debug(rtwdev, RTW89_DBG_TXRX,
++				    "C2H TX RPT: no skb found in queue\n");
++			return;
++		}
++
++		skb_data = RTW89_TX_SKB_CB(skb);
++
++		/* skip if TX attempt has failed and retry limit has not been
++		 * reached yet
++		 */
++		if (tx_status != RTW89_TX_DONE &&
++		    txcnt != skb_data->tx_pkt_cnt_lmt)
++			return;
++
++		tx_rpt->skbs[sw_define] = NULL;
++		rtw89_tx_rpt_tx_status(rtwdev, skb, tx_status);
++	}
++}
++
+ static void
+ rtw89_mac_c2h_mrc_tsf_rpt(struct rtw89_dev *rtwdev, struct sk_buff *c2h, u32 len)
+ {
+@@ -5708,6 +5876,12 @@ void (* const rtw89_mac_c2h_mcc_handler[])(struct rtw89_dev *rtwdev,
+ 	[RTW89_MAC_C2H_FUNC_MCC_STATUS_RPT] = rtw89_mac_c2h_mcc_status_rpt,
+ };
+ 
++static
++void (* const rtw89_mac_c2h_misc_handler[])(struct rtw89_dev *rtwdev,
++					    struct sk_buff *c2h, u32 len) = {
++	[RTW89_MAC_C2H_FUNC_TX_REPORT] = rtw89_mac_c2h_tx_rpt,
++};
++
+ static
+ void (* const rtw89_mac_c2h_mlo_handler[])(struct rtw89_dev *rtwdev,
+ 					   struct sk_buff *c2h, u32 len) = {
+@@ -5794,6 +5968,8 @@ bool rtw89_mac_c2h_chk_atomic(struct rtw89_dev *rtwdev, struct sk_buff *c2h,
+ 		}
+ 	case RTW89_MAC_C2H_CLASS_MCC:
+ 		return true;
++	case RTW89_MAC_C2H_CLASS_MISC:
++		return true;
+ 	case RTW89_MAC_C2H_CLASS_MLO:
+ 		return true;
+ 	case RTW89_MAC_C2H_CLASS_MRC:
+@@ -5829,6 +6005,10 @@ void rtw89_mac_c2h_handle(struct rtw89_dev *rtwdev, struct sk_buff *skb,
+ 		if (func < NUM_OF_RTW89_MAC_C2H_FUNC_MCC)
+ 			handler = rtw89_mac_c2h_mcc_handler[func];
+ 		break;
++	case RTW89_MAC_C2H_CLASS_MISC:
++		if (func < NUM_OF_RTW89_MAC_C2H_FUNC_MISC)
++			handler = rtw89_mac_c2h_misc_handler[func];
++		break;
+ 	case RTW89_MAC_C2H_CLASS_MLO:
+ 		if (func < NUM_OF_RTW89_MAC_C2H_FUNC_MLO)
+ 			handler = rtw89_mac_c2h_mlo_handler[func];
+diff --git a/drivers/net/wireless/realtek/rtw89/mac.h b/drivers/net/wireless/realtek/rtw89/mac.h
+index 1ac1d0c..3e6fb5b 100644
+--- a/drivers/net/wireless/realtek/rtw89/mac.h
++++ b/drivers/net/wireless/realtek/rtw89/mac.h
+@@ -432,6 +432,12 @@ enum rtw89_mac_c2h_mcc_func {
+ 	NUM_OF_RTW89_MAC_C2H_FUNC_MCC,
+ };
+ 
++enum rtw89_mac_c2h_misc_func {
++	RTW89_MAC_C2H_FUNC_TX_REPORT = 1,
++
++	NUM_OF_RTW89_MAC_C2H_FUNC_MISC,
++};
++
+ enum rtw89_mac_c2h_mlo_func {
+ 	RTW89_MAC_C2H_FUNC_MLO_GET_TBL			= 0x0,
+ 	RTW89_MAC_C2H_FUNC_MLO_EMLSR_TRANS_DONE		= 0x1,
+@@ -470,6 +476,7 @@ enum rtw89_mac_c2h_class {
+ 	RTW89_MAC_C2H_CLASS_WOW = 0x3,
+ 	RTW89_MAC_C2H_CLASS_MCC = 0x4,
+ 	RTW89_MAC_C2H_CLASS_FWDBG = 0x5,
++	RTW89_MAC_C2H_CLASS_MISC = 0x9,
+ 	RTW89_MAC_C2H_CLASS_MLO = 0xc,
+ 	RTW89_MAC_C2H_CLASS_MRC = 0xe,
+ 	RTW89_MAC_C2H_CLASS_AP = 0x18,
+@@ -914,44 +921,88 @@ struct rtw89_mac_size_set {
+ 	const struct rtw89_hfc_prec_cfg hfc_preccfg_pcie;
+ 	const struct rtw89_hfc_prec_cfg hfc_prec_cfg_c0;
+ 	const struct rtw89_hfc_prec_cfg hfc_prec_cfg_c2;
++	const struct rtw89_hfc_prec_cfg hfc_prec_cfg_c3;
++	const struct rtw89_hfc_prec_cfg hfc_prec_cfg_c5;
++	const struct rtw89_hfc_prec_cfg hfc_prec_cfg_c6;
+ 	const struct rtw89_dle_size wde_size0;
++	const struct rtw89_dle_size wde_size1;
+ 	const struct rtw89_dle_size wde_size0_v1;
++	const struct rtw89_dle_size wde_size3_v1;
+ 	const struct rtw89_dle_size wde_size4;
+ 	const struct rtw89_dle_size wde_size4_v1;
++	const struct rtw89_dle_size wde_size5_v1;
+ 	const struct rtw89_dle_size wde_size6;
+ 	const struct rtw89_dle_size wde_size7;
++	const struct rtw89_dle_size wde_size7_v1;
++	const struct rtw89_dle_size wde_size8_v1;
+ 	const struct rtw89_dle_size wde_size9;
++	const struct rtw89_dle_size wde_size16_v1;
++	const struct rtw89_dle_size wde_size17;
+ 	const struct rtw89_dle_size wde_size18;
++	const struct rtw89_dle_size wde_size18_v1;
+ 	const struct rtw89_dle_size wde_size19;
+ 	const struct rtw89_dle_size wde_size23;
+ 	const struct rtw89_dle_size wde_size25;
++	const struct rtw89_dle_size wde_size31;
+ 	const struct rtw89_dle_size ple_size0;
++	const struct rtw89_dle_size ple_size1;
+ 	const struct rtw89_dle_size ple_size0_v1;
+ 	const struct rtw89_dle_size ple_size3_v1;
++	const struct rtw89_dle_size ple_size4_v1;
+ 	const struct rtw89_dle_size ple_size4;
+ 	const struct rtw89_dle_size ple_size6;
++	const struct rtw89_dle_size ple_size6_v1;
++	const struct rtw89_dle_size ple_size7_v1;
+ 	const struct rtw89_dle_size ple_size8;
+ 	const struct rtw89_dle_size ple_size9;
++	const struct rtw89_dle_size ple_size17;
+ 	const struct rtw89_dle_size ple_size18;
+ 	const struct rtw89_dle_size ple_size19;
++	const struct rtw89_dle_size ple_size20_v1;
++	const struct rtw89_dle_size ple_size22_v1;
+ 	const struct rtw89_dle_size ple_size32;
+ 	const struct rtw89_dle_size ple_size33;
++	const struct rtw89_dle_size ple_size34;
+ 	const struct rtw89_wde_quota wde_qt0;
++	const struct rtw89_wde_quota wde_qt1;
+ 	const struct rtw89_wde_quota wde_qt0_v1;
++	const struct rtw89_wde_quota wde_qt3;
+ 	const struct rtw89_wde_quota wde_qt4;
++	const struct rtw89_wde_quota wde_qt4_v1;
++	const struct rtw89_wde_quota wde_qt5_v1;
+ 	const struct rtw89_wde_quota wde_qt6;
+ 	const struct rtw89_wde_quota wde_qt7;
++	const struct rtw89_wde_quota wde_qt7_v1;
++	const struct rtw89_wde_quota wde_qt8_v1;
++	const struct rtw89_wde_quota wde_qt16;
+ 	const struct rtw89_wde_quota wde_qt17;
+ 	const struct rtw89_wde_quota wde_qt18;
++	const struct rtw89_wde_quota wde_qt19_v1;
+ 	const struct rtw89_wde_quota wde_qt23;
+ 	const struct rtw89_wde_quota wde_qt25;
++	const struct rtw89_wde_quota wde_qt31;
+ 	const struct rtw89_ple_quota ple_qt0;
+ 	const struct rtw89_ple_quota ple_qt1;
+ 	const struct rtw89_ple_quota ple_qt4;
+ 	const struct rtw89_ple_quota ple_qt5;
++	const struct rtw89_ple_quota ple_qt5_v2;
++	const struct rtw89_ple_quota ple_qt6_v1;
++	const struct rtw89_ple_quota ple_qt7_v1;
++	const struct rtw89_ple_quota ple_qt8_v1;
+ 	const struct rtw89_ple_quota ple_qt9;
++	const struct rtw89_ple_quota ple_qt9_v1;
++	const struct rtw89_ple_quota ple_qt12_v1;
+ 	const struct rtw89_ple_quota ple_qt13;
++	const struct rtw89_ple_quota ple_qt13_v1;
++	const struct rtw89_ple_quota ple_qt14_v1;
++	const struct rtw89_ple_quota ple_qt15_v1;
+ 	const struct rtw89_ple_quota ple_qt18;
++	const struct rtw89_ple_quota ple_qt25;
++	const struct rtw89_ple_quota ple_qt26;
++	const struct rtw89_ple_quota ple_qt42;
++	const struct rtw89_ple_quota ple_qt42_v2;
++	const struct rtw89_ple_quota ple_qt43;
++	const struct rtw89_ple_quota ple_qt43_v2;
+ 	const struct rtw89_ple_quota ple_qt44;
+ 	const struct rtw89_ple_quota ple_qt45;
+ 	const struct rtw89_ple_quota ple_qt46;
+@@ -963,14 +1014,25 @@ struct rtw89_mac_size_set {
+ 	const struct rtw89_ple_quota ple_qt73;
+ 	const struct rtw89_ple_quota ple_qt74;
+ 	const struct rtw89_ple_quota ple_qt75;
++	const struct rtw89_ple_quota ple_qt78;
++	const struct rtw89_ple_quota ple_qt79;
+ 	const struct rtw89_ple_quota ple_qt_52a_wow;
+ 	const struct rtw89_ple_quota ple_qt_52b_wow;
+ 	const struct rtw89_ple_quota ple_qt_52bt_wow;
+ 	const struct rtw89_ple_quota ple_qt_51b_wow;
+ 	const struct rtw89_rsvd_quota ple_rsvd_qt0;
+ 	const struct rtw89_rsvd_quota ple_rsvd_qt1;
++	const struct rtw89_rsvd_quota ple_rsvd_qt1_v1;
++	const struct rtw89_rsvd_quota ple_rsvd_qt2;
++	const struct rtw89_rsvd_quota ple_rsvd_qt9;
+ 	const struct rtw89_dle_rsvd_size rsvd0_size0;
++	const struct rtw89_dle_rsvd_size rsvd0_size3;
++	const struct rtw89_dle_rsvd_size rsvd0_size5;
++	const struct rtw89_dle_rsvd_size rsvd0_size6;
+ 	const struct rtw89_dle_rsvd_size rsvd1_size0;
++	const struct rtw89_dle_rsvd_size rsvd1_size2;
++	const struct rtw89_dle_input dle_input3;
++	const struct rtw89_dle_input dle_input18;
+ };
+ 
+ extern const struct rtw89_mac_size_set rtw89_mac_size;
+@@ -1608,4 +1670,92 @@ int rtw89_mac_scan_offload(struct rtw89_dev *rtwdev,
+ 
+ 	return ret;
+ }
++
++static inline
++void rtw89_tx_rpt_init(struct rtw89_dev *rtwdev,
++		       struct rtw89_core_tx_request *tx_req)
++{
++	struct rtw89_tx_rpt *tx_rpt = &rtwdev->tx_rpt;
++
++	if (!rtwdev->hci.tx_rpt_enabled)
++		return;
++
++	tx_req->desc_info.report = true;
++	/* firmware maintains a 4-bit sequence number */
++	tx_req->desc_info.sn = atomic_inc_return(&tx_rpt->sn) &
++			       RTW89_MAX_TX_RPTS_MASK;
++	tx_req->desc_info.tx_cnt_lmt_en = true;
++	tx_req->desc_info.tx_cnt_lmt = 8;
++}
++
++static inline
++bool rtw89_is_tx_rpt_skb(struct rtw89_dev *rtwdev, struct sk_buff *skb)
++{
++	struct rtw89_tx_skb_data *skb_data = RTW89_TX_SKB_CB(skb);
++	struct ieee80211_tx_info *info = IEEE80211_SKB_CB(skb);
++
++	return rtw89_core_is_tx_wait(rtwdev, skb_data) ||
++	       (info->flags & IEEE80211_TX_CTL_REQ_TX_STATUS);
++}
++
++static inline
++void rtw89_tx_rpt_tx_status(struct rtw89_dev *rtwdev, struct sk_buff *skb,
++			    u8 tx_status)
++{
++	struct rtw89_tx_skb_data *skb_data = RTW89_TX_SKB_CB(skb);
++	struct ieee80211_tx_info *info;
++
++	if (rtw89_core_tx_wait_complete(rtwdev, skb_data, tx_status))
++		return;
++
++	info = IEEE80211_SKB_CB(skb);
++	ieee80211_tx_info_clear_status(info);
++
++	if (tx_status == RTW89_TX_DONE)
++		info->flags |= IEEE80211_TX_STAT_ACK;
++	else
++		info->flags &= ~IEEE80211_TX_STAT_ACK;
++
++	ieee80211_tx_status_irqsafe(rtwdev->hw, skb);
++}
++
++static inline
++void rtw89_tx_rpt_skb_add(struct rtw89_dev *rtwdev, struct sk_buff *skb)
++{
++	struct rtw89_tx_rpt *tx_rpt = &rtwdev->tx_rpt;
++	struct rtw89_tx_skb_data *skb_data;
++	u8 idx;
++
++	skb_data = RTW89_TX_SKB_CB(skb);
++	idx = skb_data->tx_rpt_sn;
++
++	scoped_guard(spinlock_irqsave, &tx_rpt->skb_lock) {
++		/* if skb having the similar seq number is still in the queue,
++		 * this means the queue is overflowed - it isn't normal and
++		 * should indicate firmware doesn't provide TX reports in time;
++		 * report the old skb as dropped, we can't do much more here
++		 */
++		if (tx_rpt->skbs[idx])
++			rtw89_tx_rpt_tx_status(rtwdev, tx_rpt->skbs[idx],
++					       RTW89_TX_MACID_DROP);
++		tx_rpt->skbs[idx] = skb;
++	}
++}
++
++static inline
++void rtw89_tx_rpt_skbs_purge(struct rtw89_dev *rtwdev)
++{
++	struct rtw89_tx_rpt *tx_rpt = &rtwdev->tx_rpt;
++	struct sk_buff *skbs[RTW89_MAX_TX_RPTS];
++
++	scoped_guard(spinlock_irqsave, &tx_rpt->skb_lock) {
++		memcpy(skbs, tx_rpt->skbs, sizeof(tx_rpt->skbs));
++		memset(tx_rpt->skbs, 0, sizeof(tx_rpt->skbs));
++	}
++
++	for (int i = 0; i < ARRAY_SIZE(skbs); i++)
++		if (skbs[i])
++			rtw89_tx_rpt_tx_status(rtwdev, skbs[i],
++					       RTW89_TX_MACID_DROP);
++}
+ #endif
+diff --git a/drivers/net/wireless/realtek/rtw89/pci.c b/drivers/net/wireless/realtek/rtw89/pci.c
+index 364278a..c2a4c04 100644
+--- a/drivers/net/wireless/realtek/rtw89/pci.c
++++ b/drivers/net/wireless/realtek/rtw89/pci.c
+@@ -464,7 +464,7 @@ static void rtw89_pci_tx_status(struct rtw89_dev *rtwdev,
+ 	struct rtw89_tx_skb_data *skb_data = RTW89_TX_SKB_CB(skb);
+ 	struct ieee80211_tx_info *info;
+ 
+-	if (rtw89_core_tx_wait_complete(rtwdev, skb_data, tx_status == RTW89_TX_DONE))
++	if (rtw89_core_tx_wait_complete(rtwdev, skb_data, tx_status))
+ 		return;
+ 
+ 	info = IEEE80211_SKB_CB(skb);
+diff --git a/drivers/net/wireless/realtek/rtw89/pci.h b/drivers/net/wireless/realtek/rtw89/pci.h
+index 09fca0e..872e05b 100644
+--- a/drivers/net/wireless/realtek/rtw89/pci.h
++++ b/drivers/net/wireless/realtek/rtw89/pci.h
+@@ -1487,10 +1487,6 @@ struct rtw89_pci_tx_addr_info_32_v1 {
+ #define RTW89_PCI_RPP_POLLUTED		BIT(31)
+ #define RTW89_PCI_RPP_SEQ		GENMASK(30, 16)
+ #define RTW89_PCI_RPP_TX_STATUS		GENMASK(15, 13)
+-#define RTW89_TX_DONE			0x0
+-#define RTW89_TX_RETRY_LIMIT		0x1
+-#define RTW89_TX_LIFE_TIME		0x2
+-#define RTW89_TX_MACID_DROP		0x3
+ #define RTW89_PCI_RPP_QSEL		GENMASK(12, 8)
+ #define RTW89_PCI_RPP_MACID		GENMASK(7, 0)
+ 
+diff --git a/drivers/net/wireless/realtek/rtw89/phy.c b/drivers/net/wireless/realtek/rtw89/phy.c
+index 4424dae..337e476 100644
+--- a/drivers/net/wireless/realtek/rtw89/phy.c
++++ b/drivers/net/wireless/realtek/rtw89/phy.c
+@@ -3622,6 +3622,14 @@ int rtw89_phy_rfk_report_wait(struct rtw89_dev *rtwdev, const char *rfk_name,
+ 	struct rtw89_rfk_wait_info *wait = &rtwdev->rfk_wait;
+ 	unsigned long time_left;
+ 
++	/*
++	 * USB transport adds latency to H2C/C2H round-trips, so RF
++	 * calibrations take longer than on PCIe. Apply a 4x multiplier
++	 * to avoid spurious timeouts.
++	 */
++	if (rtwdev->hci.type == RTW89_HCI_TYPE_USB)
++		ms *= 4;
++
+ 	/* Since we can't receive C2H event during SER, use a fixed delay. */
+ 	if (test_bit(RTW89_FLAG_SER_HANDLING, rtwdev->flags)) {
+ 		fsleep(1000 * ms / 2);
+diff --git a/drivers/net/wireless/realtek/rtw89/reg.h b/drivers/net/wireless/realtek/rtw89/reg.h
+index ed1d958..f08df35 100644
+--- a/drivers/net/wireless/realtek/rtw89/reg.h
++++ b/drivers/net/wireless/realtek/rtw89/reg.h
+@@ -163,6 +163,19 @@
+ #define R_AX_DBG_PORT_SEL 0x00C0
+ #define B_AX_DEBUG_ST_MASK GENMASK(31, 0)
+ 
++#define R_AX_PAD_CTRL2 0x00C4
++#define B_AX_FORCE_U3_CK BIT(23)
++#define B_AX_USB2_FORCE BIT(22)
++#define B_AX_USB3_FORCE BIT(21)
++#define B_AX_USB3_USB2_TRANSITION BIT(20)
++#define B_AX_USB23_SW_MODE_V1 GENMASK(19, 18)
++#define USB_MODE_U2 0x1
++#define USB_MODE_U3 0x2
++#define B_AX_NO_PDN_CHIPOFF_V1 BIT(17)
++#define B_AX_RSM_EN_V1 BIT(16)
++#define B_AX_MATCH_CNT GENMASK(15, 8)
++#define USB_SWITCH_DELAY 0xF
++
+ #define R_AX_PMC_DBG_CTRL2 0x00CC
+ #define B_AX_SYSON_DIS_PMCR_AX_WRMSK BIT(2)
+ 
+@@ -4170,6 +4183,20 @@
+ #define B_BE_EF_DSB_EN BIT(11)
+ #define B_BE_EF_DLY_SEL_MASK GENMASK(3, 0)
+ 
++#define R_BE_PAD_CTRL2 0x00C4
++#define B_BE_USB23_SW_MODE BIT(31)
++#define B_BE_USB3_GEN_MODE BIT(30)
++#define B_BE_USB3_LANE_MODE BIT(29)
++#define B_BE_USB_AUTO_INSTALL_MASK BIT(28)
++#define B_BE_FORCE_CLK_U2 BIT(25)
++#define B_BE_FORCE_U2_CK BIT(24)
++#define B_BE_FORCE_U3_CK BIT(23)
++#define B_BE_USB2_FORCE BIT(22)
++#define B_BE_USB3_FORCE BIT(21)
++#define B_BE_NO_PDN_CHIPOFF_V1 BIT(17)
++#define B_BE_RSM_EN_V1 BIT(16)
++#define B_BE_MATCH_CNT GENMASK(15, 8)
++
+ #define R_BE_PMC_DBG_CTRL2 0x00CC
+ #define B_BE_EFUSE_BURN_GNT_MASK GENMASK(31, 24)
+ #define B_BE_DIS_IOWRAP_TIMEOUT BIT(16)
+@@ -4580,6 +4607,10 @@
+ #define R_BE_LTR_LATENCY_IDX2_V1 0x361C
+ #define R_BE_LTR_LATENCY_IDX3_V1 0x3620
+ 
++#define R_BE_USB2_WLAN_TRX_OPT_PAR2 0x41BC
++#define B_BE_USB2_USBRX_RST BIT(1)
++#define B_BE_USB2_USBTX_RST BIT(0)
++
+ #define R_BE_H2CREG_DATA0 0x7140
+ #define R_BE_H2CREG_DATA1 0x7144
+ #define R_BE_H2CREG_DATA2 0x7148
+diff --git a/drivers/net/wireless/realtek/rtw89/regd.c b/drivers/net/wireless/realtek/rtw89/regd.c
+index 8211d12..47c7e41 100644
+--- a/drivers/net/wireless/realtek/rtw89/regd.c
++++ b/drivers/net/wireless/realtek/rtw89/regd.c
+@@ -360,6 +360,7 @@ static void rtw89_regd_setup_unii4(struct rtw89_dev *rtwdev,
+ 				   struct wiphy *wiphy)
+ {
+ 	struct rtw89_regulatory_info *regulatory = &rtwdev->regulatory;
++	bool skip_acpi_dsm = rtwdev->hci.type == RTW89_HCI_TYPE_USB;
+ 	const struct rtw89_chip_info *chip = rtwdev->chip;
+ 	struct ieee80211_supported_band *sband;
+ 	struct rtw89_acpi_dsm_result res = {};
+@@ -377,6 +378,9 @@ static void rtw89_regd_setup_unii4(struct rtw89_dev *rtwdev,
+ 		return;
+ 	}
+ 
++	if (skip_acpi_dsm)
++		return;
++
+ 	bitmap_fill(regulatory->block_unii4, RTW89_REGD_MAX_COUNTRY_NUM);
+ 
+ 	ret = rtw89_acpi_evaluate_dsm(rtwdev, RTW89_ACPI_DSM_FUNC_UNII4_SUP, &res);
+@@ -426,6 +430,7 @@ static void __rtw89_regd_setup_policy_6ghz(struct rtw89_dev *rtwdev, bool block,
+ static void rtw89_regd_setup_policy_6ghz(struct rtw89_dev *rtwdev)
+ {
+ 	struct rtw89_regulatory_info *regulatory = &rtwdev->regulatory;
++	bool skip_acpi_dsm = rtwdev->hci.type == RTW89_HCI_TYPE_USB;
+ 	const struct rtw89_acpi_country_code *country;
+ 	const struct rtw89_acpi_policy_6ghz *ptr;
+ 	struct rtw89_acpi_dsm_result res = {};
+@@ -433,6 +438,9 @@ static void rtw89_regd_setup_policy_6ghz(struct rtw89_dev *rtwdev)
+ 	int i, j;
+ 	int ret;
+ 
++	if (skip_acpi_dsm)
++		return;
++
+ 	ret = rtw89_acpi_evaluate_dsm(rtwdev, RTW89_ACPI_DSM_FUNC_6G_BP, &res);
+ 	if (ret) {
+ 		rtw89_debug(rtwdev, RTW89_DBG_REGD,
+@@ -478,12 +486,16 @@ out:
+ static void rtw89_regd_setup_policy_6ghz_sp(struct rtw89_dev *rtwdev)
+ {
+ 	struct rtw89_regulatory_info *regulatory = &rtwdev->regulatory;
++	bool skip_acpi_dsm = rtwdev->hci.type == RTW89_HCI_TYPE_USB;
+ 	const struct rtw89_acpi_policy_6ghz_sp *ptr;
+ 	struct rtw89_acpi_dsm_result res = {};
+ 	bool enable;
+ 	u8 index;
+ 	int ret;
+ 
++	if (skip_acpi_dsm)
++		return;
++
+ 	ret = rtw89_acpi_evaluate_dsm(rtwdev, RTW89_ACPI_DSM_FUNC_6GHZ_SP_SUP, &res);
+ 	if (ret) {
+ 		rtw89_debug(rtwdev, RTW89_DBG_REGD,
+@@ -524,6 +536,7 @@ out:
+ static void rtw89_regd_setup_policy_6ghz_vlp(struct rtw89_dev *rtwdev)
+ {
+ 	struct rtw89_regulatory_info *regulatory = &rtwdev->regulatory;
++	bool skip_acpi_dsm = rtwdev->hci.type == RTW89_HCI_TYPE_USB;
+ 	const struct rtw89_acpi_policy_6ghz_vlp *ptr = NULL;
+ 	struct rtw89_acpi_dsm_result res = {};
+ 	bool enable;
+@@ -531,6 +544,9 @@ static void rtw89_regd_setup_policy_6ghz_vlp(struct rtw89_dev *rtwdev)
+ 	int ret;
+ 	u8 val;
+ 
++	if (skip_acpi_dsm)
++		return;
++
+ 	/* By default, allow 6 GHz VLP on all countries except US and CA. */
+ 	val = ~(RTW89_ACPI_CONF_6GHZ_VLP_US | RTW89_ACPI_CONF_6GHZ_VLP_CA);
+ 
+@@ -574,6 +590,7 @@ static void rtw89_regd_setup_6ghz(struct rtw89_dev *rtwdev, struct wiphy *wiphy)
+ {
+ 	const struct rtw89_chip_info *chip = rtwdev->chip;
+ 	bool chip_support_6ghz = chip->support_bands & BIT(NL80211_BAND_6GHZ);
++	bool skip_acpi_dsm = rtwdev->hci.type == RTW89_HCI_TYPE_USB;
+ 	bool regd_allow_6ghz = chip_support_6ghz;
+ 	struct ieee80211_supported_band *sband;
+ 	struct rtw89_acpi_dsm_result res = {};
+@@ -583,6 +600,9 @@ static void rtw89_regd_setup_6ghz(struct rtw89_dev *rtwdev, struct wiphy *wiphy)
+ 	if (!chip_support_6ghz)
+ 		goto bottom;
+ 
++	if (skip_acpi_dsm)
++		goto bottom;
++
+ 	ret = rtw89_acpi_evaluate_dsm(rtwdev, RTW89_ACPI_DSM_FUNC_6G_DIS, &res);
+ 	if (ret) {
+ 		rtw89_debug(rtwdev, RTW89_DBG_REGD,
+@@ -661,10 +681,14 @@ const char *rtw89_regd_get_string(enum rtw89_regulation_type regd)
+ static void rtw89_regd_setup_reg_rules(struct rtw89_dev *rtwdev)
+ {
+ 	struct rtw89_regulatory_info *regulatory = &rtwdev->regulatory;
++	bool skip_acpi_dsm = rtwdev->hci.type == RTW89_HCI_TYPE_USB;
+ 	const struct rtw89_acpi_policy_reg_rules *ptr;
+ 	struct rtw89_acpi_dsm_result res = {};
+ 	int ret;
+ 
++	if (skip_acpi_dsm)
++		return;
++
+ 	regulatory->txpwr_uk_follow_etsi = true;
+ 
+ 	ret = rtw89_acpi_evaluate_dsm(rtwdev, RTW89_ACPI_DSM_FUNC_REG_RULES_EN, &res);
+diff --git a/drivers/net/wireless/realtek/rtw89/rtw8851b.c b/drivers/net/wireless/realtek/rtw89/rtw8851b.c
+index edcbda1..c4185d9 100644
+--- a/drivers/net/wireless/realtek/rtw89/rtw8851b.c
++++ b/drivers/net/wireless/realtek/rtw89/rtw8851b.c
+@@ -2537,7 +2537,9 @@ static const struct rtw89_chip_ops rtw8851b_chip_ops = {
+ 	.query_rxdesc		= rtw89_core_query_rxdesc,
+ 	.fill_txdesc		= rtw89_core_fill_txdesc,
+ 	.fill_txdesc_fwcmd	= rtw89_core_fill_txdesc,
+-	.get_ch_dma		= rtw89_core_get_ch_dma,
++	.get_ch_dma		= {rtw89_core_get_ch_dma,
++				   rtw89_core_get_ch_dma,
++				   NULL,},
+ 	.cfg_ctrl_path		= rtw89_mac_cfg_ctrl_path,
+ 	.mac_cfg_gnt		= rtw89_mac_cfg_gnt,
+ 	.stop_sch_tx		= rtw89_mac_stop_sch_tx,
+@@ -2591,6 +2593,7 @@ const struct rtw89_chip_info rtw8851b_chip_info = {
+ 	.dis_2g_40m_ul_ofdma	= true,
+ 	.rsvd_ple_ofst		= 0x2f800,
+ 	.hfc_param_ini		= {rtw8851b_hfc_param_ini_pcie,
++				   rtw8851b_hfc_param_ini_usb,
+ 				   rtw8851b_hfc_param_ini_usb,
+ 				   NULL},
+ 	.dle_mem		= {rtw8851b_dle_mem_pcie,
+diff --git a/drivers/net/wireless/realtek/rtw89/rtw8851bu.c b/drivers/net/wireless/realtek/rtw89/rtw8851bu.c
+index f907892..d1ebabd 100644
+--- a/drivers/net/wireless/realtek/rtw89/rtw8851bu.c
++++ b/drivers/net/wireless/realtek/rtw89/rtw8851bu.c
+@@ -5,12 +5,35 @@
+ #include <linux/module.h>
+ #include <linux/usb.h>
+ #include "rtw8851b.h"
++#include "reg.h"
+ #include "usb.h"
+ 
++static const struct rtw89_usb_info rtw8851b_usb_info = {
++	.usb_host_request_2		= R_AX_USB_HOST_REQUEST_2,
++	.usb_wlan0_1			= R_AX_USB_WLAN0_1,
++	.hci_func_en			= R_AX_HCI_FUNC_EN,
++	.usb3_mac_npi_config_intf_0	= R_AX_USB3_MAC_NPI_CONFIG_INTF_0,
++	.usb_endpoint_0			= R_AX_USB_ENDPOINT_0,
++	.usb_endpoint_2			= R_AX_USB_ENDPOINT_2,
++	.rx_agg_alignment		= 8,
++	.bulkout_id = {
++		[RTW89_DMA_ACH0] = 3,
++		[RTW89_DMA_ACH1] = 4,
++		[RTW89_DMA_ACH2] = 5,
++		[RTW89_DMA_ACH3] = 6,
++		[RTW89_DMA_B0MG] = 0,
++		[RTW89_DMA_B0HI] = 1,
++		[RTW89_DMA_H2C] = 2,
++	},
++};
++
+ static const struct rtw89_driver_info rtw89_8851bu_info = {
+ 	.chip = &rtw8851b_chip_info,
+ 	.variant = NULL,
+ 	.quirks = NULL,
++	.bus = {
++		.usb = &rtw8851b_usb_info,
++	}
+ };
+ 
+ static const struct usb_device_id rtw_8851bu_id_table[] = {
+diff --git a/drivers/net/wireless/realtek/rtw89/rtw8852a.c b/drivers/net/wireless/realtek/rtw89/rtw8852a.c
+index 3defb38..c5e9592 100644
+--- a/drivers/net/wireless/realtek/rtw89/rtw8852a.c
++++ b/drivers/net/wireless/realtek/rtw89/rtw8852a.c
+@@ -48,6 +48,48 @@ static const struct rtw89_hfc_param_ini rtw8852a_hfc_param_ini_pcie[] = {
+ 	[RTW89_QTA_INVALID] = {NULL},
+ };
+ 
++static const struct rtw89_hfc_ch_cfg rtw8852a_hfc_chcfg_usb[] = {
++	{22, 402, grp_0}, /* ACH 0 */
++	{0, 0, grp_0}, /* ACH 1 */
++	{22, 402, grp_0}, /* ACH 2 */
++	{0, 0, grp_0}, /* ACH 3 */
++	{22, 402, grp_0}, /* ACH 4 */
++	{0, 0, grp_0}, /* ACH 5 */
++	{22, 402, grp_0}, /* ACH 6 */
++	{0, 0, grp_0}, /* ACH 7 */
++	{22, 402, grp_0}, /* B0MGQ */
++	{0, 0, grp_0}, /* B0HIQ */
++	{22, 402, grp_0}, /* B1MGQ */
++	{0, 0, grp_0}, /* B1HIQ */
++	{0, 0, 0} /* FWCMDQ */
++};
++
++static const struct rtw89_hfc_pub_cfg rtw8852a_hfc_pubcfg_usb = {
++	512, /* Group 0 */
++	0, /* Group 1 */
++	512, /* Public Max */
++	104 /* WP threshold */
++};
++
++static const struct rtw89_hfc_prec_cfg rtw8852a_hfc_preccfg_usb = {
++	11, /* CH 0-11 pre-cost */
++	32, /* H2C pre-cost */
++	76, /* WP CH 0-7 pre-cost */
++	25, /* WP CH 8-11 pre-cost */
++	1, /* CH 0-11 full condition */
++	1, /* H2C full condition */
++	1, /* WP CH 0-7 full condition */
++	1, /* WP CH 8-11 full condition */
++};
++
++static const struct rtw89_hfc_param_ini rtw8852a_hfc_param_ini_usb[] = {
++	[RTW89_QTA_SCC] = {rtw8852a_hfc_chcfg_usb, &rtw8852a_hfc_pubcfg_usb,
++			   &rtw8852a_hfc_preccfg_usb, RTW89_HCIFC_STF},
++	[RTW89_QTA_DLFW] = {NULL, NULL,
++			    &rtw8852a_hfc_preccfg_usb, RTW89_HCIFC_STF},
++	[RTW89_QTA_INVALID] = {NULL},
++};
++
+ static const struct rtw89_dle_mem rtw8852a_dle_mem_pcie[] = {
+ 	[RTW89_QTA_SCC] = {RTW89_QTA_SCC, &rtw89_mac_size.wde_size0,
+ 			   &rtw89_mac_size.ple_size0, &rtw89_mac_size.wde_qt0,
+@@ -65,6 +107,19 @@ static const struct rtw89_dle_mem rtw8852a_dle_mem_pcie[] = {
+ 			       NULL},
+ };
+ 
++static const struct rtw89_dle_mem rtw8852a_dle_mem_usb[] = {
++	[RTW89_QTA_SCC] = {RTW89_QTA_SCC, &rtw89_mac_size.wde_size1,
++			   &rtw89_mac_size.ple_size1, &rtw89_mac_size.wde_qt1,
++			   &rtw89_mac_size.wde_qt1, &rtw89_mac_size.ple_qt25,
++			   &rtw89_mac_size.ple_qt26},
++	[RTW89_QTA_DLFW] = {RTW89_QTA_DLFW, &rtw89_mac_size.wde_size4,
++			    &rtw89_mac_size.ple_size4, &rtw89_mac_size.wde_qt4,
++			    &rtw89_mac_size.wde_qt4, &rtw89_mac_size.ple_qt13,
++			    &rtw89_mac_size.ple_qt13},
++	[RTW89_QTA_INVALID] = {RTW89_QTA_INVALID, NULL, NULL, NULL, NULL, NULL,
++			       NULL},
++};
++
+ static const struct rtw89_reg2_def  rtw8852a_pmac_ht20_mcs7_tbl[] = {
+ 	{0x44AC, 0x00000000},
+ 	{0x44B0, 0x00000000},
+@@ -566,14 +621,6 @@ static const struct rtw89_edcca_regs rtw8852a_edcca_regs = {
+ 	.tx_collision_t2r_st_mask	= B_TX_COLLISION_T2R_ST_M,
+ };
+ 
+-static void rtw8852ae_efuse_parsing(struct rtw89_efuse *efuse,
+-				    struct rtw8852a_efuse *map)
+-{
+-	ether_addr_copy(efuse->addr, map->e.mac_addr);
+-	efuse->rfe_type = map->rfe_type;
+-	efuse->xtal_cap = map->xtal_k;
+-}
+-
+ static void rtw8852a_efuse_parsing_tssi(struct rtw89_dev *rtwdev,
+ 					struct rtw8852a_efuse *map)
+ {
+@@ -619,12 +666,18 @@ static int rtw8852a_read_efuse(struct rtw89_dev *rtwdev, u8 *log_map,
+ 
+ 	switch (rtwdev->hci.type) {
+ 	case RTW89_HCI_TYPE_PCIE:
+-		rtw8852ae_efuse_parsing(efuse, map);
++		ether_addr_copy(efuse->addr, map->e.mac_addr);
++		break;
++	case RTW89_HCI_TYPE_USB:
++		ether_addr_copy(efuse->addr, map->u.mac_addr);
+ 		break;
+ 	default:
+ 		return -ENOTSUPP;
+ 	}
+ 
++	efuse->rfe_type = map->rfe_type;
++	efuse->xtal_cap = map->xtal_k;
++
+ 	rtw89_info(rtwdev, "chip rfe_type is %d\n", efuse->rfe_type);
+ 
+ 	return 0;
+@@ -2179,7 +2232,9 @@ static const struct rtw89_chip_ops rtw8852a_chip_ops = {
+ 	.query_rxdesc		= rtw89_core_query_rxdesc,
+ 	.fill_txdesc		= rtw89_core_fill_txdesc,
+ 	.fill_txdesc_fwcmd	= rtw89_core_fill_txdesc,
+-	.get_ch_dma		= rtw89_core_get_ch_dma,
++	.get_ch_dma		= {rtw89_core_get_ch_dma,
++				   rtw89_core_get_ch_dma_v2,
++				   NULL,},
+ 	.cfg_ctrl_path		= rtw89_mac_cfg_ctrl_path,
+ 	.mac_cfg_gnt		= rtw89_mac_cfg_gnt,
+ 	.stop_sch_tx		= rtw89_mac_stop_sch_tx,
+@@ -2223,8 +2278,14 @@ const struct rtw89_chip_info rtw8852a_chip_info = {
+ 	.max_amsdu_limit	= 3500,
+ 	.dis_2g_40m_ul_ofdma	= true,
+ 	.rsvd_ple_ofst		= 0x6f800,
+-	.hfc_param_ini		= {rtw8852a_hfc_param_ini_pcie, NULL, NULL},
+-	.dle_mem		= {rtw8852a_dle_mem_pcie, NULL, NULL, NULL},
++	.hfc_param_ini		= {rtw8852a_hfc_param_ini_pcie,
++				   rtw8852a_hfc_param_ini_usb,
++				   rtw8852a_hfc_param_ini_usb,
++				   NULL},
++	.dle_mem		= {rtw8852a_dle_mem_pcie,
++				   rtw8852a_dle_mem_usb,
++				   rtw8852a_dle_mem_usb,
++				   NULL},
+ 	.wde_qempty_acq_grpnum	= 16,
+ 	.wde_qempty_mgq_grpsel	= 16,
+ 	.rf_base_addr		= {0xc000, 0xd000},
+diff --git a/drivers/net/wireless/realtek/rtw89/rtw8852au.c b/drivers/net/wireless/realtek/rtw89/rtw8852au.c
+new file mode 100644
+index 0000000..b1f1618
+--- /dev/null
++++ b/drivers/net/wireless/realtek/rtw89/rtw8852au.c
+@@ -0,0 +1,88 @@
++// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
++/* Copyright(c) 2025  Realtek Corporation
++ */
++
++#include <linux/module.h>
++#include <linux/usb.h>
++#include "rtw8852a.h"
++#include "reg.h"
++#include "usb.h"
++
++static const struct rtw89_usb_info rtw8852a_usb_info = {
++	.usb_host_request_2		= R_AX_USB_HOST_REQUEST_2,
++	.usb_wlan0_1			= R_AX_USB_WLAN0_1,
++	.hci_func_en			= R_AX_HCI_FUNC_EN,
++	.usb3_mac_npi_config_intf_0	= R_AX_USB3_MAC_NPI_CONFIG_INTF_0,
++	.usb_endpoint_0			= R_AX_USB_ENDPOINT_0,
++	.usb_endpoint_2			= R_AX_USB_ENDPOINT_2,
++	.rx_agg_alignment		= 8,
++	.bulkout_id = {
++		[RTW89_DMA_ACH0] = 3,
++		[RTW89_DMA_ACH2] = 5,
++		[RTW89_DMA_ACH4] = 4,
++		[RTW89_DMA_ACH6] = 6,
++		[RTW89_DMA_B0MG] = 0,
++		[RTW89_DMA_B0HI] = 0,
++		[RTW89_DMA_B1MG] = 1,
++		[RTW89_DMA_B1HI] = 1,
++		[RTW89_DMA_H2C] = 2,
++	},
++};
++
++static const struct rtw89_driver_info rtw89_8852au_info = {
++	.chip = &rtw8852a_chip_info,
++	.variant = NULL,
++	.quirks = NULL,
++	.bus = {
++		.usb = &rtw8852a_usb_info,
++	}
++};
++
++static const struct usb_device_id rtw_8852au_id_table[] = {
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0411, 0x0312, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x056e, 0x4020, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0b05, 0x1997, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0bda, 0x8832, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0bda, 0x885a, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0bda, 0x885c, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x2001, 0x3321, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x2001, 0x332c, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x2357, 0x013f, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x2357, 0x0140, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x2357, 0x0141, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x3625, 0x010d, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x3625, 0x010f, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852au_info },
++	{},
++};
++MODULE_DEVICE_TABLE(usb, rtw_8852au_id_table);
++
++static int rtw8852au_probe(struct usb_interface *intf,
++			   const struct usb_device_id *id)
++{
++	return rtw89_usb_probe(intf, id, &rtw89_8852au_info);
++}
++
++static struct usb_driver rtw_8852au_driver = {
++	.name = KBUILD_MODNAME,
++	.id_table = rtw_8852au_id_table,
++	.probe = rtw8852au_probe,
++	.disconnect = rtw89_usb_disconnect,
++};
++module_usb_driver(rtw_8852au_driver);
++
++MODULE_AUTHOR("Bitterblue Smith <rtl8821cerfe2@gmail.com>");
++MODULE_DESCRIPTION("Realtek 802.11ax wireless 8852AU driver");
++MODULE_LICENSE("Dual BSD/GPL");
+diff --git a/drivers/net/wireless/realtek/rtw89/rtw8852b.c b/drivers/net/wireless/realtek/rtw89/rtw8852b.c
+index 0777e33..751b8a6 100644
+--- a/drivers/net/wireless/realtek/rtw89/rtw8852b.c
++++ b/drivers/net/wireless/realtek/rtw89/rtw8852b.c
+@@ -842,7 +842,9 @@ static const struct rtw89_chip_ops rtw8852b_chip_ops = {
+ 	.query_rxdesc		= rtw89_core_query_rxdesc,
+ 	.fill_txdesc		= rtw89_core_fill_txdesc,
+ 	.fill_txdesc_fwcmd	= rtw89_core_fill_txdesc,
+-	.get_ch_dma		= rtw89_core_get_ch_dma,
++	.get_ch_dma		= {rtw89_core_get_ch_dma,
++				   rtw89_core_get_ch_dma,
++				   NULL,},
+ 	.cfg_ctrl_path		= rtw89_mac_cfg_ctrl_path,
+ 	.mac_cfg_gnt		= rtw89_mac_cfg_gnt,
+ 	.stop_sch_tx		= rtw89_mac_stop_sch_tx,
+@@ -900,6 +902,7 @@ const struct rtw89_chip_info rtw8852b_chip_info = {
+ 	.dis_2g_40m_ul_ofdma	= true,
+ 	.rsvd_ple_ofst		= 0x2f800,
+ 	.hfc_param_ini		= {rtw8852b_hfc_param_ini_pcie,
++				   rtw8852b_hfc_param_ini_usb,
+ 				   rtw8852b_hfc_param_ini_usb,
+ 				   NULL},
+ 	.dle_mem		= {rtw8852b_dle_mem_pcie,
+diff --git a/drivers/net/wireless/realtek/rtw89/rtw8852bt.c b/drivers/net/wireless/realtek/rtw89/rtw8852bt.c
+index b3a79eb..4de1f3d 100644
+--- a/drivers/net/wireless/realtek/rtw89/rtw8852bt.c
++++ b/drivers/net/wireless/realtek/rtw89/rtw8852bt.c
+@@ -708,7 +708,9 @@ static const struct rtw89_chip_ops rtw8852bt_chip_ops = {
+ 	.query_rxdesc		= rtw89_core_query_rxdesc,
+ 	.fill_txdesc		= rtw89_core_fill_txdesc,
+ 	.fill_txdesc_fwcmd	= rtw89_core_fill_txdesc,
+-	.get_ch_dma		= rtw89_core_get_ch_dma,
++	.get_ch_dma		= {rtw89_core_get_ch_dma,
++				   NULL,
++				   NULL,},
+ 	.cfg_ctrl_path		= rtw89_mac_cfg_ctrl_path,
+ 	.mac_cfg_gnt		= rtw89_mac_cfg_gnt,
+ 	.stop_sch_tx		= rtw89_mac_stop_sch_tx,
+@@ -765,7 +767,7 @@ const struct rtw89_chip_info rtw8852bt_chip_info = {
+ 	.max_amsdu_limit	= 5000,
+ 	.dis_2g_40m_ul_ofdma	= true,
+ 	.rsvd_ple_ofst		= 0x6f800,
+-	.hfc_param_ini		= {rtw8852bt_hfc_param_ini_pcie, NULL, NULL},
++	.hfc_param_ini		= {rtw8852bt_hfc_param_ini_pcie, NULL, NULL, NULL},
+ 	.dle_mem		= {rtw8852bt_dle_mem_pcie, NULL, NULL, NULL},
+ 	.wde_qempty_acq_grpnum	= 4,
+ 	.wde_qempty_mgq_grpsel	= 4,
+diff --git a/drivers/net/wireless/realtek/rtw89/rtw8852bu.c b/drivers/net/wireless/realtek/rtw89/rtw8852bu.c
+index fbeb3f5..ccf6aef 100644
+--- a/drivers/net/wireless/realtek/rtw89/rtw8852bu.c
++++ b/drivers/net/wireless/realtek/rtw89/rtw8852bu.c
+@@ -5,12 +5,35 @@
+ #include <linux/module.h>
+ #include <linux/usb.h>
+ #include "rtw8852b.h"
++#include "reg.h"
+ #include "usb.h"
+ 
++static const struct rtw89_usb_info rtw8852b_usb_info = {
++	.usb_host_request_2		= R_AX_USB_HOST_REQUEST_2,
++	.usb_wlan0_1			= R_AX_USB_WLAN0_1,
++	.hci_func_en			= R_AX_HCI_FUNC_EN,
++	.usb3_mac_npi_config_intf_0	= R_AX_USB3_MAC_NPI_CONFIG_INTF_0,
++	.usb_endpoint_0			= R_AX_USB_ENDPOINT_0,
++	.usb_endpoint_2			= R_AX_USB_ENDPOINT_2,
++	.rx_agg_alignment		= 8,
++	.bulkout_id = {
++		[RTW89_DMA_ACH0] = 3,
++		[RTW89_DMA_ACH1] = 4,
++		[RTW89_DMA_ACH2] = 5,
++		[RTW89_DMA_ACH3] = 6,
++		[RTW89_DMA_B0MG] = 0,
++		[RTW89_DMA_B0HI] = 1,
++		[RTW89_DMA_H2C] = 2,
++	},
++};
++
+ static const struct rtw89_driver_info rtw89_8852bu_info = {
+ 	.chip = &rtw8852b_chip_info,
+ 	.variant = NULL,
+ 	.quirks = NULL,
++	.bus = {
++		.usb = &rtw8852b_usb_info,
++	}
+ };
+ 
+ static const struct usb_device_id rtw_8852bu_id_table[] = {
+@@ -28,6 +51,8 @@ static const struct usb_device_id rtw_8852bu_id_table[] = {
+ 	  .driver_info = (kernel_ulong_t)&rtw89_8852bu_info },
+ 	{ USB_DEVICE_AND_INTERFACE_INFO(0x0b05, 0x1a62, 0xff, 0xff, 0xff),
+ 	  .driver_info = (kernel_ulong_t)&rtw89_8852bu_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0b05, 0x1cb6, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852bu_info },
+ 	{ USB_DEVICE_AND_INTERFACE_INFO(0x0db0, 0x6931, 0xff, 0xff, 0xff),
+ 	  .driver_info = (kernel_ulong_t)&rtw89_8852bu_info },
+ 	{ USB_DEVICE_AND_INTERFACE_INFO(0x0db0, 0xf0c8, 0xff, 0xff, 0xff),
+diff --git a/drivers/net/wireless/realtek/rtw89/rtw8852c.c b/drivers/net/wireless/realtek/rtw89/rtw8852c.c
+index 440801d..2016fd6 100644
+--- a/drivers/net/wireless/realtek/rtw89/rtw8852c.c
++++ b/drivers/net/wireless/realtek/rtw89/rtw8852c.c
+@@ -51,6 +51,48 @@ static const struct rtw89_hfc_param_ini rtw8852c_hfc_param_ini_pcie[] = {
+ 	[RTW89_QTA_INVALID] = {NULL},
+ };
+ 
++static const struct rtw89_hfc_ch_cfg rtw8852c_hfc_chcfg_usb[] = {
++	{18, 344, grp_0}, /* ACH 0 */
++	{0, 0, grp_0}, /* ACH 1 */
++	{18, 344, grp_0}, /* ACH 2 */
++	{0, 0, grp_0}, /* ACH 3 */
++	{18, 344, grp_0}, /* ACH 4 */
++	{0, 0, grp_0}, /* ACH 5 */
++	{18, 344, grp_0}, /* ACH 6 */
++	{0, 0, grp_0}, /* ACH 7 */
++	{18, 344, grp_0}, /* B0MGQ */
++	{0, 0, grp_0}, /* B0HIQ */
++	{18, 344, grp_0}, /* B1MGQ */
++	{0, 0, grp_0}, /* B1HIQ */
++	{0, 0, 0} /* FWCMDQ */
++};
++
++static const struct rtw89_hfc_pub_cfg rtw8852c_hfc_pubcfg_usb = {
++	344, /* Group 0 */
++	0, /* Group 1 */
++	344, /* Public Max */
++	0 /* WP threshold */
++};
++
++static const struct rtw89_hfc_prec_cfg rtw8852c_hfc_preccfg_usb = {
++	9, /* CH 0-11 pre-cost */
++	32, /* H2C pre-cost */
++	146, /* WP CH 0-7 pre-cost */
++	146, /* WP CH 8-11 pre-cost */
++	1, /* CH 0-11 full condition */
++	1, /* H2C full condition */
++	1, /* WP CH 0-7 full condition */
++	1, /* WP CH 8-11 full condition */
++};
++
++static const struct rtw89_hfc_param_ini rtw8852c_hfc_param_ini_usb[] = {
++	[RTW89_QTA_SCC] = {rtw8852c_hfc_chcfg_usb, &rtw8852c_hfc_pubcfg_usb,
++			   &rtw8852c_hfc_preccfg_usb, RTW89_HCIFC_STF},
++	[RTW89_QTA_DLFW] = {NULL, NULL,
++			    &rtw8852c_hfc_preccfg_usb, RTW89_HCIFC_STF},
++	[RTW89_QTA_INVALID] = {NULL},
++};
++
+ static const struct rtw89_dle_mem rtw8852c_dle_mem_pcie[] = {
+ 	[RTW89_QTA_SCC] = {RTW89_QTA_SCC, &rtw89_mac_size.wde_size19,
+ 			   &rtw89_mac_size.ple_size19, &rtw89_mac_size.wde_qt18,
+@@ -64,6 +106,32 @@ static const struct rtw89_dle_mem rtw8852c_dle_mem_pcie[] = {
+ 			       NULL},
+ };
+ 
++static const struct rtw89_dle_mem rtw8852c_dle_mem_usb2[] = {
++	[RTW89_QTA_SCC] = {RTW89_QTA_SCC, &rtw89_mac_size.wde_size31,
++			   &rtw89_mac_size.ple_size34, &rtw89_mac_size.wde_qt31,
++			   &rtw89_mac_size.wde_qt31, &rtw89_mac_size.ple_qt78,
++			   &rtw89_mac_size.ple_qt79},
++	[RTW89_QTA_DLFW] = {RTW89_QTA_DLFW, &rtw89_mac_size.wde_size18,
++			    &rtw89_mac_size.ple_size18, &rtw89_mac_size.wde_qt17,
++			    &rtw89_mac_size.wde_qt17, &rtw89_mac_size.ple_qt44,
++			    &rtw89_mac_size.ple_qt45},
++	[RTW89_QTA_INVALID] = {RTW89_QTA_INVALID, NULL, NULL, NULL, NULL, NULL,
++			       NULL},
++};
++
++static const struct rtw89_dle_mem rtw8852c_dle_mem_usb3[] = {
++	[RTW89_QTA_SCC] = {RTW89_QTA_SCC, &rtw89_mac_size.wde_size17,
++			   &rtw89_mac_size.ple_size17, &rtw89_mac_size.wde_qt16,
++			   &rtw89_mac_size.wde_qt16, &rtw89_mac_size.ple_qt42,
++			   &rtw89_mac_size.ple_qt43},
++	[RTW89_QTA_DLFW] = {RTW89_QTA_DLFW, &rtw89_mac_size.wde_size18,
++			    &rtw89_mac_size.ple_size18, &rtw89_mac_size.wde_qt17,
++			    &rtw89_mac_size.wde_qt17, &rtw89_mac_size.ple_qt44,
++			    &rtw89_mac_size.ple_qt45},
++	[RTW89_QTA_INVALID] = {RTW89_QTA_INVALID, NULL, NULL, NULL, NULL, NULL,
++			       NULL},
++};
++
+ static const u32 rtw8852c_h2c_regs[RTW89_H2CREG_MAX] = {
+ 	R_AX_H2CREG_DATA0_V1, R_AX_H2CREG_DATA1_V1, R_AX_H2CREG_DATA2_V1,
+ 	R_AX_H2CREG_DATA3_V1
+@@ -214,7 +282,8 @@ static int rtw8852c_pwr_on_func(struct rtw89_dev *rtwdev)
+ 	int ret;
+ 
+ 	val32 = rtw89_read32_mask(rtwdev, R_AX_SYS_STATUS1, B_AX_PAD_HCI_SEL_V2_MASK);
+-	if (val32 == MAC_AX_HCI_SEL_PCIE_USB)
++	if (val32 == MAC_AX_HCI_SEL_PCIE_USB ||
++	    rtwdev->hci.type == RTW89_HCI_TYPE_USB)
+ 		rtw89_write32_set(rtwdev, R_AX_LDO_AON_CTRL0, B_AX_PD_REGU_L);
+ 
+ 	rtw89_write32_clr(rtwdev, R_AX_SYS_PW_CTRL, B_AX_AFSM_WLSUS_EN |
+@@ -246,7 +315,9 @@ static int rtw8852c_pwr_on_func(struct rtw89_dev *rtwdev)
+ 	rtw89_write8_clr(rtwdev, R_AX_PLATFORM_ENABLE, B_AX_PLATFORM_EN);
+ 
+ 	rtw89_write8_set(rtwdev, R_AX_PLATFORM_ENABLE, B_AX_PLATFORM_EN);
+-	rtw89_write32_clr(rtwdev, R_AX_SYS_SDIO_CTRL, B_AX_PCIE_CALIB_EN_V1);
++
++	if (rtwdev->hci.type == RTW89_HCI_TYPE_PCIE)
++		rtw89_write32_clr(rtwdev, R_AX_SYS_SDIO_CTRL, B_AX_PCIE_CALIB_EN_V1);
+ 
+ 	rtw89_write32_clr(rtwdev, R_AX_SYS_ISO_CTRL_EXTEND, B_AX_CMAC1_FEN);
+ 	rtw89_write32_set(rtwdev, R_AX_SYS_ISO_CTRL_EXTEND, B_AX_R_SYM_ISO_CMAC12PP);
+@@ -305,9 +376,11 @@ static int rtw8852c_pwr_on_func(struct rtw89_dev *rtwdev)
+ 
+ 	rtw89_write32_clr(rtwdev, R_AX_SYS_ISO_CTRL, B_AX_PWC_EV2EF_B14);
+ 	rtw89_write32_clr(rtwdev, R_AX_PMC_DBG_CTRL2, B_AX_SYSON_DIS_PMCR_AX_WRMSK);
+-	rtw89_write32_set(rtwdev, R_AX_GPIO0_15_EECS_EESK_LED1_PULL_LOW_EN,
+-			  B_AX_EECS_PULL_LOW_EN | B_AX_EESK_PULL_LOW_EN |
+-			  B_AX_LED1_PULL_LOW_EN);
++
++	if (rtwdev->hci.type == RTW89_HCI_TYPE_PCIE)
++		rtw89_write32_set(rtwdev, R_AX_GPIO0_15_EECS_EESK_LED1_PULL_LOW_EN,
++				  B_AX_EECS_PULL_LOW_EN | B_AX_EESK_PULL_LOW_EN |
++				  B_AX_LED1_PULL_LOW_EN);
+ 
+ 	rtw89_write32_set(rtwdev, R_AX_DMAC_FUNC_EN,
+ 			  B_AX_MAC_FUNC_EN | B_AX_DMAC_FUNC_EN | B_AX_MPDU_PROC_EN |
+@@ -385,22 +458,26 @@ static int rtw8852c_pwr_off_func(struct rtw89_dev *rtwdev)
+ 	if (ret)
+ 		return ret;
+ 
+-	rtw89_write32(rtwdev, R_AX_WLLPS_CTRL, SW_LPS_OPTION);
+-	rtw89_write32_set(rtwdev, R_AX_SYS_PW_CTRL, B_AX_XTAL_OFF_A_DIE);
++	if (rtwdev->hci.type == RTW89_HCI_TYPE_PCIE)
++		rtw89_write32(rtwdev, R_AX_WLLPS_CTRL, SW_LPS_OPTION);
++	else if (rtwdev->hci.type == RTW89_HCI_TYPE_USB)
++		rtw89_write32_clr(rtwdev, R_AX_SYS_PW_CTRL, B_AX_SOP_EDSWR);
++
++	rtw89_write32_clr(rtwdev, R_AX_SYS_PW_CTRL, B_AX_XTAL_OFF_A_DIE);
+ 	rtw89_write32_set(rtwdev, R_AX_SYS_SWR_CTRL1, B_AX_SYM_CTRL_SPS_PWMFREQ);
+ 	rtw89_write32_mask(rtwdev, R_AX_SPS_DIG_ON_CTRL0,
+ 			   B_AX_REG_ZCDC_H_MASK, 0x3);
+-	rtw89_write32_set(rtwdev, R_AX_SYS_PW_CTRL, B_AX_APFM_SWLPS);
+ 
+-	return 0;
+-}
++	if (rtwdev->hci.type == RTW89_HCI_TYPE_PCIE) {
++		rtw89_write32_set(rtwdev, R_AX_SYS_PW_CTRL, B_AX_APFM_SWLPS);
++	} else if (rtwdev->hci.type == RTW89_HCI_TYPE_USB) {
++		val32 = rtw89_read32(rtwdev, R_AX_SYS_PW_CTRL);
++		val32 &= ~B_AX_AFSM_PCIE_SUS_EN;
++		val32 |= B_AX_AFSM_WLSUS_EN;
++		rtw89_write32(rtwdev, R_AX_SYS_PW_CTRL, val32);
++	}
+ 
+-static void rtw8852c_e_efuse_parsing(struct rtw89_efuse *efuse,
+-				     struct rtw8852c_efuse *map)
+-{
+-	ether_addr_copy(efuse->addr, map->e.mac_addr);
+-	efuse->rfe_type = map->rfe_type;
+-	efuse->xtal_cap = map->xtal_k;
++	return 0;
+ }
+ 
+ static void rtw8852c_efuse_parsing_tssi(struct rtw89_dev *rtwdev,
+@@ -511,12 +588,18 @@ static int rtw8852c_read_efuse(struct rtw89_dev *rtwdev, u8 *log_map,
+ 
+ 	switch (rtwdev->hci.type) {
+ 	case RTW89_HCI_TYPE_PCIE:
+-		rtw8852c_e_efuse_parsing(efuse, map);
++		ether_addr_copy(efuse->addr, map->e.mac_addr);
++		break;
++	case RTW89_HCI_TYPE_USB:
++		ether_addr_copy(efuse->addr, map->u.mac_addr);
+ 		break;
+ 	default:
+ 		return -ENOTSUPP;
+ 	}
+ 
++	efuse->rfe_type = map->rfe_type;
++	efuse->xtal_cap = map->xtal_k;
++
+ 	rtw89_info(rtwdev, "chip rfe_type is %d\n", efuse->rfe_type);
+ 
+ 	return 0;
+@@ -2962,7 +3045,9 @@ static const struct rtw89_chip_ops rtw8852c_chip_ops = {
+ 	.query_rxdesc		= rtw89_core_query_rxdesc,
+ 	.fill_txdesc		= rtw89_core_fill_txdesc_v1,
+ 	.fill_txdesc_fwcmd	= rtw89_core_fill_txdesc_fwcmd_v1,
+-	.get_ch_dma		= rtw89_core_get_ch_dma,
++	.get_ch_dma		= {rtw89_core_get_ch_dma,
++				   rtw89_core_get_ch_dma_v2,
++				   NULL,},
+ 	.cfg_ctrl_path		= rtw89_mac_cfg_ctrl_path_v1,
+ 	.mac_cfg_gnt		= rtw89_mac_cfg_gnt_v1,
+ 	.stop_sch_tx		= rtw89_mac_stop_sch_tx_v1,
+@@ -3006,8 +3091,14 @@ const struct rtw89_chip_info rtw8852c_chip_info = {
+ 	.max_amsdu_limit	= 8000,
+ 	.dis_2g_40m_ul_ofdma	= false,
+ 	.rsvd_ple_ofst		= 0x6f800,
+-	.hfc_param_ini		= {rtw8852c_hfc_param_ini_pcie, NULL, NULL},
+-	.dle_mem		= {rtw8852c_dle_mem_pcie, NULL, NULL, NULL},
++	.hfc_param_ini		= {rtw8852c_hfc_param_ini_pcie,
++				   rtw8852c_hfc_param_ini_usb,
++				   rtw8852c_hfc_param_ini_usb,
++				   NULL},
++	.dle_mem		= {rtw8852c_dle_mem_pcie,
++				   rtw8852c_dle_mem_usb2,
++				   rtw8852c_dle_mem_usb3,
++				   NULL},
+ 	.wde_qempty_acq_grpnum	= 16,
+ 	.wde_qempty_mgq_grpsel	= 16,
+ 	.rf_base_addr		= {0xe000, 0xf000},
+diff --git a/drivers/net/wireless/realtek/rtw89/rtw8852c.h b/drivers/net/wireless/realtek/rtw89/rtw8852c.h
+index 77b05da..8585921 100644
+--- a/drivers/net/wireless/realtek/rtw89/rtw8852c.h
++++ b/drivers/net/wireless/realtek/rtw89/rtw8852c.h
+@@ -11,7 +11,7 @@
+ #define BB_PATH_NUM_8852C 2
+ 
+ struct rtw8852c_u_efuse {
+-	u8 rsvd[0x38];
++	u8 rsvd[0x88];
+ 	u8 mac_addr[ETH_ALEN];
+ };
+ 
+diff --git a/drivers/net/wireless/realtek/rtw89/rtw8852cu.c b/drivers/net/wireless/realtek/rtw89/rtw8852cu.c
+new file mode 100644
+index 0000000..9532478
+--- /dev/null
++++ b/drivers/net/wireless/realtek/rtw89/rtw8852cu.c
+@@ -0,0 +1,76 @@
++// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
++/* Copyright(c) 2025  Realtek Corporation
++ */
++
++#include <linux/module.h>
++#include <linux/usb.h>
++#include "rtw8852c.h"
++#include "reg.h"
++#include "usb.h"
++
++static const struct rtw89_usb_info rtw8852c_usb_info = {
++	.usb_host_request_2		= R_AX_USB_HOST_REQUEST_2_V1,
++	.usb_wlan0_1			= R_AX_USB_WLAN0_1_V1,
++	.hci_func_en			= R_AX_HCI_FUNC_EN_V1,
++	.usb3_mac_npi_config_intf_0	= R_AX_USB3_MAC_NPI_CONFIG_INTF_0_V1,
++	.usb_endpoint_0			= R_AX_USB_ENDPOINT_0_V1,
++	.usb_endpoint_2			= R_AX_USB_ENDPOINT_2_V1,
++	.rx_agg_alignment		= 8,
++	.bulkout_id = {
++		[RTW89_DMA_ACH0] = 3,
++		[RTW89_DMA_ACH2] = 5,
++		[RTW89_DMA_ACH4] = 4,
++		[RTW89_DMA_ACH6] = 6,
++		[RTW89_DMA_B0MG] = 0,
++		[RTW89_DMA_B0HI] = 0,
++		[RTW89_DMA_B1MG] = 1,
++		[RTW89_DMA_B1HI] = 1,
++		[RTW89_DMA_H2C] = 2,
++	},
++};
++
++static const struct rtw89_driver_info rtw89_8852cu_info = {
++	.chip = &rtw8852c_chip_info,
++	.variant = NULL,
++	.quirks = NULL,
++	.bus = {
++		.usb = &rtw8852c_usb_info,
++	},
++};
++
++static const struct usb_device_id rtw_8852cu_id_table[] = {
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0bda, 0xc832, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852cu_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0bda, 0xc85a, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852cu_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0bda, 0xc85d, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852cu_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0db0, 0x991d, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852cu_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x35b2, 0x0502, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852cu_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x35bc, 0x0101, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852cu_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x35bc, 0x0102, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8852cu_info },
++	{},
++};
++MODULE_DEVICE_TABLE(usb, rtw_8852cu_id_table);
++
++static int rtw8852cu_probe(struct usb_interface *intf,
++			   const struct usb_device_id *id)
++{
++	return rtw89_usb_probe(intf, id, &rtw89_8852cu_info);
++}
++
++static struct usb_driver rtw_8852cu_driver = {
++	.name = KBUILD_MODNAME,
++	.id_table = rtw_8852cu_id_table,
++	.probe = rtw8852cu_probe,
++	.disconnect = rtw89_usb_disconnect,
++};
++module_usb_driver(rtw_8852cu_driver);
++
++MODULE_AUTHOR("Bitterblue Smith <rtl8821cerfe2@gmail.com>");
++MODULE_DESCRIPTION("Realtek 802.11ax wireless 8852CU driver");
++MODULE_LICENSE("Dual BSD/GPL");
+diff --git a/drivers/net/wireless/realtek/rtw89/rtw8922a.c b/drivers/net/wireless/realtek/rtw89/rtw8922a.c
+index 730e5d0..672bd35 100644
+--- a/drivers/net/wireless/realtek/rtw89/rtw8922a.c
++++ b/drivers/net/wireless/realtek/rtw89/rtw8922a.c
+@@ -57,6 +57,126 @@ static const struct rtw89_hfc_param_ini rtw8922a_hfc_param_ini_pcie[] = {
+ 	[RTW89_QTA_INVALID] = {NULL},
+ };
+ 
++static const struct rtw89_hfc_ch_cfg rtw8922a_hfc_chcfg_ch7[] = {
++	{54, 222, grp_0}, /* ACH 0 */
++	{0, 0, grp_0}, /* ACH 1 */
++	{54, 222, grp_0}, /* ACH 2 */
++	{0, 0, grp_0}, /* ACH 3 */
++	{54, 222, grp_0}, /* ACH 4 */
++	{0, 0, grp_0}, /* ACH 5 */
++	{54, 222, grp_0}, /* ACH 6 */
++	{0, 0, grp_0}, /* ACH 7 */
++	{54, 222, grp_0}, /* B0MGQ */
++	{0, 0, grp_0}, /* B0HIQ */
++	{54, 222, grp_0}, /* B1MGQ */
++	{0, 0, grp_0}, /* B1HIQ */
++	{0, 0, 0}, /* FWCMDQ */
++	{0, 0, 0}, /* BMC */
++	{0, 0, 0}, /* H2D */
++};
++
++static const struct rtw89_hfc_pub_cfg rtw8922a_hfc_pubcfg_p7 = {
++	492, /* Group 0 */
++	0, /* Group 1 */
++	492, /* Public Max */
++	0, /* WP threshold */
++};
++
++static const struct rtw89_hfc_ch_cfg rtw8922a_hfc_chcfg_ch8[] = {
++	{24, 196, grp_0}, /* ACH 0 */
++	{0, 0, grp_0}, /* ACH 1 */
++	{54, 226, grp_0}, /* ACH 2 */
++	{0, 0, grp_0}, /* ACH 3 */
++	{54, 196, grp_1}, /* ACH 4 */
++	{0, 0, grp_1}, /* ACH 5 */
++	{54, 196, grp_1}, /* ACH 6 */
++	{0, 0, grp_1}, /* ACH 7 */
++	{54, 226, grp_0}, /* B0MGQ */
++	{0, 0, grp_0}, /* B0HIQ */
++	{54, 196, grp_1}, /* B1MGQ */
++	{0, 0, grp_0}, /* B1HIQ */
++	{0, 0, 0}, /* FWCMDQ */
++	{0, 0, 0}, /* BMC */
++	{0, 0, 0}, /* H2D */
++};
++
++static const struct rtw89_hfc_pub_cfg rtw8922a_hfc_pubcfg_p8 = {
++	304, /* Group 0 */
++	304, /* Group 1 */
++	608, /* Public Max */
++	96, /* WP threshold */
++};
++
++static const struct rtw89_hfc_param_ini rtw8922a_hfc_param_ini_usb2[] = {
++	[RTW89_QTA_SCC] = {rtw8922a_hfc_chcfg_ch7, &rtw8922a_hfc_pubcfg_p7,
++			   &rtw89_mac_size.hfc_prec_cfg_c5, RTW89_HCIFC_STF},
++	[RTW89_QTA_DBCC] = {rtw8922a_hfc_chcfg_ch8, &rtw8922a_hfc_pubcfg_p8,
++			   &rtw89_mac_size.hfc_prec_cfg_c6, RTW89_HCIFC_STF},
++	[RTW89_QTA_DLFW] = {NULL, NULL, &rtw89_mac_size.hfc_prec_cfg_c2,
++			    RTW89_HCIFC_POH},
++	[RTW89_QTA_INVALID] = {NULL},
++};
++
++static const struct rtw89_hfc_ch_cfg rtw8922a_hfc_chcfg_ch4[] = {
++	{54, 606, grp_0}, /* ACH 0 */
++	{0, 0, grp_0}, /* ACH 1 */
++	{54, 606, grp_0}, /* ACH 2 */
++	{0, 0, grp_0}, /* ACH 3 */
++	{54, 606, grp_0}, /* ACH 4 */
++	{0, 0, grp_0}, /* ACH 5 */
++	{54, 606, grp_0}, /* ACH 6 */
++	{0, 0, grp_0}, /* ACH 7 */
++	{54, 606, grp_0}, /* B0MGQ */
++	{0, 0, grp_0}, /* B0HIQ */
++	{54, 606, grp_0}, /* B1MGQ */
++	{0, 0, grp_0}, /* B1HIQ */
++	{0, 0, 0}, /* FWCMDQ */
++	{0, 0, 0}, /* BMC */
++	{0, 0, 0}, /* H2D */
++};
++
++static const struct rtw89_hfc_pub_cfg rtw8922a_hfc_pubcfg_p4 = {
++	876, /* Group 0 */
++	0, /* Group 1 */
++	876, /* Public Max */
++	0, /* WP threshold */
++};
++
++static const struct rtw89_hfc_ch_cfg rtw8922a_hfc_chcfg_ch5[] = {
++	{54, 311, grp_0}, /* ACH 0 */
++	{0, 0, grp_0}, /* ACH 1 */
++	{54, 311, grp_0}, /* ACH 2 */
++	{0, 0, grp_0}, /* ACH 3 */
++	{54, 311, grp_1}, /* ACH 4 */
++	{0, 0, grp_1}, /* ACH 5 */
++	{54, 311, grp_1}, /* ACH 6 */
++	{0, 0, grp_1}, /* ACH 7 */
++	{54, 311, grp_0}, /* B0MGQ */
++	{0, 0, grp_0}, /* B0HIQ */
++	{54, 311, grp_1}, /* B1MGQ */
++	{0, 0, grp_0}, /* B1HIQ */
++	{0, 0, 0}, /* FWCMDQ */
++	{0, 0, 0}, /* BMC */
++	{0, 0, 0}, /* H2D */
++};
++
++static const struct rtw89_hfc_pub_cfg rtw8922a_hfc_pubcfg_p5 = {
++	419, /* Group 0 */
++	419, /* Group 1 */
++	838, /* Public Max */
++	0, /* WP threshold */
++};
++
++static const struct rtw89_hfc_param_ini rtw8922a_hfc_param_ini_usb3[] = {
++	[RTW89_QTA_SCC] = {rtw8922a_hfc_chcfg_ch4, &rtw8922a_hfc_pubcfg_p4,
++			   &rtw89_mac_size.hfc_prec_cfg_c3, RTW89_HCIFC_STF},
++	[RTW89_QTA_DBCC] = {rtw8922a_hfc_chcfg_ch5, &rtw8922a_hfc_pubcfg_p5,
++			   &rtw89_mac_size.hfc_prec_cfg_c3, RTW89_HCIFC_STF},
++	[RTW89_QTA_DLFW] = {NULL, NULL, &rtw89_mac_size.hfc_prec_cfg_c2,
++			    RTW89_HCIFC_POH},
++	[RTW89_QTA_INVALID] = {NULL},
++};
++
+ static const struct rtw89_dle_mem rtw8922a_dle_mem_pcie[] = {
+ 	[RTW89_QTA_SCC] = {RTW89_QTA_SCC, &rtw89_mac_size.wde_size0_v1,
+ 			   &rtw89_mac_size.ple_size0_v1, &rtw89_mac_size.wde_qt0_v1,
+@@ -68,7 +188,47 @@ static const struct rtw89_dle_mem rtw8922a_dle_mem_pcie[] = {
+ 			   &rtw89_mac_size.wde_qt0_v1, &rtw89_mac_size.ple_qt0,
+ 			   &rtw89_mac_size.ple_qt1, &rtw89_mac_size.ple_rsvd_qt0,
+ 			   &rtw89_mac_size.rsvd0_size0, &rtw89_mac_size.rsvd1_size0},
+-	[RTW89_QTA_DLFW] = {RTW89_QTA_DLFW, &rtw89_mac_size.wde_size4_v1,
++	[RTW89_QTA_DLFW] = {RTW89_QTA_DLFW, &rtw89_mac_size.wde_size3_v1,
++			    &rtw89_mac_size.ple_size3_v1, &rtw89_mac_size.wde_qt4,
++			    &rtw89_mac_size.wde_qt4, &rtw89_mac_size.ple_qt9,
++			    &rtw89_mac_size.ple_qt9, &rtw89_mac_size.ple_rsvd_qt1,
++			    &rtw89_mac_size.rsvd0_size0, &rtw89_mac_size.rsvd1_size0},
++	[RTW89_QTA_INVALID] = {RTW89_QTA_INVALID, NULL, NULL, NULL, NULL, NULL,
++			       NULL},
++};
++
++static const struct rtw89_dle_mem rtw8922a_dle_mem_usb2[] = {
++	[RTW89_QTA_SCC] = {RTW89_QTA_SCC, &rtw89_mac_size.wde_size7_v1,
++			   &rtw89_mac_size.ple_size6_v1, &rtw89_mac_size.wde_qt7_v1,
++			   &rtw89_mac_size.wde_qt7_v1, &rtw89_mac_size.ple_qt12_v1,
++			   &rtw89_mac_size.ple_qt13_v1, &rtw89_mac_size.ple_rsvd_qt2,
++			   &rtw89_mac_size.rsvd0_size5, &rtw89_mac_size.rsvd1_size0},
++	[RTW89_QTA_DBCC] = {RTW89_QTA_DBCC, &rtw89_mac_size.wde_size8_v1,
++			   &rtw89_mac_size.ple_size7_v1, &rtw89_mac_size.wde_qt8_v1,
++			   &rtw89_mac_size.wde_qt8_v1, &rtw89_mac_size.ple_qt14_v1,
++			   &rtw89_mac_size.ple_qt15_v1, &rtw89_mac_size.ple_rsvd_qt2,
++			   &rtw89_mac_size.rsvd0_size6, &rtw89_mac_size.rsvd1_size0},
++	[RTW89_QTA_DLFW] = {RTW89_QTA_DLFW, &rtw89_mac_size.wde_size3_v1,
++			    &rtw89_mac_size.ple_size3_v1, &rtw89_mac_size.wde_qt4,
++			    &rtw89_mac_size.wde_qt4, &rtw89_mac_size.ple_qt9,
++			    &rtw89_mac_size.ple_qt9, &rtw89_mac_size.ple_rsvd_qt1,
++			    &rtw89_mac_size.rsvd0_size0, &rtw89_mac_size.rsvd1_size0},
++	[RTW89_QTA_INVALID] = {RTW89_QTA_INVALID, NULL, NULL, NULL, NULL, NULL,
++			       NULL},
++};
++
++static const struct rtw89_dle_mem rtw8922a_dle_mem_usb3[] = {
++	[RTW89_QTA_SCC] = {RTW89_QTA_SCC, &rtw89_mac_size.wde_size4_v1,
++			   &rtw89_mac_size.ple_size4_v1, &rtw89_mac_size.wde_qt4_v1,
++			   &rtw89_mac_size.wde_qt4_v1, &rtw89_mac_size.ple_qt6_v1,
++			   &rtw89_mac_size.ple_qt7_v1, &rtw89_mac_size.ple_rsvd_qt2,
++			   &rtw89_mac_size.rsvd0_size3, &rtw89_mac_size.rsvd1_size0},
++	[RTW89_QTA_DBCC] = {RTW89_QTA_DBCC, &rtw89_mac_size.wde_size5_v1,
++			   &rtw89_mac_size.ple_size4_v1, &rtw89_mac_size.wde_qt5_v1,
++			   &rtw89_mac_size.wde_qt5_v1, &rtw89_mac_size.ple_qt8_v1,
++			   &rtw89_mac_size.ple_qt9_v1, &rtw89_mac_size.ple_rsvd_qt2,
++			   &rtw89_mac_size.rsvd0_size3, &rtw89_mac_size.rsvd1_size0},
++	[RTW89_QTA_DLFW] = {RTW89_QTA_DLFW, &rtw89_mac_size.wde_size3_v1,
+ 			    &rtw89_mac_size.ple_size3_v1, &rtw89_mac_size.wde_qt4,
+ 			    &rtw89_mac_size.wde_qt4, &rtw89_mac_size.ple_qt9,
+ 			    &rtw89_mac_size.ple_qt9, &rtw89_mac_size.ple_rsvd_qt1,
+@@ -298,17 +458,24 @@ static int rtw8922a_pwr_on_func(struct rtw89_dev *rtwdev)
+ 	rtw89_write32_clr(rtwdev, R_BE_FEN_RST_ENABLE, B_BE_R_SYM_ISO_ADDA_P02PP |
+ 						       B_BE_R_SYM_ISO_ADDA_P12PP);
+ 	rtw89_write8_set(rtwdev, R_BE_PLATFORM_ENABLE, B_BE_PLATFORM_EN);
+-	rtw89_write32_set(rtwdev, R_BE_HCI_OPT_CTRL, B_BE_HAXIDMA_IO_EN);
+ 
+-	ret = read_poll_timeout(rtw89_read32, val32, val32 & B_BE_HAXIDMA_IO_ST,
+-				1000, 3000000, false, rtwdev, R_BE_HCI_OPT_CTRL);
+-	if (ret)
+-		return ret;
++	if (rtwdev->hci.type == RTW89_HCI_TYPE_PCIE) {
++		rtw89_write32_set(rtwdev, R_BE_HCI_OPT_CTRL, B_BE_HAXIDMA_IO_EN);
+ 
+-	ret = read_poll_timeout(rtw89_read32, val32, !(val32 & B_BE_HAXIDMA_BACKUP_RESTORE_ST),
+-				1000, 3000000, false, rtwdev, R_BE_HCI_OPT_CTRL);
+-	if (ret)
+-		return ret;
++		ret = read_poll_timeout(rtw89_read32, val32,
++					val32 & B_BE_HAXIDMA_IO_ST,
++					1000, 3000000, false, rtwdev,
++					R_BE_HCI_OPT_CTRL);
++		if (ret)
++			return ret;
++
++		ret = read_poll_timeout(rtw89_read32, val32,
++					!(val32 & B_BE_HAXIDMA_BACKUP_RESTORE_ST),
++					1000, 3000000, false, rtwdev,
++					R_BE_HCI_OPT_CTRL);
++		if (ret)
++			return ret;
++	}
+ 
+ 	rtw89_write32_set(rtwdev, R_BE_HCI_OPT_CTRL, B_BE_HCI_WLAN_IO_EN);
+ 
+@@ -317,7 +484,9 @@ static int rtw8922a_pwr_on_func(struct rtw89_dev *rtwdev)
+ 	if (ret)
+ 		return ret;
+ 
+-	rtw89_write32_clr(rtwdev, R_BE_SYS_SDIO_CTRL, B_BE_PCIE_FORCE_IBX_EN);
++	if (rtwdev->hci.type == RTW89_HCI_TYPE_PCIE)
++		rtw89_write32_clr(rtwdev, R_BE_SYS_SDIO_CTRL,
++				  B_BE_PCIE_FORCE_IBX_EN);
+ 
+ 	ret = rtw89_mac_write_xtal_si(rtwdev, XTAL_SI_PLL, 0x02, 0x02);
+ 	if (ret)
+@@ -371,6 +540,10 @@ static int rtw8922a_pwr_on_func(struct rtw89_dev *rtwdev)
+ 	if (ret)
+ 		return ret;
+ 
++	ret = rtw89_mac_write_xtal_si(rtwdev, XTAL_SI_SRAM_CTRL, 0, XTAL_SI_SRAM_DIS);
++	if (ret)
++		return ret;
++
+ 	if (hal->cv != CHIP_CAV) {
+ 		rtw89_write32_set(rtwdev, R_BE_PMC_DBG_CTRL2, B_BE_SYSON_DIS_PMCR_BE_WRMSK);
+ 		rtw89_write32_set(rtwdev, R_BE_SYS_ISO_CTRL, B_BE_ISO_EB2CORE);
+@@ -382,14 +555,16 @@ static int rtw8922a_pwr_on_func(struct rtw89_dev *rtwdev)
+ 		rtw89_write32_clr(rtwdev, R_BE_PMC_DBG_CTRL2, B_BE_SYSON_DIS_PMCR_BE_WRMSK);
+ 	}
+ 
+-	rtw89_write32_set(rtwdev, R_BE_DMAC_FUNC_EN,
+-			  B_BE_MAC_FUNC_EN | B_BE_DMAC_FUNC_EN | B_BE_MPDU_PROC_EN |
+-			  B_BE_WD_RLS_EN | B_BE_DLE_WDE_EN | B_BE_TXPKT_CTRL_EN |
+-			  B_BE_STA_SCH_EN | B_BE_DLE_PLE_EN | B_BE_PKT_BUF_EN |
+-			  B_BE_DMAC_TBL_EN | B_BE_PKT_IN_EN | B_BE_DLE_CPUIO_EN |
+-			  B_BE_DISPATCHER_EN | B_BE_BBRPT_EN | B_BE_MAC_SEC_EN |
+-			  B_BE_H_AXIDMA_EN | B_BE_DMAC_MLO_EN | B_BE_PLRLS_EN |
+-			  B_BE_P_AXIDMA_EN | B_BE_DLE_DATACPUIO_EN | B_BE_LTR_CTL_EN);
++	val32 = B_BE_MAC_FUNC_EN | B_BE_DMAC_FUNC_EN | B_BE_MPDU_PROC_EN |
++		B_BE_WD_RLS_EN | B_BE_DLE_WDE_EN | B_BE_TXPKT_CTRL_EN |
++		B_BE_STA_SCH_EN | B_BE_DLE_PLE_EN | B_BE_PKT_BUF_EN |
++		B_BE_DMAC_TBL_EN | B_BE_PKT_IN_EN | B_BE_DLE_CPUIO_EN |
++		B_BE_DISPATCHER_EN | B_BE_BBRPT_EN | B_BE_MAC_SEC_EN |
++		B_BE_H_AXIDMA_EN | B_BE_DMAC_MLO_EN | B_BE_PLRLS_EN |
++		B_BE_P_AXIDMA_EN | B_BE_DLE_DATACPUIO_EN;
++	if (rtwdev->hci.type == RTW89_HCI_TYPE_PCIE)
++		val32 |= B_BE_LTR_CTL_EN;
++	rtw89_write32_set(rtwdev, R_BE_DMAC_FUNC_EN, val32);
+ 
+ 	set_bit(RTW89_FLAG_DMAC_FUNC, rtwdev->flags);
+ 
+@@ -465,17 +640,23 @@ static int rtw8922a_pwr_off_func(struct rtw89_dev *rtwdev)
+ 	if (ret)
+ 		return ret;
+ 
+-	rtw89_write32_clr(rtwdev, R_BE_HCI_OPT_CTRL, B_BE_HAXIDMA_IO_EN);
++	if (rtwdev->hci.type == RTW89_HCI_TYPE_PCIE) {
++		rtw89_write32_clr(rtwdev, R_BE_HCI_OPT_CTRL, B_BE_HAXIDMA_IO_EN);
+ 
+-	ret = read_poll_timeout(rtw89_read32, val32, !(val32 & B_BE_HAXIDMA_IO_ST),
+-				1000, 3000000, false, rtwdev, R_BE_HCI_OPT_CTRL);
+-	if (ret)
+-		return ret;
++		ret = read_poll_timeout(rtw89_read32, val32,
++					!(val32 & B_BE_HAXIDMA_IO_ST),
++					1000, 3000000, false, rtwdev,
++					R_BE_HCI_OPT_CTRL);
++		if (ret)
++			return ret;
+ 
+-	ret = read_poll_timeout(rtw89_read32, val32, !(val32 & B_BE_HAXIDMA_BACKUP_RESTORE_ST),
+-				1000, 3000000, false, rtwdev, R_BE_HCI_OPT_CTRL);
+-	if (ret)
+-		return ret;
++		ret = read_poll_timeout(rtw89_read32, val32,
++					!(val32 & B_BE_HAXIDMA_BACKUP_RESTORE_ST),
++					1000, 3000000, false, rtwdev,
++					R_BE_HCI_OPT_CTRL);
++		if (ret)
++			return ret;
++	}
+ 
+ 	rtw89_write32_clr(rtwdev, R_BE_HCI_OPT_CTRL, B_BE_HCI_WLAN_IO_EN);
+ 
+@@ -491,9 +672,22 @@ static int rtw8922a_pwr_off_func(struct rtw89_dev *rtwdev)
+ 	if (ret)
+ 		return ret;
+ 
+-	rtw89_write32(rtwdev, R_BE_WLLPS_CTRL, 0x0000A1B2);
+-	rtw89_write32_set(rtwdev, R_BE_SYS_PW_CTRL, B_BE_XTAL_OFF_A_DIE);
+-	rtw89_write32_set(rtwdev, R_BE_SYS_PW_CTRL, B_BE_APFM_SWLPS);
++	if (rtwdev->hci.type == RTW89_HCI_TYPE_PCIE)
++		rtw89_write32(rtwdev, R_BE_WLLPS_CTRL, 0x0000A1B2);
++	else if (rtwdev->hci.type == RTW89_HCI_TYPE_USB)
++		rtw89_write32_clr(rtwdev, R_BE_SYS_PW_CTRL, B_BE_SOP_EASWR);
++
++	rtw89_write32_clr(rtwdev, R_BE_SYS_PW_CTRL, B_BE_XTAL_OFF_A_DIE);
++
++	if (rtwdev->hci.type == RTW89_HCI_TYPE_PCIE) {
++		rtw89_write32_set(rtwdev, R_BE_SYS_PW_CTRL, B_BE_APFM_SWLPS);
++	} else if (rtwdev->hci.type == RTW89_HCI_TYPE_USB) {
++		val32 = rtw89_read32(rtwdev, R_BE_SYS_PW_CTRL);
++		val32 |= B_BE_AFSM_WLSUS_EN;
++		val32 &= ~B_BE_AFSM_PCIE_SUS_EN;
++		rtw89_write32(rtwdev, R_BE_SYS_PW_CTRL, val32);
++	}
++
+ 	rtw89_write32(rtwdev, R_BE_UDM1, 0);
+ 
+ 	return 0;
+@@ -2872,7 +3066,9 @@ static const struct rtw89_chip_ops rtw8922a_chip_ops = {
+ 	.query_rxdesc		= rtw89_core_query_rxdesc_v2,
+ 	.fill_txdesc		= rtw89_core_fill_txdesc_v2,
+ 	.fill_txdesc_fwcmd	= rtw89_core_fill_txdesc_fwcmd_v2,
+-	.get_ch_dma		= rtw89_core_get_ch_dma,
++	.get_ch_dma		= {rtw89_core_get_ch_dma,
++				   rtw89_core_get_ch_dma_v2,
++				   NULL,},
+ 	.cfg_ctrl_path		= rtw89_mac_cfg_ctrl_path_v2,
+ 	.mac_cfg_gnt		= rtw89_mac_cfg_gnt_v2,
+ 	.stop_sch_tx		= rtw89_mac_stop_sch_tx_v2,
+@@ -2916,8 +3112,14 @@ const struct rtw89_chip_info rtw8922a_chip_info = {
+ 	.max_amsdu_limit	= 8000,
+ 	.dis_2g_40m_ul_ofdma	= false,
+ 	.rsvd_ple_ofst		= 0x8f800,
+-	.hfc_param_ini		= {rtw8922a_hfc_param_ini_pcie, NULL, NULL},
+-	.dle_mem		= {rtw8922a_dle_mem_pcie, NULL, NULL, NULL},
++	.hfc_param_ini		= {rtw8922a_hfc_param_ini_pcie,
++				   rtw8922a_hfc_param_ini_usb2,
++				   rtw8922a_hfc_param_ini_usb3,
++				   NULL},
++	.dle_mem		= {rtw8922a_dle_mem_pcie,
++				   rtw8922a_dle_mem_usb2,
++				   rtw8922a_dle_mem_usb3,
++				   NULL},
+ 	.wde_qempty_acq_grpnum	= 4,
+ 	.wde_qempty_mgq_grpsel	= 4,
+ 	.rf_base_addr		= {0xe000, 0xf000},
+diff --git a/drivers/net/wireless/realtek/rtw89/rtw8922au.c b/drivers/net/wireless/realtek/rtw89/rtw8922au.c
+new file mode 100644
+index 0000000..11b4fc5
+--- /dev/null
++++ b/drivers/net/wireless/realtek/rtw89/rtw8922au.c
+@@ -0,0 +1,97 @@
++// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
++/* Copyright(c) 2026  Realtek Corporation
++ */
++
++#include <linux/module.h>
++#include <linux/usb.h>
++#include "rtw8922a.h"
++#include "usb.h"
++
++static const struct rtw89_usb_info rtw8922a_usb_info = {
++	.usb_host_request_2		= 0,
++	.usb_wlan0_1			= 0,
++	.hci_func_en			= 0,
++	.usb3_mac_npi_config_intf_0	= 0,
++	.usb_endpoint_0			= 0,
++	.usb_endpoint_2			= 0,
++	.rx_agg_alignment		= 16,
++	.bulkout_id = {
++		[RTW89_DMA_ACH0] = 3,
++		[RTW89_DMA_ACH2] = 5,
++		[RTW89_DMA_ACH4] = 4,
++		[RTW89_DMA_ACH6] = 6,
++		[RTW89_DMA_B0MG] = 0,
++		[RTW89_DMA_B0HI] = 0,
++		[RTW89_DMA_B1MG] = 1,
++		[RTW89_DMA_B1HI] = 1,
++		[RTW89_DMA_H2C] = 2,
++	},
++};
++
++static const struct rtw89_driver_info rtw89_8922au_info = {
++	.chip = &rtw8922a_chip_info,
++	.variant = NULL,
++	.quirks = NULL,
++	.bus = {
++		.usb = &rtw8922a_usb_info,
++	},
++};
++
++static const struct usb_device_id rtw_8922au_id_table[] = {
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0411, 0x03ef, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0502, 0x76d7, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x056e, 0x4025, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x056e, 0x4026, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0b05, 0x1bcf, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0b05, 0x1bd2, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0b05, 0x1d84, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0bda, 0x8912, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x0db0, 0xda0e, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x2001, 0x332b, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x3625, 0x010a, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x37ad, 0x0100, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x37ad, 0x0101, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x37ad, 0x0104, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x37ad, 0x0106, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x7392, 0x3822, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x7392, 0x4822, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{ USB_DEVICE_AND_INTERFACE_INFO(0x7392, 0x5822, 0xff, 0xff, 0xff),
++	  .driver_info = (kernel_ulong_t)&rtw89_8922au_info },
++	{},
++};
++MODULE_DEVICE_TABLE(usb, rtw_8922au_id_table);
++
++static int rtw8922au_probe(struct usb_interface *intf,
++			   const struct usb_device_id *id)
++{
++	return rtw89_usb_probe(intf, id, &rtw89_8922au_info);
++}
++
++static struct usb_driver rtw_8922au_driver = {
++	.name = KBUILD_MODNAME,
++	.id_table = rtw_8922au_id_table,
++	.probe = rtw8922au_probe,
++	.disconnect = rtw89_usb_disconnect,
++};
++module_usb_driver(rtw_8922au_driver);
++
++MODULE_AUTHOR("Bitterblue Smith <rtl8821cerfe2@gmail.com>");
++MODULE_DESCRIPTION("Realtek 802.11be wireless 8922AU driver");
++MODULE_LICENSE("Dual BSD/GPL");
+diff --git a/drivers/net/wireless/realtek/rtw89/sar.c b/drivers/net/wireless/realtek/rtw89/sar.c
+index ef7fecc..fc3a290 100644
+--- a/drivers/net/wireless/realtek/rtw89/sar.c
++++ b/drivers/net/wireless/realtek/rtw89/sar.c
+@@ -693,6 +693,7 @@ static bool rtw89_tas_rolling_average(struct rtw89_dev *rtwdev)
+ 
+ static void rtw89_tas_init(struct rtw89_dev *rtwdev)
+ {
++	bool skip_acpi_dsm = rtwdev->hci.type == RTW89_HCI_TYPE_USB;
+ 	const struct rtw89_chip_info *chip = rtwdev->chip;
+ 	struct rtw89_tas_info *tas = &rtwdev->tas;
+ 	const struct rtw89_acpi_policy_tas *ptr;
+@@ -702,6 +703,9 @@ static void rtw89_tas_init(struct rtw89_dev *rtwdev)
+ 	if (!chip->support_tas)
+ 		return;
+ 
++	if (skip_acpi_dsm)
++		return;
++
+ 	ret = rtw89_acpi_evaluate_dsm(rtwdev, RTW89_ACPI_DSM_FUNC_TAS_EN, &res);
+ 	if (ret) {
+ 		rtw89_debug(rtwdev, RTW89_DBG_SAR,
+diff --git a/drivers/net/wireless/realtek/rtw89/txrx.h b/drivers/net/wireless/realtek/rtw89/txrx.h
+index 984c9fd..b37dbac 100644
+--- a/drivers/net/wireless/realtek/rtw89/txrx.h
++++ b/drivers/net/wireless/realtek/rtw89/txrx.h
+@@ -127,6 +127,8 @@ static inline u8 rtw89_get_data_nss(struct rtw89_dev *rtwdev, u16 hw_rate)
+ #define RTW89_TXWD_INFO0_MULTIPORT_ID GENMASK(6, 4)
+ 
+ /* TX WD INFO DWORD 1 */
++#define RTW89_TXWD_INFO1_DATA_TXCNT_LMT_SEL BIT(31)
++#define RTW89_TXWD_INFO1_DATA_TXCNT_LMT GENMASK(30, 25)
+ #define RTW89_TXWD_INFO1_DATA_RTY_LOWEST_RATE GENMASK(24, 16)
+ #define RTW89_TXWD_INFO1_A_CTRL_BSR BIT(14)
+ #define RTW89_TXWD_INFO1_MAX_AGGNUM GENMASK(7, 0)
+@@ -139,10 +141,12 @@ static inline u8 rtw89_get_data_nss(struct rtw89_dev *rtwdev, u16 hw_rate)
+ #define RTW89_TXWD_INFO2_SEC_CAM_IDX GENMASK(7, 0)
+ 
+ /* TX WD INFO DWORD 3 */
++#define RTW89_TXWD_INFO3_SPE_RPT BIT(10)
+ 
+ /* TX WD INFO DWORD 4 */
+-#define RTW89_TXWD_INFO4_RTS_EN BIT(27)
+ #define RTW89_TXWD_INFO4_HW_RTS_EN BIT(31)
++#define RTW89_TXWD_INFO4_RTS_EN BIT(27)
++#define RTW89_TXWD_INFO4_SW_DEFINE GENMASK(3, 0)
+ 
+ /* TX WD INFO DWORD 5 */
+ 
+diff --git a/drivers/net/wireless/realtek/rtw89/usb.c b/drivers/net/wireless/realtek/rtw89/usb.c
+index faf1e47..dc49736 100644
+--- a/drivers/net/wireless/realtek/rtw89/usb.c
++++ b/drivers/net/wireless/realtek/rtw89/usb.c
+@@ -11,8 +11,8 @@
+ 
+ static void rtw89_usb_read_port_complete(struct urb *urb);
+ 
+-static void rtw89_usb_vendorreq(struct rtw89_dev *rtwdev, u32 addr,
+-				void *data, u16 len, u8 reqtype)
++static void __rtw89_usb_vendorreq(struct rtw89_dev *rtwdev, u32 addr,
++				  void *data, u16 len, u8 reqtype, bool warn)
+ {
+ 	struct rtw89_usb *rtwusb = rtw89_usb_priv(rtwdev);
+ 	struct usb_device *udev = rtwusb->udev;
+@@ -52,7 +52,7 @@ static void rtw89_usb_vendorreq(struct rtw89_dev *rtwdev, u32 addr,
+ 
+ 		if (ret == -ESHUTDOWN || ret == -ENODEV)
+ 			set_bit(RTW89_FLAG_UNPLUGGED, rtwdev->flags);
+-		else if (ret < 0)
++		else if (ret < 0 && warn)
+ 			rtw89_warn(rtwdev,
+ 				   "usb %s%u 0x%x fail ret=%d value=0x%x attempt=%d\n",
+ 				   reqtype == RTW89_USB_VENQT_READ ? "read" : "write",
+@@ -69,6 +69,12 @@ static void rtw89_usb_vendorreq(struct rtw89_dev *rtwdev, u32 addr,
+ 	}
+ }
+ 
++static void rtw89_usb_vendorreq(struct rtw89_dev *rtwdev, u32 addr,
++				void *data, u16 len, u8 reqtype)
++{
++	__rtw89_usb_vendorreq(rtwdev, addr, data, len, reqtype, true);
++}
++
+ static u32 rtw89_usb_read_cmac(struct rtw89_dev *rtwdev, u32 addr)
+ {
+ 	u32 addr32, val32, shift;
+@@ -157,41 +163,36 @@ static void rtw89_usb_ops_write32(struct rtw89_dev *rtwdev, u32 addr, u32 val)
+ 	rtw89_usb_vendorreq(rtwdev, addr, &data, 4, RTW89_USB_VENQT_WRITE);
+ }
+ 
++static void rtw89_usb_write32_quiet(struct rtw89_dev *rtwdev, u32 addr, u32 val)
++{
++	__le32 data = cpu_to_le32(val);
++
++	__rtw89_usb_vendorreq(rtwdev, addr, &data, 4,
++			      RTW89_USB_VENQT_WRITE, false);
++}
++
+ static u32
+ rtw89_usb_ops_check_and_reclaim_tx_resource(struct rtw89_dev *rtwdev,
+ 					    u8 txch)
+ {
++	struct rtw89_usb *rtwusb = rtw89_usb_priv(rtwdev);
++	int inflight;
++
+ 	if (txch == RTW89_TXCH_CH12)
+ 		return 1;
+ 
+-	return 42; /* TODO some kind of calculation? */
+-}
+-
+-static u8 rtw89_usb_get_bulkout_id(u8 ch_dma)
+-{
+-	switch (ch_dma) {
+-	case RTW89_DMA_ACH0:
+-		return 3;
+-	case RTW89_DMA_ACH1:
+-		return 4;
+-	case RTW89_DMA_ACH2:
+-		return 5;
+-	case RTW89_DMA_ACH3:
+-		return 6;
+-	default:
+-	case RTW89_DMA_B0MG:
++	inflight = atomic_read(&rtwusb->tx_inflight[txch]);
++	if (inflight >= RTW89_USB_MAX_TX_URBS_PER_CH)
+ 		return 0;
+-	case RTW89_DMA_B0HI:
+-		return 1;
+-	case RTW89_DMA_H2C:
+-		return 2;
+-	}
++
++	return RTW89_USB_MAX_TX_URBS_PER_CH - inflight;
+ }
+ 
+ static void rtw89_usb_write_port_complete(struct urb *urb)
+ {
+ 	struct rtw89_usb_tx_ctrl_block *txcb = urb->context;
+ 	struct rtw89_dev *rtwdev = txcb->rtwdev;
++	struct rtw89_usb *rtwusb = rtw89_usb_priv(rtwdev);
+ 	struct ieee80211_tx_info *info;
+ 	struct rtw89_txwd_body *txdesc;
+ 	struct sk_buff *skb;
+@@ -215,6 +216,15 @@ static void rtw89_usb_write_port_complete(struct urb *urb)
+ 
+ 		skb_pull(skb, txdesc_size);
+ 
++		if (rtw89_is_tx_rpt_skb(rtwdev, skb)) {
++			if (urb->status == 0)
++				rtw89_tx_rpt_skb_add(rtwdev, skb);
++			else
++				rtw89_tx_rpt_tx_status(rtwdev, skb,
++						       RTW89_TX_MACID_DROP);
++			continue;
++		}
++
+ 		info = IEEE80211_SKB_CB(skb);
+ 		ieee80211_tx_info_clear_status(info);
+ 
+@@ -241,17 +251,19 @@ static void rtw89_usb_write_port_complete(struct urb *urb)
+ 		break;
+ 	}
+ 
++	atomic_dec(&rtwusb->tx_inflight[txcb->txch]);
++
+ 	kfree(txcb);
+-	usb_free_urb(urb);
+ }
+ 
+ static int rtw89_usb_write_port(struct rtw89_dev *rtwdev, u8 ch_dma,
+ 				void *data, int len, void *context)
+ {
+ 	struct rtw89_usb *rtwusb = rtw89_usb_priv(rtwdev);
++	const struct rtw89_usb_info *info = rtwusb->info;
+ 	struct usb_device *usbd = rtwusb->udev;
+ 	struct urb *urb;
+-	u8 bulkout_id = rtw89_usb_get_bulkout_id(ch_dma);
++	u8 bulkout_id = info->bulkout_id[ch_dma];
+ 	unsigned int pipe;
+ 	int ret;
+ 
+@@ -267,10 +279,17 @@ static int rtw89_usb_write_port(struct rtw89_dev *rtwdev, u8 ch_dma,
+ 	usb_fill_bulk_urb(urb, usbd, pipe, data, len,
+ 			  rtw89_usb_write_port_complete, context);
+ 	urb->transfer_flags |= URB_ZERO_PACKET;
+-	ret = usb_submit_urb(urb, GFP_ATOMIC);
++	usb_anchor_urb(urb, &rtwusb->tx_submitted);
+ 
++	ret = usb_submit_urb(urb, GFP_ATOMIC);
+ 	if (ret)
+-		usb_free_urb(urb);
++		usb_unanchor_urb(urb);
++
++	/* release our reference to this URB, USB core will eventually free it
++	 * on its own after the completion callback finishes (or URB is
++	 * immediately freed here if its submission has failed)
++	 */
++	usb_free_urb(urb);
+ 
+ 	if (ret == -ENODEV)
+ 		set_bit(RTW89_FLAG_UNPLUGGED, rtwdev->flags);
+@@ -278,6 +297,15 @@ static int rtw89_usb_write_port(struct rtw89_dev *rtwdev, u8 ch_dma,
+ 	return ret;
+ }
+ 
++static void rtw89_usb_tx_free_skb(struct rtw89_dev *rtwdev, u8 txch,
++				  struct sk_buff *skb)
++{
++	if (txch == RTW89_TXCH_CH12)
++		dev_kfree_skb_any(skb);
++	else
++		ieee80211_free_txskb(rtwdev->hw, skb);
++}
++
+ static void rtw89_usb_ops_tx_kick_off(struct rtw89_dev *rtwdev, u8 txch)
+ {
+ 	struct rtw89_usb *rtwusb = rtw89_usb_priv(rtwdev);
+@@ -292,7 +320,7 @@ static void rtw89_usb_ops_tx_kick_off(struct rtw89_dev *rtwdev, u8 txch)
+ 
+ 		txcb = kmalloc(sizeof(*txcb), GFP_ATOMIC);
+ 		if (!txcb) {
+-			dev_kfree_skb_any(skb);
++			rtw89_usb_tx_free_skb(rtwdev, txch, skb);
+ 			continue;
+ 		}
+ 
+@@ -302,16 +330,20 @@ static void rtw89_usb_ops_tx_kick_off(struct rtw89_dev *rtwdev, u8 txch)
+ 
+ 		skb_queue_tail(&txcb->tx_ack_queue, skb);
+ 
++		atomic_inc(&rtwusb->tx_inflight[txch]);
++
+ 		ret = rtw89_usb_write_port(rtwdev, txch, skb->data, skb->len,
+ 					   txcb);
+ 		if (ret) {
++			atomic_dec(&rtwusb->tx_inflight[txch]);
++
+ 			if (ret != -ENODEV)
+ 				rtw89_err(rtwdev, "write port txch %d failed: %d\n",
+ 					  txch, ret);
+ 
+ 			skb_dequeue(&txcb->tx_ack_queue);
+ 			kfree(txcb);
+-			dev_kfree_skb_any(skb);
++			rtw89_usb_tx_free_skb(rtwdev, txch, skb);
+ 		}
+ 	}
+ }
+@@ -363,6 +395,7 @@ static int rtw89_usb_ops_tx_write(struct rtw89_dev *rtwdev,
+ {
+ 	struct rtw89_tx_desc_info *desc_info = &tx_req->desc_info;
+ 	struct rtw89_usb *rtwusb = rtw89_usb_priv(rtwdev);
++	struct rtw89_tx_skb_data *skb_data;
+ 	struct sk_buff *skb = tx_req->skb;
+ 	struct rtw89_txwd_body *txdesc;
+ 	u32 txdesc_size;
+@@ -389,6 +422,12 @@ static int rtw89_usb_ops_tx_write(struct rtw89_dev *rtwdev,
+ 
+ 	le32p_replace_bits(&txdesc->dword0, 1, RTW89_TXWD_BODY0_STF_MODE);
+ 
++	skb_data = RTW89_TX_SKB_CB(skb);
++	if (tx_req->desc_info.sn)
++		skb_data->tx_rpt_sn = tx_req->desc_info.sn;
++	if (tx_req->desc_info.tx_cnt_lmt)
++		skb_data->tx_pkt_cnt_lmt = tx_req->desc_info.tx_cnt_lmt;
++
+ 	skb_queue_tail(&rtwusb->tx_queue[desc_info->ch_dma], skb);
+ 
+ 	return 0;
+@@ -397,11 +436,14 @@ static int rtw89_usb_ops_tx_write(struct rtw89_dev *rtwdev,
+ static void rtw89_usb_rx_handler(struct work_struct *work)
+ {
+ 	struct rtw89_usb *rtwusb = container_of(work, struct rtw89_usb, rx_work);
++	const struct rtw89_usb_info *info = rtwusb->info;
+ 	struct rtw89_dev *rtwdev = rtwusb->rtwdev;
+ 	struct rtw89_rx_desc_info desc_info;
++	s32 aligned_offset, remaining;
+ 	struct sk_buff *rx_skb;
+ 	struct sk_buff *skb;
+ 	u32 pkt_offset;
++	u8 *pkt_ptr;
+ 	int limit;
+ 
+ 	for (limit = 0; limit < 200; limit++) {
+@@ -414,23 +456,38 @@ static void rtw89_usb_rx_handler(struct work_struct *work)
+ 			goto free_or_reuse;
+ 		}
+ 
+-		memset(&desc_info, 0, sizeof(desc_info));
+-		rtw89_chip_query_rxdesc(rtwdev, &desc_info, rx_skb->data, 0);
++		pkt_ptr = rx_skb->data;
++		remaining = rx_skb->len;
+ 
+-		skb = rtw89_alloc_skb_for_rx(rtwdev, desc_info.pkt_size);
+-		if (!skb) {
+-			rtw89_debug(rtwdev, RTW89_DBG_HCI,
+-				    "failed to allocate RX skb of size %u\n",
+-				    desc_info.pkt_size);
+-			goto free_or_reuse;
+-		}
++		do {
++			memset(&desc_info, 0, sizeof(desc_info));
++			rtw89_chip_query_rxdesc(rtwdev, &desc_info, pkt_ptr, 0);
++
++			pkt_offset = desc_info.offset + desc_info.rxd_len;
++			if (remaining < (pkt_offset + desc_info.pkt_size)) {
++				rtw89_debug(rtwdev, RTW89_DBG_HCI,
++					    "Failed to get remaining RX pkt %u > %u\n",
++					    pkt_offset + desc_info.pkt_size, remaining);
++				goto free_or_reuse;
++			}
+ 
+-		pkt_offset = desc_info.offset + desc_info.rxd_len;
++			skb = rtw89_alloc_skb_for_rx(rtwdev, desc_info.pkt_size);
++			if (!skb) {
++				rtw89_debug(rtwdev, RTW89_DBG_HCI,
++					    "failed to allocate RX skb of size %u\n",
++					    desc_info.pkt_size);
++				goto free_or_reuse;
++			}
+ 
+-		skb_put_data(skb, rx_skb->data + pkt_offset,
+-			     desc_info.pkt_size);
++			skb_put_data(skb, pkt_ptr + pkt_offset, desc_info.pkt_size);
++			rtw89_core_rx(rtwdev, &desc_info, skb);
+ 
+-		rtw89_core_rx(rtwdev, &desc_info, skb);
++			/* next frame */
++			pkt_offset += desc_info.pkt_size;
++			aligned_offset = ALIGN(pkt_offset, info->rx_agg_alignment);
++			pkt_ptr += aligned_offset;
++			remaining -= aligned_offset;
++		} while (remaining > 0);
+ 
+ free_or_reuse:
+ 		if (skb_queue_len(&rtwusb->rx_free_queue) >= RTW89_USB_RX_SKB_NUM)
+@@ -468,7 +525,7 @@ static void rtw89_usb_rx_resubmit(struct rtw89_usb *rtwusb,
+ 	rxcb->rx_skb = rx_skb;
+ 
+ 	usb_fill_bulk_urb(rxcb->rx_urb, rtwusb->udev,
+-			  usb_rcvbulkpipe(rtwusb->udev, rtwusb->in_pipe),
++			  usb_rcvbulkpipe(rtwusb->udev, rtwusb->in_pipe[0]),
+ 			  rxcb->rx_skb->data, RTW89_USB_RECVBUF_SZ,
+ 			  rtw89_usb_read_port_complete, rxcb);
+ 
+@@ -568,6 +625,11 @@ static void rtw89_usb_cancel_rx_bufs(struct rtw89_usb *rtwusb)
+ 	}
+ }
+ 
++static void rtw89_usb_cancel_tx_bufs(struct rtw89_usb *rtwusb)
++{
++	usb_kill_anchored_urbs(&rtwusb->tx_submitted);
++}
++
+ static void rtw89_usb_free_rx_bufs(struct rtw89_usb *rtwusb)
+ {
+ 	struct rtw89_usb_rx_ctrl_block *rxcb;
+@@ -650,8 +712,10 @@ static void rtw89_usb_init_tx(struct rtw89_dev *rtwdev)
+ 	struct rtw89_usb *rtwusb = rtw89_usb_priv(rtwdev);
+ 	int i;
+ 
+-	for (i = 0; i < ARRAY_SIZE(rtwusb->tx_queue); i++)
++	for (i = 0; i < ARRAY_SIZE(rtwusb->tx_queue); i++) {
+ 		skb_queue_head_init(&rtwusb->tx_queue[i]);
++		atomic_set(&rtwusb->tx_inflight[i], 0);
++	}
+ }
+ 
+ static void rtw89_usb_deinit_tx(struct rtw89_dev *rtwdev)
+@@ -669,7 +733,10 @@ static void rtw89_usb_deinit_tx(struct rtw89_dev *rtwdev)
+ 
+ static void rtw89_usb_ops_reset(struct rtw89_dev *rtwdev)
+ {
+-	/* TODO: anything to do here? */
++	struct rtw89_usb *rtwusb = rtw89_usb_priv(rtwdev);
++
++	rtw89_usb_cancel_tx_bufs(rtwusb);
++	rtw89_tx_rpt_skbs_purge(rtwdev);
+ }
+ 
+ static int rtw89_usb_ops_start(struct rtw89_dev *rtwdev)
+@@ -699,20 +766,26 @@ static int rtw89_usb_ops_deinit(struct rtw89_dev *rtwdev)
+ 
+ static int rtw89_usb_ops_mac_pre_init(struct rtw89_dev *rtwdev)
+ {
++	struct rtw89_usb *rtwusb = rtw89_usb_priv(rtwdev);
++	const struct rtw89_usb_info *info = rtwusb->info;
+ 	u32 val32;
+ 
+-	rtw89_write32_set(rtwdev, R_AX_USB_HOST_REQUEST_2, B_AX_R_USBIO_MODE);
++	if (rtwdev->chip->chip_id == RTL8922A)
++		return 0;
++
++	rtw89_write32_set(rtwdev, info->usb_host_request_2,
++			  B_AX_R_USBIO_MODE);
+ 
+ 	/* fix USB IO hang suggest by chihhanli@realtek.com */
+-	rtw89_write32_clr(rtwdev, R_AX_USB_WLAN0_1,
++	rtw89_write32_clr(rtwdev, info->usb_wlan0_1,
+ 			  B_AX_USBRX_RST | B_AX_USBTX_RST);
+ 
+-	val32 = rtw89_read32(rtwdev, R_AX_HCI_FUNC_EN);
++	val32 = rtw89_read32(rtwdev, info->hci_func_en);
+ 	val32 &= ~(B_AX_HCI_RXDMA_EN | B_AX_HCI_TXDMA_EN);
+-	rtw89_write32(rtwdev, R_AX_HCI_FUNC_EN, val32);
++	rtw89_write32(rtwdev, info->hci_func_en, val32);
+ 
+ 	val32 |= B_AX_HCI_RXDMA_EN | B_AX_HCI_TXDMA_EN;
+-	rtw89_write32(rtwdev, R_AX_HCI_FUNC_EN, val32);
++	rtw89_write32(rtwdev, info->hci_func_en, val32);
+ 	/* fix USB TRX hang suggest by chihhanli@realtek.com */
+ 
+ 	return 0;
+@@ -723,13 +796,74 @@ static int rtw89_usb_ops_mac_pre_deinit(struct rtw89_dev *rtwdev)
+ 	return 0; /* Nothing to do. */
+ }
+ 
++static void rtw89_usb_rx_agg_cfg_v1(struct rtw89_dev *rtwdev)
++{
++	const u32 rxagg_0 = FIELD_PREP_CONST(B_AX_RXAGG_0_EN, 1) |
++			    FIELD_PREP_CONST(B_AX_RXAGG_0_NUM_TH, 0) |
++			    FIELD_PREP_CONST(B_AX_RXAGG_0_TIME_32US_TH, 32) |
++			    FIELD_PREP_CONST(B_AX_RXAGG_0_BUF_SZ_4K, 5);
++
++	rtw89_write32(rtwdev, R_AX_RXAGG_0, rxagg_0);
++}
++
++static void rtw89_usb_rx_agg_cfg_v2(struct rtw89_dev *rtwdev)
++{
++	const u32 rxagg_0 = FIELD_PREP_CONST(B_AX_RXAGG_0_EN, 1) |
++			    FIELD_PREP_CONST(B_AX_RXAGG_0_NUM_TH, 255) |
++			    FIELD_PREP_CONST(B_AX_RXAGG_0_TIME_32US_TH, 32) |
++			    FIELD_PREP_CONST(B_AX_RXAGG_0_BUF_SZ_1K, 20);
++
++	rtw89_write32(rtwdev, R_AX_RXAGG_0_V1, rxagg_0);
++	rtw89_write32(rtwdev, R_AX_RXAGG_1_V1, 0x1F);
++}
++
++static void rtw89_usb_rx_agg_cfg_v3(struct rtw89_dev *rtwdev)
++{
++	struct rtw89_usb *rtwusb = rtw89_usb_priv(rtwdev);
++	u32 rxagg_0 = FIELD_PREP_CONST(B_BE_RXAGG_0_EN, 1) |
++		      FIELD_PREP_CONST(B_BE_RXAGG_0_NUM_TH, 255) |
++		      FIELD_PREP_CONST(B_BE_RXAGG_0_BUF_SZ_1K, 20);
++
++	if (rtwusb->udev->speed == USB_SPEED_SUPER)
++		rxagg_0 |= FIELD_PREP_CONST(B_BE_RXAGG_0_TIME_32US_TH, 1);
++	else
++		rxagg_0 |= FIELD_PREP_CONST(B_BE_RXAGG_0_TIME_32US_TH, 32);
++
++	rtw89_write32(rtwdev, R_BE_RXAGG_0_V1, rxagg_0);
++	rtw89_write32(rtwdev, R_BE_RXAGG_1_V1, 0x1F);
++}
++
++static void rtw89_usb_rx_agg_cfg(struct rtw89_dev *rtwdev)
++{
++	switch (rtwdev->chip->chip_id) {
++	case RTL8851B:
++	case RTL8852A:
++	case RTL8852B:
++		rtw89_usb_rx_agg_cfg_v1(rtwdev);
++		break;
++	case RTL8852C:
++		rtw89_usb_rx_agg_cfg_v2(rtwdev);
++		break;
++	case RTL8922A:
++		rtw89_usb_rx_agg_cfg_v3(rtwdev);
++		break;
++	default:
++		rtw89_warn(rtwdev, "%s: USB RX agg not support\n", __func__);
++		return;
++	}
++}
++
+ static int rtw89_usb_ops_mac_post_init(struct rtw89_dev *rtwdev)
+ {
+ 	struct rtw89_usb *rtwusb = rtw89_usb_priv(rtwdev);
++	const struct rtw89_usb_info *info = rtwusb->info;
+ 	enum usb_device_speed speed;
+ 	u32 ep;
+ 
+-	rtw89_write32_clr(rtwdev, R_AX_USB3_MAC_NPI_CONFIG_INTF_0,
++	if (rtwdev->chip->chip_id == RTL8922A)
++		goto rx_agg_cfg;
++
++	rtw89_write32_clr(rtwdev, info->usb3_mac_npi_config_intf_0,
+ 			  B_AX_SSPHY_LFPS_FILTER);
+ 
+ 	speed = rtwusb->udev->speed;
+@@ -745,11 +879,14 @@ static int rtw89_usb_ops_mac_post_init(struct rtw89_dev *rtwdev)
+ 		if (ep == 8)
+ 			continue;
+ 
+-		rtw89_write8_mask(rtwdev, R_AX_USB_ENDPOINT_0,
++		rtw89_write8_mask(rtwdev, info->usb_endpoint_0,
+ 				  B_AX_EP_IDX, ep);
+-		rtw89_write8(rtwdev, R_AX_USB_ENDPOINT_2 + 1, NUMP);
++		rtw89_write8(rtwdev, info->usb_endpoint_2 + 1, NUMP);
+ 	}
+ 
++rx_agg_cfg:
++	rtw89_usb_rx_agg_cfg(rtwdev);
++
+ 	return 0;
+ }
+ 
+@@ -774,6 +911,10 @@ static int rtw89_usb_ops_mac_lv1_rcvy(struct rtw89_dev *rtwdev,
+ 		reg = R_AX_USB_WLAN0_1_V1;
+ 		mask = B_AX_USBRX_RST_V1 | B_AX_USBTX_RST_V1;
+ 		break;
++	case RTL8922A:
++		reg = R_BE_USB2_WLAN_TRX_OPT_PAR2;
++		mask = B_BE_USB2_USBRX_RST | B_BE_USB2_USBTX_RST;
++		break;
+ 	default:
+ 		rtw89_err(rtwdev, "%s: fix me\n", __func__);
+ 		return -EOPNOTSUPP;
+@@ -851,6 +992,7 @@ static int rtw89_usb_parse(struct rtw89_dev *rtwdev,
+ 	struct rtw89_usb *rtwusb = rtw89_usb_priv(rtwdev);
+ 	struct usb_endpoint_descriptor *endpoint;
+ 	int num_out_pipes = 0;
++	int num_in_pipes = 0;
+ 	u8 num;
+ 	int i;
+ 
+@@ -866,13 +1008,14 @@ static int rtw89_usb_parse(struct rtw89_dev *rtwdev,
+ 
+ 		if (usb_endpoint_dir_in(endpoint) &&
+ 		    usb_endpoint_xfer_bulk(endpoint)) {
+-			if (rtwusb->in_pipe) {
++			if (num_in_pipes >= RTW89_MAX_BULKIN_NUM) {
+ 				rtw89_err(rtwdev,
+-					  "found more than 1 bulk in endpoint\n");
++					  "found more than %d bulk in endpoint\n",
++					  RTW89_MAX_BULKIN_NUM);
+ 				return -EINVAL;
+ 			}
+ 
+-			rtwusb->in_pipe = num;
++			rtwusb->in_pipe[num_in_pipes++] = num;
+ 		}
+ 
+ 		if (usb_endpoint_dir_out(endpoint) &&
+@@ -888,6 +1031,11 @@ static int rtw89_usb_parse(struct rtw89_dev *rtwdev,
+ 		}
+ 	}
+ 
++	if (num_in_pipes < 1) {
++		rtw89_err(rtwdev, "no bulk in endpoints found\n");
++		return -EINVAL;
++	}
++
+ 	if (num_out_pipes < 1) {
+ 		rtw89_err(rtwdev, "no bulk out endpoints found\n");
+ 		return -EINVAL;
+@@ -902,6 +1050,8 @@ static int rtw89_usb_intf_init(struct rtw89_dev *rtwdev,
+ 	struct rtw89_usb *rtwusb = rtw89_usb_priv(rtwdev);
+ 	int ret;
+ 
++	init_usb_anchor(&rtwusb->tx_submitted);
++
+ 	ret = rtw89_usb_parse(rtwdev, intf);
+ 	if (ret)
+ 		return ret;
+@@ -930,6 +1080,83 @@ static void rtw89_usb_intf_deinit(struct rtw89_dev *rtwdev,
+ 	usb_set_intfdata(intf, NULL);
+ }
+ 
++static int rtw89_usb_switch_mode_ax(struct rtw89_dev *rtwdev)
++{
++	u32 pad_ctrl2;
++
++	/* No known USB 3 devices with this chip. */
++	if (rtwdev->chip->chip_id == RTL8851B)
++		return 0;
++
++	pad_ctrl2 = rtw89_usb_ops_read32(rtwdev, R_AX_PAD_CTRL2);
++
++	rtw89_debug(rtwdev, RTW89_DBG_HCI, "%s: pad_ctrl2: %#x\n",
++		    __func__, pad_ctrl2);
++
++	/* Already tried to switch but it's a USB 2 port. */
++	if (u32_get_bits(pad_ctrl2, B_AX_MATCH_CNT) == USB_SWITCH_DELAY)
++		return 0;
++
++	/* Add delay to prevent some platforms would not detect USB switch */
++	u32p_replace_bits(&pad_ctrl2, USB_SWITCH_DELAY, B_AX_MATCH_CNT);
++
++	pad_ctrl2 &= ~(B_AX_FORCE_U3_CK | B_AX_USB2_FORCE |
++		       B_AX_USB3_FORCE | B_AX_USB3_USB2_TRANSITION);
++
++	u32p_replace_bits(&pad_ctrl2, USB_MODE_U3, B_AX_USB23_SW_MODE_V1);
++
++	pad_ctrl2 |= B_AX_NO_PDN_CHIPOFF_V1 | B_AX_RSM_EN_V1;
++
++	rtw89_usb_write32_quiet(rtwdev, R_AX_PAD_CTRL2, pad_ctrl2);
++
++	return 1;
++}
++
++static int rtw89_usb_switch_mode_be(struct rtw89_dev *rtwdev)
++{
++	u32 pad_ctrl2;
++
++	pad_ctrl2 = rtw89_usb_ops_read32(rtwdev, R_BE_PAD_CTRL2);
++
++	rtw89_debug(rtwdev, RTW89_DBG_HCI, "%s: pad_ctrl2: %#x\n",
++		    __func__, pad_ctrl2);
++
++	/* Already tried to switch but it's a USB 2 port. */
++	if (u32_get_bits(pad_ctrl2, B_BE_MATCH_CNT) == USB_SWITCH_DELAY)
++		return 0;
++
++	/* Add delay to prevent some platforms would not detect USB switch */
++	u32p_replace_bits(&pad_ctrl2, USB_SWITCH_DELAY, B_BE_MATCH_CNT);
++
++	pad_ctrl2 |= B_BE_RSM_EN_V1 | B_BE_NO_PDN_CHIPOFF_V1 |
++		     B_BE_USB_AUTO_INSTALL_MASK | B_BE_USB23_SW_MODE;
++
++	pad_ctrl2 &= ~(B_BE_USB3_FORCE | B_BE_USB2_FORCE |
++		       B_BE_FORCE_U3_CK | B_BE_FORCE_U2_CK |
++		       B_BE_FORCE_CLK_U2 | B_BE_USB3_GEN_MODE |
++		       B_BE_USB3_LANE_MODE);
++
++	rtw89_usb_write32_quiet(rtwdev, R_BE_PAD_CTRL2, pad_ctrl2);
++
++	return 1;
++}
++
++static int rtw89_usb_switch_mode(struct rtw89_dev *rtwdev)
++{
++	struct rtw89_usb *rtwusb = rtw89_usb_priv(rtwdev);
++
++	if (rtwusb->udev->speed == USB_SPEED_SUPER) {
++		rtw89_info(rtwdev,
++			   "2.4 GHz performance may be better in a USB 2 port\n");
++		return 0;
++	}
++
++	if (rtwdev->chip->chip_gen == RTW89_CHIP_AX)
++		return rtw89_usb_switch_mode_ax(rtwdev);
++
++	return rtw89_usb_switch_mode_be(rtwdev);
++}
++
+ int rtw89_usb_probe(struct usb_interface *intf,
+ 		    const struct usb_device_id *id,
+ 		    const struct rtw89_driver_info *default_info)
+@@ -953,9 +1180,11 @@ int rtw89_usb_probe(struct usb_interface *intf,
+ 
+ 	rtwusb = rtw89_usb_priv(rtwdev);
+ 	rtwusb->rtwdev = rtwdev;
++	rtwusb->info = info->bus.usb;
+ 
+ 	rtwdev->hci.ops = &rtw89_usb_ops;
+ 	rtwdev->hci.type = RTW89_HCI_TYPE_USB;
++	rtwdev->hci.tx_rpt_enabled = true;
+ 
+ 	ret = rtw89_usb_intf_init(rtwdev, intf);
+ 	if (ret) {
+@@ -963,6 +1192,13 @@ int rtw89_usb_probe(struct usb_interface *intf,
+ 		goto err_free_hw;
+ 	}
+ 
++	ret = rtw89_usb_switch_mode(rtwdev);
++	if (ret) {
++		/* Not a fail, but we do need to skip rtw89_core_register. */
++		ret = 0;
++		goto err_intf_deinit;
++	}
++
+ 	if (rtwusb->udev->speed == USB_SPEED_SUPER)
+ 		rtwdev->hci.dle_type = RTW89_HCI_DLE_TYPE_USB3;
+ 	else
+@@ -1030,6 +1266,7 @@ void rtw89_usb_disconnect(struct usb_interface *intf)
+ 	rtwusb = rtw89_usb_priv(rtwdev);
+ 
+ 	rtw89_usb_cancel_rx_bufs(rtwusb);
++	rtw89_usb_cancel_tx_bufs(rtwusb);
+ 
+ 	rtw89_core_unregister(rtwdev);
+ 	rtw89_core_deinit(rtwdev);
+diff --git a/drivers/net/wireless/realtek/rtw89/usb.h b/drivers/net/wireless/realtek/rtw89/usb.h
+index fe0f86d..d2af29d 100644
+--- a/drivers/net/wireless/realtek/rtw89/usb.h
++++ b/drivers/net/wireless/realtek/rtw89/usb.h
+@@ -18,8 +18,41 @@
+ #define RTW89_USB_MOD512_PADDING	4
+ 
+ #define RTW89_MAX_ENDPOINT_NUM		9
++#define RTW89_MAX_BULKIN_NUM		2
+ #define RTW89_MAX_BULKOUT_NUM		7
+ 
++#define R_AX_RXAGG_0_V1			0x6000
++#define B_AX_RXAGG_0_EN			BIT(31)
++#define B_AX_RXAGG_0_NUM_TH		GENMASK(23, 16)
++#define B_AX_RXAGG_0_TIME_32US_TH	GENMASK(15, 8)
++#define B_AX_RXAGG_0_BUF_SZ_1K		GENMASK(7, 0)
++
++#define R_AX_RXAGG_1_V1			0x6004
++
++#define R_BE_RXAGG_0_V1			0x6000
++#define B_BE_RXAGG_0_EN			BIT(31)
++#define B_BE_RXAGG_0_NUM_TH		GENMASK(23, 16)
++#define B_BE_RXAGG_0_TIME_32US_TH	GENMASK(15, 8)
++#define B_BE_RXAGG_0_BUF_SZ_1K		GENMASK(7, 0)
++
++#define R_BE_RXAGG_1_V1			0x6004
++
++#define R_AX_RXAGG_0			0x8900
++#define B_AX_RXAGG_0_BUF_SZ_4K		GENMASK(7, 0)
++
++#define RTW89_USB_MAX_TX_URBS_PER_CH	128
++
++struct rtw89_usb_info {
++	u32 usb_host_request_2;
++	u32 usb_wlan0_1;
++	u32 hci_func_en;
++	u32 usb3_mac_npi_config_intf_0;
++	u32 usb_endpoint_0;
++	u32 usb_endpoint_2;
++	u8 rx_agg_alignment;
++	u8 bulkout_id[RTW89_DMA_CH_NUM];
++};
++
+ struct rtw89_usb_rx_ctrl_block {
+ 	struct rtw89_dev *rtwdev;
+ 	struct urb *rx_urb;
+@@ -35,12 +68,13 @@ struct rtw89_usb_tx_ctrl_block {
+ struct rtw89_usb {
+ 	struct rtw89_dev *rtwdev;
+ 	struct usb_device *udev;
++	const struct rtw89_usb_info *info;
+ 
+ 	__le32 *vendor_req_buf;
+ 
+ 	atomic_t continual_io_error;
+ 
+-	u8 in_pipe;
++	u8 in_pipe[RTW89_MAX_BULKIN_NUM];
+ 	u8 out_pipe[RTW89_MAX_BULKOUT_NUM];
+ 
+ 	struct workqueue_struct *rxwq;
+@@ -49,8 +83,10 @@ struct rtw89_usb {
+ 	struct sk_buff_head rx_free_queue;
+ 	struct work_struct rx_work;
+ 	struct work_struct rx_urb_work;
++	struct usb_anchor tx_submitted;
+ 
+ 	struct sk_buff_head tx_queue[RTW89_TXCH_NUM];
++	atomic_t tx_inflight[RTW89_TXCH_NUM];
+ };
+ 
+ static inline struct rtw89_usb *rtw89_usb_priv(struct rtw89_dev *rtwdev)
 diff --git a/drivers/net/wireless/virtual/mac80211_hwsim.c b/drivers/net/wireless/virtual/mac80211_hwsim.c
-index 1832ef9..d9cd2f0 100644
+index 28760b7..2606e0e 100644
 --- a/drivers/net/wireless/virtual/mac80211_hwsim.c
 +++ b/drivers/net/wireless/virtual/mac80211_hwsim.c
-@@ -6937,6 +6937,7 @@ static void hwsim_virtio_rx_done(struct virtqueue *vq)
+@@ -6941,6 +6941,7 @@ static void hwsim_virtio_rx_done(struct virtqueue *vq)
  
  static int init_vqs(struct virtio_device *vdev)
  {
@@ -10037,7 +13429,7 @@ index 1832ef9..d9cd2f0 100644
  	struct virtqueue_info vqs_info[HWSIM_NUM_VQS] = {
  		[HWSIM_VQ_TX] = { "tx", hwsim_virtio_tx_done },
  		[HWSIM_VQ_RX] = { "rx", hwsim_virtio_rx_done },
-@@ -6944,6 +6945,19 @@ static int init_vqs(struct virtio_device *vdev)
+@@ -6948,6 +6949,19 @@ static int init_vqs(struct virtio_device *vdev)
  
  	return virtio_find_vqs(vdev, HWSIM_NUM_VQS,
  			       hwsim_vqs, vqs_info, NULL);
@@ -10116,10 +13508,10 @@ index d386a6c..7d0a3d4 100644
  
  /**
 diff --git a/include/linux/ieee80211.h b/include/linux/ieee80211.h
-index 2cf3ae4..626371e 100644
+index 44cca5f..8668f73 100644
 --- a/include/linux/ieee80211.h
 +++ b/include/linux/ieee80211.h
-@@ -1367,6 +1367,12 @@ struct ieee80211_mgmt {
+@@ -1185,6 +1185,12 @@ struct ieee80211_mgmt {
  					u8 action_code;
  					u8 variable[];
  				} __packed epcs;
@@ -10951,7 +14343,7 @@ index dd372b0..0000000
 -
 -#endif /* _MHI_H_ */
 diff --git a/include/net/cfg80211.h b/include/net/cfg80211.h
-index 4afcf97..2bd4739 100644
+index 11c8d47..db2a2bd 100644
 --- a/include/net/cfg80211.h
 +++ b/include/net/cfg80211.h
 @@ -189,6 +189,8 @@ enum ieee80211_channel_flags {
@@ -10971,30 +14363,12 @@ index 4afcf97..2bd4739 100644
  	unsigned int dfs_cac_ms;
  	s8 psd;
  };
-@@ -3655,6 +3658,7 @@ enum wiphy_params_flags {
- /* The per TXQ device queue limit in airtime */
- #define IEEE80211_DEFAULT_AQL_TXQ_LIMIT_L	5000
- #define IEEE80211_DEFAULT_AQL_TXQ_LIMIT_H	12000
-+#define IEEE80211_DEFAULT_AQL_TXQ_LIMIT_BC	50000
- 
- /* The per interface airtime threshold to switch to lower queue limit */
- #define IEEE80211_AQL_THRESHOLD			24000
 diff --git a/include/net/mac80211.h b/include/net/mac80211.h
-index 4bf6b8c..5ff8206 100644
+index df5dc39..906df76 100644
 --- a/include/net/mac80211.h
 +++ b/include/net/mac80211.h
-@@ -1249,8 +1249,8 @@ struct ieee80211_tx_info {
- 	    status_data_idr:1,
- 	    status_data:13,
- 	    hw_queue:4,
-+	    tx_time_mc:1,
- 	    tx_time_est:10;
--	/* 1 free bit */
- 
- 	union {
- 		struct {
-@@ -1900,6 +1900,31 @@ enum ieee80211_offload_flags {
- 	IEEE80211_OFFLOAD_DECAP_ENABLED		= BIT(2),
+@@ -1905,6 +1905,31 @@ enum ieee80211_offload_flags {
+ 	IEEE80211_OFFLOAD_ENCAP_MCAST		= BIT(3),
  };
  
 +/**
@@ -11025,7 +14399,7 @@ index 4bf6b8c..5ff8206 100644
  /**
   * struct ieee80211_vif_cfg - interface configuration
   * @assoc: association status
-@@ -4509,6 +4534,9 @@ struct ieee80211_prep_tx_info {
+@@ -4514,6 +4539,9 @@ struct ieee80211_prep_tx_info {
   *      interface with the specified type would be added, and thus drivers that
   *      implement this callback need to handle such cases. The type is the full
   *      &enum nl80211_iftype.
@@ -11035,7 +14409,7 @@ index 4bf6b8c..5ff8206 100644
   */
  struct ieee80211_ops {
  	void (*tx)(struct ieee80211_hw *hw,
-@@ -4904,6 +4932,10 @@ struct ieee80211_ops {
+@@ -4909,6 +4937,10 @@ struct ieee80211_ops {
  			struct ieee80211_neg_ttlm *ttlm);
  	void (*prep_add_interface)(struct ieee80211_hw *hw,
  				   enum nl80211_iftype type);
@@ -11219,7 +14593,7 @@ index df26c7b..1038c30 100644
  	 * We have different type of choice blocks.
  	 * If curr.tri equals to mod then we can select several
 diff --git a/local-symbols b/local-symbols
-index d5445a7..8047888 100644
+index d5445a7..acd4c97 100644
 --- a/local-symbols
 +++ b/local-symbols
 @@ -53,14 +53,6 @@ MAC80211_MESH_PS_DEBUG=
@@ -11284,11 +14658,26 @@ index d5445a7..8047888 100644
  RT2X00_DEBUG=
  WLAN_VENDOR_REALTEK=
  RTL8180=
+@@ -416,11 +414,14 @@ RTW89_8922A=
+ RTW89_8851BE=
+ RTW89_8851BU=
+ RTW89_8852AE=
++RTW89_8852AU=
+ RTW89_8852BE=
+ RTW89_8852BU=
+ RTW89_8852BTE=
+ RTW89_8852CE=
++RTW89_8852CU=
+ RTW89_8922AE=
++RTW89_8922AU=
+ RTW89_DEBUG=
+ RTW89_DEBUGMSG=
+ RTW89_DEBUGFS=
 diff --git a/net/mac80211/airtime.c b/net/mac80211/airtime.c
-index c61df63..0c54cdb 100644
+index 51f636e..8afddad 100644
 --- a/net/mac80211/airtime.c
 +++ b/net/mac80211/airtime.c
-@@ -685,7 +685,7 @@ static int ieee80211_fill_rx_status(struct ieee80211_rx_status *stat,
+@@ -687,7 +687,7 @@ static int ieee80211_fill_rx_status(struct ieee80211_rx_status *stat,
  	if (ieee80211_fill_rate_info(hw, stat, band, ri))
  		return 0;
  
@@ -11297,7 +14686,7 @@ index c61df63..0c54cdb 100644
  		return -1;
  
  	if (rate->flags & IEEE80211_TX_RC_160_MHZ_WIDTH)
-@@ -753,6 +753,53 @@ u32 ieee80211_calc_tx_airtime(struct ieee80211_hw *hw,
+@@ -755,6 +755,53 @@ u32 ieee80211_calc_tx_airtime(struct ieee80211_hw *hw,
  }
  EXPORT_SYMBOL_GPL(ieee80211_calc_tx_airtime);
  
@@ -11351,7 +14740,7 @@ index c61df63..0c54cdb 100644
  u32 ieee80211_calc_expected_tx_airtime(struct ieee80211_hw *hw,
  				       struct ieee80211_vif *vif,
  				       struct ieee80211_sta *pubsta,
-@@ -775,45 +822,13 @@ u32 ieee80211_calc_expected_tx_airtime(struct ieee80211_hw *hw,
+@@ -777,45 +824,13 @@ u32 ieee80211_calc_expected_tx_airtime(struct ieee80211_hw *hw,
  	if (pubsta) {
  		struct sta_info *sta = container_of(pubsta, struct sta_info,
  						    sta);
@@ -11401,10 +14790,10 @@ index c61df63..0c54cdb 100644
  		return max_t(u32, duration, 4);
  	}
 diff --git a/net/mac80211/cfg.c b/net/mac80211/cfg.c
-index 2d54253..5e650ca 100644
+index 323fe76..6ef1e97 100644
 --- a/net/mac80211/cfg.c
 +++ b/net/mac80211/cfg.c
-@@ -1913,12 +1913,6 @@ static int ieee80211_stop_ap(struct wiphy *wiphy, struct net_device *dev,
+@@ -1932,12 +1932,6 @@ static int ieee80211_stop_ap(struct wiphy *wiphy, struct net_device *dev,
  	clear_bit(SDATA_STATE_OFFCHANNEL_BEACON_STOPPED, &sdata->state);
  	ieee80211_link_info_change_notify(sdata, link, changes);
  
@@ -11417,7 +14806,7 @@ index 2d54253..5e650ca 100644
  	if (sdata->wdev.links[link_id].cac_started) {
  		chandef = link_conf->chanreq.oper;
  		wiphy_delayed_work_cancel(wiphy, &link->dfs_cac_timer_work);
-@@ -3161,6 +3155,8 @@ static int ieee80211_scan(struct wiphy *wiphy,
+@@ -3180,6 +3174,8 @@ static int ieee80211_scan(struct wiphy *wiphy,
  		 */
  		fallthrough;
  	case NL80211_IFTYPE_AP:
@@ -11426,7 +14815,7 @@ index 2d54253..5e650ca 100644
  		/*
  		 * If the scan has been forced (and the driver supports
  		 * forcing), don't care about being beaconing already.
-@@ -3856,6 +3852,27 @@ static bool ieee80211_is_scan_ongoing(struct wiphy *wiphy,
+@@ -3875,6 +3871,27 @@ static bool ieee80211_is_scan_ongoing(struct wiphy *wiphy,
  	return false;
  }
  
@@ -11454,7 +14843,7 @@ index 2d54253..5e650ca 100644
  static int ieee80211_start_radar_detection(struct wiphy *wiphy,
  					   struct net_device *dev,
  					   struct cfg80211_chan_def *chandef,
-@@ -3869,7 +3886,7 @@ static int ieee80211_start_radar_detection(struct wiphy *wiphy,
+@@ -3888,7 +3905,7 @@ static int ieee80211_start_radar_detection(struct wiphy *wiphy,
  
  	lockdep_assert_wiphy(local->hw.wiphy);
  
@@ -11463,7 +14852,7 @@ index 2d54253..5e650ca 100644
  		return -EBUSY;
  
  	link_data = sdata_dereference(sdata->link[link_id], sdata);
-@@ -4361,7 +4378,7 @@ __ieee80211_channel_switch(struct wiphy *wiphy, struct net_device *dev,
+@@ -4380,7 +4397,7 @@ __ieee80211_channel_switch(struct wiphy *wiphy, struct net_device *dev,
  
  	lockdep_assert_wiphy(local->hw.wiphy);
  
@@ -11472,7 +14861,7 @@ index 2d54253..5e650ca 100644
  		return -EBUSY;
  
  	if (sdata->wdev.links[link_id].cac_started)
-@@ -4604,7 +4621,9 @@ static int ieee80211_probe_client(struct wiphy *wiphy, struct net_device *dev,
+@@ -4623,7 +4640,9 @@ static int ieee80211_probe_client(struct wiphy *wiphy, struct net_device *dev,
  	struct ieee80211_tx_info *info;
  	struct sta_info *sta;
  	struct ieee80211_chanctx_conf *chanctx_conf;
@@ -11482,7 +14871,7 @@ index 2d54253..5e650ca 100644
  	int ret;
  
  	/* the lock is needed to assign the cookie later */
-@@ -4619,7 +4638,23 @@ static int ieee80211_probe_client(struct wiphy *wiphy, struct net_device *dev,
+@@ -4638,7 +4657,23 @@ static int ieee80211_probe_client(struct wiphy *wiphy, struct net_device *dev,
  
  	qos = sta->sta.wme;
  
@@ -11507,7 +14896,7 @@ index 2d54253..5e650ca 100644
  	if (WARN_ON(!chanctx_conf)) {
  		ret = -EINVAL;
  		goto unlock;
-@@ -4651,14 +4686,15 @@ static int ieee80211_probe_client(struct wiphy *wiphy, struct net_device *dev,
+@@ -4670,14 +4705,15 @@ static int ieee80211_probe_client(struct wiphy *wiphy, struct net_device *dev,
  	nullfunc->frame_control = fc;
  	nullfunc->duration_id = 0;
  	memcpy(nullfunc->addr1, sta->sta.addr, ETH_ALEN);
@@ -11526,10 +14915,10 @@ index 2d54253..5e650ca 100644
  
  	skb_set_queue_mapping(skb, IEEE80211_AC_VO);
 diff --git a/net/mac80211/chan.c b/net/mac80211/chan.c
-index 8403b52..396991a 100644
+index b733822..5d6d082 100644
 --- a/net/mac80211/chan.c
 +++ b/net/mac80211/chan.c
-@@ -646,10 +646,11 @@ ieee80211_find_chanctx(struct ieee80211_local *local,
+@@ -653,10 +653,11 @@ ieee80211_find_chanctx(struct ieee80211_local *local,
  	return NULL;
  }
  
@@ -11542,7 +14931,7 @@ index 8403b52..396991a 100644
  	struct ieee80211_link_data *link;
  	struct ieee80211_channel *chan;
  	int radio_idx;
-@@ -660,14 +661,25 @@ bool ieee80211_is_radar_required(struct ieee80211_local *local,
+@@ -667,14 +668,25 @@ bool ieee80211_is_radar_required(struct ieee80211_local *local,
  		return false;
  
  	for_each_sdata_link(local, link) {
@@ -11576,7 +14965,7 @@ index 8403b52..396991a 100644
  
  	return false;
 diff --git a/net/mac80211/debugfs.c b/net/mac80211/debugfs.c
-index 21c7b0c..939d96f 100644
+index 633aa84..4b2af0b 100644
 --- a/net/mac80211/debugfs.c
 +++ b/net/mac80211/debugfs.c
 @@ -42,8 +42,9 @@ static ssize_t name## _read(struct file *file, char __user *userbuf,	\
@@ -11614,19 +15003,7 @@ index 21c7b0c..939d96f 100644
  	.llseek = default_llseek,
  };
  
-@@ -210,18 +213,21 @@ static ssize_t aql_pending_read(struct file *file,
- 			"VI     %u us\n"
- 			"BE     %u us\n"
- 			"BK     %u us\n"
-+			"BC/MC  %u us\n"
- 			"total  %u us\n",
- 			atomic_read(&local->aql_ac_pending_airtime[IEEE80211_AC_VO]),
- 			atomic_read(&local->aql_ac_pending_airtime[IEEE80211_AC_VI]),
- 			atomic_read(&local->aql_ac_pending_airtime[IEEE80211_AC_BE]),
- 			atomic_read(&local->aql_ac_pending_airtime[IEEE80211_AC_BK]),
-+			atomic_read(&local->aql_bc_pending_airtime),
- 			atomic_read(&local->aql_total_pending_airtime));
- 	return simple_read_from_buffer(user_buf, count, ppos,
+@@ -222,8 +225,9 @@ static ssize_t aql_pending_read(struct file *file,
  				       buf, len);
  }
  
@@ -11637,39 +15014,7 @@ index 21c7b0c..939d96f 100644
  	.llseek = default_llseek,
  };
  
-@@ -239,7 +245,8 @@ static ssize_t aql_txq_limit_read(struct file *file,
- 			"VO	%u		%u\n"
- 			"VI	%u		%u\n"
- 			"BE	%u		%u\n"
--			"BK	%u		%u\n",
-+			"BK	%u		%u\n"
-+			"BC/MC	%u\n",
- 			local->aql_txq_limit_low[IEEE80211_AC_VO],
- 			local->aql_txq_limit_high[IEEE80211_AC_VO],
- 			local->aql_txq_limit_low[IEEE80211_AC_VI],
-@@ -247,7 +254,8 @@ static ssize_t aql_txq_limit_read(struct file *file,
- 			local->aql_txq_limit_low[IEEE80211_AC_BE],
- 			local->aql_txq_limit_high[IEEE80211_AC_BE],
- 			local->aql_txq_limit_low[IEEE80211_AC_BK],
--			local->aql_txq_limit_high[IEEE80211_AC_BK]);
-+			local->aql_txq_limit_high[IEEE80211_AC_BK],
-+			local->aql_txq_limit_bc);
- 	return simple_read_from_buffer(user_buf, count, ppos,
- 				       buf, len);
- }
-@@ -273,6 +281,11 @@ static ssize_t aql_txq_limit_write(struct file *file,
- 	else
- 		buf[count] = '\0';
- 
-+	if (sscanf(buf, "mcast %u", &q_limit_low) == 1) {
-+		local->aql_txq_limit_bc = q_limit_low;
-+		return count;
-+	}
-+
- 	if (sscanf(buf, "%u %u %u", &ac, &q_limit_low, &q_limit_high) != 3)
- 		return -EINVAL;
- 
-@@ -299,9 +312,10 @@ static ssize_t aql_txq_limit_write(struct file *file,
+@@ -308,9 +312,10 @@ static ssize_t aql_txq_limit_write(struct file *file,
  	return count;
  }
  
@@ -11681,7 +15026,7 @@ index 21c7b0c..939d96f 100644
  	.llseek = default_llseek,
  };
  
-@@ -344,9 +358,10 @@ static ssize_t aql_enable_write(struct file *file, const char __user *user_buf,
+@@ -353,9 +358,10 @@ static ssize_t aql_enable_write(struct file *file, const char __user *user_buf,
  	return count;
  }
  
@@ -11693,7 +15038,7 @@ index 21c7b0c..939d96f 100644
  	.llseek = default_llseek,
  };
  
-@@ -394,9 +409,10 @@ static ssize_t force_tx_status_write(struct file *file,
+@@ -403,9 +409,10 @@ static ssize_t force_tx_status_write(struct file *file,
  	return count;
  }
  
@@ -11705,7 +15050,7 @@ index 21c7b0c..939d96f 100644
  	.llseek = default_llseek,
  };
  
-@@ -421,8 +437,9 @@ static ssize_t reset_write(struct file *file, const char __user *user_buf,
+@@ -430,8 +437,9 @@ static ssize_t reset_write(struct file *file, const char __user *user_buf,
  	return count;
  }
  
@@ -11716,7 +15061,7 @@ index 21c7b0c..939d96f 100644
  	.llseek = noop_llseek,
  };
  #endif
-@@ -649,8 +666,9 @@ static ssize_t stats_ ##name## _read(struct file *file,			\
+@@ -658,8 +666,9 @@ static ssize_t stats_ ##name## _read(struct file *file,			\
  				      print_devstats_##name);		\
  }									\
  									\
@@ -12034,7 +15379,7 @@ index fd41046..75096b2 100644
 +	ieee80211_send_eml_op_mode_notif(sdata, mgmt, opt_len);
 +}
 diff --git a/net/mac80211/ieee80211_i.h b/net/mac80211/ieee80211_i.h
-index 986f6ec..38968e4 100644
+index 60479f0..cb30aff 100644
 --- a/net/mac80211/ieee80211_i.h
 +++ b/net/mac80211/ieee80211_i.h
 @@ -111,6 +111,8 @@ ieee80211_sta_keep_active(struct sta_info *sta, u8 ac)
@@ -12046,20 +15391,7 @@ index 986f6ec..38968e4 100644
  struct ieee80211_bss {
  	u32 device_ts_beacon, device_ts_presp;
  
-@@ -1424,10 +1426,12 @@ struct ieee80211_local {
- 	spinlock_t handle_wake_tx_queue_lock;
- 
- 	u16 airtime_flags;
-+	u32 aql_txq_limit_bc;
- 	u32 aql_txq_limit_low[IEEE80211_NUM_ACS];
- 	u32 aql_txq_limit_high[IEEE80211_NUM_ACS];
- 	u32 aql_threshold;
- 	atomic_t aql_total_pending_airtime;
-+	atomic_t aql_bc_pending_airtime;
- 	atomic_t aql_ac_pending_airtime[IEEE80211_NUM_ACS];
- 
- 	const struct ieee80211_ops *ops;
-@@ -2025,6 +2029,13 @@ int ieee80211_mesh_finish_csa(struct ieee80211_sub_if_data *sdata,
+@@ -2031,6 +2033,13 @@ int ieee80211_mesh_finish_csa(struct ieee80211_sub_if_data *sdata,
  			      u64 *changed);
  
  /* scan/BSS handling */
@@ -12073,7 +15405,7 @@ index 986f6ec..38968e4 100644
  void ieee80211_scan_work(struct wiphy *wiphy, struct wiphy_work *work);
  int ieee80211_request_ibss_scan(struct ieee80211_sub_if_data *sdata,
  				const u8 *ssid, u8 ssid_len,
-@@ -2063,6 +2074,7 @@ void ieee80211_sched_scan_stopped_work(struct wiphy *wiphy,
+@@ -2069,6 +2078,7 @@ void ieee80211_sched_scan_stopped_work(struct wiphy *wiphy,
  /* off-channel/mgmt-tx */
  void ieee80211_offchannel_stop_vifs(struct ieee80211_local *local);
  void ieee80211_offchannel_return(struct ieee80211_local *local);
@@ -12081,7 +15413,7 @@ index 986f6ec..38968e4 100644
  void ieee80211_roc_setup(struct ieee80211_local *local);
  void ieee80211_start_next_roc(struct ieee80211_local *local);
  void ieee80211_reconfig_roc(struct ieee80211_local *local);
-@@ -2723,6 +2735,8 @@ bool ieee80211_chandef_s1g_oper(struct ieee80211_local *local,
+@@ -2728,6 +2738,8 @@ bool ieee80211_chandef_s1g_oper(struct ieee80211_local *local,
  				struct cfg80211_chan_def *chandef);
  void ieee80211_chandef_downgrade(struct cfg80211_chan_def *chandef,
  				 struct ieee80211_conn_settings *conn);
@@ -12090,7 +15422,7 @@ index 986f6ec..38968e4 100644
  static inline void
  ieee80211_chanreq_downgrade(struct ieee80211_chan_req *chanreq,
  			    struct ieee80211_conn_settings *conn)
-@@ -2779,7 +2793,7 @@ void ieee80211_recalc_chanctx_min_def(struct ieee80211_local *local,
+@@ -2784,7 +2796,7 @@ void ieee80211_recalc_chanctx_min_def(struct ieee80211_local *local,
  				      struct ieee80211_chanctx *ctx,
  				      struct ieee80211_link_data *rsvd_for,
  				      bool check_reserved);
@@ -12099,7 +15431,7 @@ index 986f6ec..38968e4 100644
  				 struct cfg80211_scan_request *req);
  bool ieee80211_is_radio_idx_in_scan_req(struct wiphy *wiphy,
  					struct cfg80211_scan_request *scan_req,
-@@ -2833,6 +2847,11 @@ u8 *ieee80211_get_bssid(struct ieee80211_hdr *hdr, size_t len,
+@@ -2838,6 +2850,11 @@ u8 *ieee80211_get_bssid(struct ieee80211_hdr *hdr, size_t len,
  
  extern const struct ethtool_ops ieee80211_ethtool_ops;
  
@@ -12111,7 +15443,7 @@ index 986f6ec..38968e4 100644
  u32 ieee80211_calc_expected_tx_airtime(struct ieee80211_hw *hw,
  				       struct ieee80211_vif *vif,
  				       struct ieee80211_sta *pubsta,
-@@ -2848,6 +2867,8 @@ void ieee80211_destroy_frag_cache(struct ieee80211_fragment_cache *cache);
+@@ -2853,6 +2870,8 @@ void ieee80211_destroy_frag_cache(struct ieee80211_fragment_cache *cache);
  
  u8 ieee80211_ie_len_eht_cap(struct ieee80211_sub_if_data *sdata);
  
@@ -12142,18 +15474,10 @@ index bdbf41d..0fea388 100644
  			case WLAN_PROTECTED_EHT_ACTION_TTLM_REQ:
  				ieee80211_process_neg_ttlm_req(sdata, mgmt,
 diff --git a/net/mac80211/main.c b/net/mac80211/main.c
-index a108759..2b9a3bd 100644
+index 1cdc9ff..ea63b27 100644
 --- a/net/mac80211/main.c
 +++ b/net/mac80211/main.c
-@@ -984,6 +984,7 @@ struct ieee80211_hw *ieee80211_alloc_hw_nm(size_t priv_data_len,
- 	spin_lock_init(&local->rx_path_lock);
- 	spin_lock_init(&local->queue_stop_reason_lock);
- 
-+	local->aql_txq_limit_bc = IEEE80211_DEFAULT_AQL_TXQ_LIMIT_BC;
- 	for (i = 0; i < IEEE80211_NUM_ACS; i++) {
- 		INIT_LIST_HEAD(&local->active_txqs[i]);
- 		spin_lock_init(&local->active_txq_lock[i]);
-@@ -1601,24 +1602,6 @@ int ieee80211_register_hw(struct ieee80211_hw *hw)
+@@ -1602,24 +1602,6 @@ int ieee80211_register_hw(struct ieee80211_hw *hw)
  
  	ieee80211_check_wbrf_support(local);
  
@@ -12253,10 +15577,10 @@ index 01cfd37..46a0791 100644
  		if (!local->ops->remain_on_channel) {
  			list_add_tail(&roc->list, &local->roc_list);
 diff --git a/net/mac80211/rate.c b/net/mac80211/rate.c
-index 687674b..f3433e2 100644
+index 8b7b681..7326562 100644
 --- a/net/mac80211/rate.c
 +++ b/net/mac80211/rate.c
-@@ -252,8 +252,9 @@ static ssize_t rcname_read(struct file *file, char __user *userbuf,
+@@ -251,8 +251,9 @@ static ssize_t rcname_read(struct file *file, char __user *userbuf,
  				       ref->ops->name, len);
  }
  
@@ -12281,10 +15605,10 @@ index ba24a39..8285ddf 100644
  static inline void rate_control_add_debugfs(struct ieee80211_local *local)
  {
 diff --git a/net/mac80211/rc80211_minstrel_ht.c b/net/mac80211/rc80211_minstrel_ht.c
-index 8d54073..5d0e2d4 100644
+index abe54c6..40f0119 100644
 --- a/net/mac80211/rc80211_minstrel_ht.c
 +++ b/net/mac80211/rc80211_minstrel_ht.c
-@@ -580,6 +580,14 @@ minstrel_ht_set_best_prob_rate(struct minstrel_ht_sta *mi, u16 *dest, u16 index)
+@@ -581,6 +581,14 @@ minstrel_ht_set_best_prob_rate(struct minstrel_ht_sta *mi, u16 *dest, u16 index)
  	int cur_tp_avg, cur_group, cur_idx;
  	int max_gpr_group, max_gpr_idx;
  	int max_gpr_tp_avg, max_gpr_prob;
@@ -12299,7 +15623,7 @@ index 8d54073..5d0e2d4 100644
  
  	cur_group = MI_RATE_GROUP(index);
  	cur_idx = MI_RATE_IDX(index);
-@@ -601,11 +609,6 @@ minstrel_ht_set_best_prob_rate(struct minstrel_ht_sta *mi, u16 *dest, u16 index)
+@@ -602,11 +610,6 @@ minstrel_ht_set_best_prob_rate(struct minstrel_ht_sta *mi, u16 *dest, u16 index)
  	    !minstrel_ht_is_legacy_group(max_tp_group))
  		return;
  
@@ -12311,7 +15635,7 @@ index 8d54073..5d0e2d4 100644
  	max_gpr_group = MI_RATE_GROUP(mg->max_group_prob_rate);
  	max_gpr_idx = MI_RATE_IDX(mg->max_group_prob_rate);
  	max_gpr_prob = mi->groups[max_gpr_group].rates[max_gpr_idx].prob_avg;
-@@ -663,40 +666,6 @@ minstrel_ht_assign_best_tp_rates(struct minstrel_ht_sta *mi,
+@@ -664,40 +667,6 @@ minstrel_ht_assign_best_tp_rates(struct minstrel_ht_sta *mi,
  
  }
  
@@ -12352,7 +15676,7 @@ index 8d54073..5d0e2d4 100644
  static u16
  __minstrel_ht_get_sample_rate(struct minstrel_ht_sta *mi,
  			      enum minstrel_sample_type type)
-@@ -769,7 +738,8 @@ minstrel_ht_calc_rate_stats(struct minstrel_priv *mp,
+@@ -770,7 +739,8 @@ minstrel_ht_calc_rate_stats(struct minstrel_priv *mp,
  	unsigned int cur_prob;
  
  	if (unlikely(mrs->attempts > 0)) {
@@ -12362,7 +15686,7 @@ index 8d54073..5d0e2d4 100644
  		minstrel_filter_avg_add(&mrs->prob_avg,
  					&mrs->prob_avg_1, cur_prob);
  		mrs->att_hist += mrs->attempts;
-@@ -1175,8 +1145,6 @@ minstrel_ht_update_stats(struct minstrel_priv *mp, struct minstrel_ht_sta *mi)
+@@ -1176,8 +1146,6 @@ minstrel_ht_update_stats(struct minstrel_priv *mp, struct minstrel_ht_sta *mi)
  
  	mi->max_prob_rate = tmp_max_prob_rate;
  
@@ -12371,7 +15695,7 @@ index 8d54073..5d0e2d4 100644
  	minstrel_ht_refill_sample_rates(mi);
  
  #ifdef CPTCFG_MAC80211_DEBUGFS
-@@ -1255,7 +1223,7 @@ minstrel_ht_ri_txstat_valid(struct minstrel_priv *mp,
+@@ -1256,7 +1224,7 @@ minstrel_ht_ri_txstat_valid(struct minstrel_priv *mp,
  }
  
  static void
@@ -12380,7 +15704,7 @@ index 8d54073..5d0e2d4 100644
  {
  	int group, orig_group;
  
-@@ -1270,11 +1238,7 @@ minstrel_downgrade_rate(struct minstrel_ht_sta *mi, u16 *idx, bool primary)
+@@ -1271,11 +1239,7 @@ minstrel_downgrade_rate(struct minstrel_ht_sta *mi, u16 *idx, bool primary)
  		    minstrel_mcs_groups[orig_group].streams)
  			continue;
  
@@ -12393,7 +15717,7 @@ index 8d54073..5d0e2d4 100644
  	}
  }
  
-@@ -1285,7 +1249,7 @@ minstrel_ht_tx_status(void *priv, struct ieee80211_supported_band *sband,
+@@ -1286,7 +1250,7 @@ minstrel_ht_tx_status(void *priv, struct ieee80211_supported_band *sband,
  	struct ieee80211_tx_info *info = st->info;
  	struct minstrel_ht_sta *mi = priv_sta;
  	struct ieee80211_tx_rate *ar = info->status.rates;
@@ -12402,7 +15726,7 @@ index 8d54073..5d0e2d4 100644
  	struct minstrel_priv *mp = priv;
  	u32 update_interval = mp->update_interval;
  	bool last, update = false;
-@@ -1353,18 +1317,13 @@ minstrel_ht_tx_status(void *priv, struct ieee80211_supported_band *sband,
+@@ -1354,18 +1318,13 @@ minstrel_ht_tx_status(void *priv, struct ieee80211_supported_band *sband,
  		/*
  		 * check for sudden death of spatial multiplexing,
  		 * downgrade to a lower number of streams if necessary.
@@ -12439,10 +15763,10 @@ index f385cf6..1f78a94 100644
  
  #define EWMA_LEVEL	96	/* ewma weighting factor [/EWMA_DIV] */
 diff --git a/net/mac80211/rx.c b/net/mac80211/rx.c
-index eb0b9ba..178ccbe 100644
+index 844cd73..ca5283a 100644
 --- a/net/mac80211/rx.c
 +++ b/net/mac80211/rx.c
-@@ -3836,6 +3836,14 @@ ieee80211_rx_h_action(struct ieee80211_rx_data *rx)
+@@ -3847,6 +3847,14 @@ ieee80211_rx_h_action(struct ieee80211_rx_data *rx)
  					      u.action.u.epcs))
  				goto invalid;
  			goto queue;
@@ -12610,7 +15934,7 @@ index 1101e98..3c61abb 100644
  		rcu_assign_pointer(local->scan_req, req);
  		rcu_assign_pointer(local->scan_sdata, sdata);
 diff --git a/net/mac80211/sta_info.c b/net/mac80211/sta_info.c
-index d18191e..b75afe8 100644
+index f7cfdb3..08b8d6f 100644
 --- a/net/mac80211/sta_info.c
 +++ b/net/mac80211/sta_info.c
 @@ -637,6 +637,7 @@ __sta_info_alloc(struct ieee80211_sub_if_data *sdata,
@@ -12621,37 +15945,7 @@ index d18191e..b75afe8 100644
  #ifdef CPTCFG_MAC80211_MESH
  	if (ieee80211_vif_is_mesh(&sdata->vif)) {
  		sta->mesh = kzalloc(sizeof(*sta->mesh), gfp);
-@@ -2438,13 +2439,28 @@ EXPORT_SYMBOL(ieee80211_sta_recalc_aggregates);
- 
- void ieee80211_sta_update_pending_airtime(struct ieee80211_local *local,
- 					  struct sta_info *sta, u8 ac,
--					  u16 tx_airtime, bool tx_completed)
-+					  u16 tx_airtime, bool tx_completed,
-+					  bool mcast)
- {
- 	int tx_pending;
- 
- 	if (!wiphy_ext_feature_isset(local->hw.wiphy, NL80211_EXT_FEATURE_AQL))
- 		return;
- 
-+	if (mcast) {
-+		if (!tx_completed) {
-+			atomic_add(tx_airtime, &local->aql_bc_pending_airtime);
-+			return;
-+		}
-+
-+		tx_pending = atomic_sub_return(tx_airtime,
-+					       &local->aql_bc_pending_airtime);
-+		if (tx_pending < 0)
-+			atomic_cmpxchg(&local->aql_bc_pending_airtime,
-+				       tx_pending, 0);
-+		return;
-+	}
-+
- 	if (!tx_completed) {
- 		if (sta)
- 			atomic_add(tx_airtime,
-@@ -2534,6 +2550,13 @@ static void sta_stats_decode_rate(struct ieee80211_local *local, u32 rate,
+@@ -2551,6 +2552,13 @@ static void sta_stats_decode_rate(struct ieee80211_local *local, u32 rate,
  
  		sband = local->hw.wiphy->bands[band];
  
@@ -12665,7 +15959,7 @@ index d18191e..b75afe8 100644
  		if (WARN_ON_ONCE(!sband->bitrates))
  			break;
  
-@@ -2964,6 +2987,29 @@ static void sta_set_link_sinfo(struct sta_info *sta,
+@@ -2981,6 +2989,29 @@ static void sta_set_link_sinfo(struct sta_info *sta,
  	}
  }
  
@@ -12695,7 +15989,7 @@ index d18191e..b75afe8 100644
  void sta_set_sinfo(struct sta_info *sta, struct station_info *sinfo,
  		   bool tidstats)
  {
-@@ -3189,6 +3235,8 @@ void sta_set_sinfo(struct sta_info *sta, struct station_info *sinfo,
+@@ -3206,6 +3237,8 @@ void sta_set_sinfo(struct sta_info *sta, struct station_info *sinfo,
  		sinfo->sta_flags.set |= BIT(NL80211_STA_FLAG_TDLS_PEER);
  
  	thr = sta_get_expected_throughput(sta);
@@ -12704,46 +15998,6 @@ index d18191e..b75afe8 100644
  
  	if (thr != 0) {
  		sinfo->filled |= BIT_ULL(NL80211_STA_INFO_EXPECTED_THROUGHPUT);
-diff --git a/net/mac80211/sta_info.h b/net/mac80211/sta_info.h
-index 012bf7f..df136cf 100644
---- a/net/mac80211/sta_info.h
-+++ b/net/mac80211/sta_info.h
-@@ -147,7 +147,8 @@ struct airtime_info {
- 
- void ieee80211_sta_update_pending_airtime(struct ieee80211_local *local,
- 					  struct sta_info *sta, u8 ac,
--					  u16 tx_airtime, bool tx_completed);
-+					  u16 tx_airtime, bool tx_completed,
-+					  bool mcast);
- 
- struct sta_info;
- 
-diff --git a/net/mac80211/status.c b/net/mac80211/status.c
-index 8716eda..f0acd81 100644
---- a/net/mac80211/status.c
-+++ b/net/mac80211/status.c
-@@ -752,7 +752,7 @@ static void ieee80211_report_used_skb(struct ieee80211_local *local,
- 		ieee80211_sta_update_pending_airtime(local, sta,
- 						     skb_get_queue_mapping(skb),
- 						     tx_time_est,
--						     true);
-+						     true, info->tx_time_mc);
- 		rcu_read_unlock();
- 	}
- 
-@@ -1161,10 +1161,11 @@ void ieee80211_tx_status_ext(struct ieee80211_hw *hw,
- 		/* Do this here to avoid the expensive lookup of the sta
- 		 * in ieee80211_report_used_skb().
- 		 */
-+		bool mcast = IEEE80211_SKB_CB(skb)->tx_time_mc;
- 		ieee80211_sta_update_pending_airtime(local, sta,
- 						     skb_get_queue_mapping(skb),
- 						     tx_time_est,
--						     true);
-+						     true, mcast);
- 		ieee80211_info_set_tx_time_est(IEEE80211_SKB_CB(skb), 0);
- 	}
- 
 diff --git a/net/mac80211/trace.h b/net/mac80211/trace.h
 index 0bfbce1..cf4aa35 100644
 --- a/net/mac80211/trace.h
@@ -12804,127 +16058,19 @@ index 0bfbce1..cf4aa35 100644
  
  #undef TRACE_INCLUDE_PATH
 diff --git a/net/mac80211/tx.c b/net/mac80211/tx.c
-index 1063d71..ed40f34 100644
+index d1ce42f..06582f7 100644
 --- a/net/mac80211/tx.c
 +++ b/net/mac80211/tx.c
-@@ -2584,7 +2584,7 @@ static u16 ieee80211_store_ack_skb(struct ieee80211_local *local,
+@@ -4242,7 +4242,7 @@ struct ieee80211_txq *ieee80211_next_txq(struct ieee80211_hw *hw, u8 ac)
  
- 		spin_lock_irqsave(&local->ack_status_lock, flags);
- 		id = idr_alloc(&local->ack_status_frames, ack_skb,
--			       1, 0x2000, GFP_ATOMIC);
-+			       1, 0x1000, GFP_ATOMIC);
- 		spin_unlock_irqrestore(&local->ack_status_lock, flags);
- 
- 		if (id >= 0) {
-@@ -4032,20 +4032,20 @@ begin:
- encap_out:
- 	info->control.vif = vif;
- 
--	if (tx.sta &&
--	    wiphy_ext_feature_isset(local->hw.wiphy, NL80211_EXT_FEATURE_AQL)) {
--		bool ampdu = txq->ac != IEEE80211_AC_VO;
-+	if (wiphy_ext_feature_isset(local->hw.wiphy, NL80211_EXT_FEATURE_AQL)) {
-+		bool ampdu = txq->sta && txq->ac != IEEE80211_AC_VO;
- 		u32 airtime;
- 
- 		airtime = ieee80211_calc_expected_tx_airtime(hw, vif, txq->sta,
- 							     skb->len, ampdu);
--		if (airtime) {
--			airtime = ieee80211_info_set_tx_time_est(info, airtime);
--			ieee80211_sta_update_pending_airtime(local, tx.sta,
--							     txq->ac,
--							     airtime,
--							     false);
--		}
-+		if (!airtime)
-+			return skb;
-+
-+		airtime = ieee80211_info_set_tx_time_est(info, airtime);
-+		info->tx_time_mc = !tx.sta;
-+		ieee80211_sta_update_pending_airtime(local, tx.sta, txq->ac,
-+						     airtime, false,
-+						     info->tx_time_mc);
- 	}
- 
- 	return skb;
-@@ -4097,6 +4097,7 @@ struct ieee80211_txq *ieee80211_next_txq(struct ieee80211_hw *hw, u8 ac)
- 	struct ieee80211_txq *ret = NULL;
- 	struct txq_info *txqi = NULL, *head = NULL;
- 	bool found_eligible_txq = false;
-+	bool aql_check;
- 
- 	spin_lock_bh(&local->active_txq_lock[ac]);
- 
-@@ -4120,26 +4121,26 @@ struct ieee80211_txq *ieee80211_next_txq(struct ieee80211_hw *hw, u8 ac)
- 	if (!head)
- 		head = txqi;
- 
-+	aql_check = ieee80211_txq_airtime_check(hw, &txqi->txq);
-+	if (aql_check)
-+		found_eligible_txq = true;
-+
- 	if (txqi->txq.sta) {
- 		struct sta_info *sta = container_of(txqi->txq.sta,
- 						    struct sta_info, sta);
--		bool aql_check = ieee80211_txq_airtime_check(hw, &txqi->txq);
--		s32 deficit = ieee80211_sta_deficit(sta, txqi->txq.ac);
--
--		if (aql_check)
--			found_eligible_txq = true;
--
--		if (deficit < 0)
-+		if (ieee80211_sta_deficit(sta, txqi->txq.ac) < 0) {
+ 		if (ieee80211_sta_deficit(sta, txqi->txq.ac) < 0) {
  			sta->airtime[txqi->txq.ac].deficit +=
 -				sta->airtime_weight;
--
--		if (deficit < 0 || !aql_check) {
--			list_move_tail(&txqi->schedule_order,
--				       &local->active_txqs[txqi->txq.ac]);
--			goto begin;
 +				sta->airtime_weight << AIRTIME_QUANTUM_SHIFT;
-+			aql_check = false;
+ 
+ 			aql_check = false;
  		}
- 	}
- 
-+	if (!aql_check) {
-+		list_move_tail(&txqi->schedule_order,
-+				   &local->active_txqs[txqi->txq.ac]);
-+		goto begin;
-+	}
-+
- 	if (txqi->schedule_round == local->schedule_round[ac])
- 		goto out;
- 
-@@ -4206,7 +4207,8 @@ bool ieee80211_txq_airtime_check(struct ieee80211_hw *hw,
- 		return true;
- 
- 	if (!txq->sta)
--		return true;
-+		return atomic_read(&local->aql_bc_pending_airtime) <
-+		       local->aql_txq_limit_bc;
- 
- 	if (unlikely(txq->tid == IEEE80211_NUM_TIDS))
- 		return true;
-@@ -4255,15 +4257,15 @@ bool ieee80211_txq_may_transmit(struct ieee80211_hw *hw,
- 
- 	spin_lock_bh(&local->active_txq_lock[ac]);
- 
--	if (!txqi->txq.sta)
--		goto out;
--
- 	if (list_empty(&txqi->schedule_order))
- 		goto out;
- 
- 	if (!ieee80211_txq_schedule_airtime_check(local, ac))
- 		goto out;
- 
-+	if (!txqi->txq.sta)
-+		goto out;
-+
- 	list_for_each_entry_safe(iter, tmp, &local->active_txqs[ac],
- 				 schedule_order) {
- 		if (iter == txqi)
-@@ -4276,7 +4278,8 @@ bool ieee80211_txq_may_transmit(struct ieee80211_hw *hw,
+@@ -4409,7 +4409,8 @@ bool ieee80211_txq_may_transmit(struct ieee80211_hw *hw,
  		}
  		sta = container_of(iter->txq.sta, struct sta_info, sta);
  		if (ieee80211_sta_deficit(sta, ac) < 0)
@@ -12934,7 +16080,7 @@ index 1063d71..ed40f34 100644
  		list_move_tail(&iter->schedule_order, &local->active_txqs[ac]);
  	}
  
-@@ -4284,7 +4287,7 @@ bool ieee80211_txq_may_transmit(struct ieee80211_hw *hw,
+@@ -4417,7 +4418,7 @@ bool ieee80211_txq_may_transmit(struct ieee80211_hw *hw,
  	if (sta->airtime[ac].deficit >= 0)
  		goto out;
  
@@ -12944,10 +16090,10 @@ index 1063d71..ed40f34 100644
  	spin_unlock_bh(&local->active_txq_lock[ac]);
  
 diff --git a/net/mac80211/util.c b/net/mac80211/util.c
-index 3ed47a8..dbb615c 100644
+index 1b5a0ca..37c0a6c 100644
 --- a/net/mac80211/util.c
 +++ b/net/mac80211/util.c
-@@ -877,6 +877,23 @@ struct wireless_dev *ieee80211_vif_to_wdev(struct ieee80211_vif *vif)
+@@ -880,6 +880,23 @@ struct wireless_dev *ieee80211_vif_to_wdev(struct ieee80211_vif *vif)
  }
  EXPORT_SYMBOL_GPL(ieee80211_vif_to_wdev);
  
@@ -13063,20 +16209,22 @@ index d6839e7..3433a73 100644
  				const struct cfg80211_chan_def *chandef)
  {
 diff --git a/net/wireless/core.c b/net/wireless/core.c
-index d170ecf..d537ba4 100644
+index c7bf872..985f596 100644
 --- a/net/wireless/core.c
 +++ b/net/wireless/core.c
-@@ -158,9 +158,17 @@ static int cfg80211_switch_wdev_netns(struct wireless_dev *wdev,
+@@ -158,9 +158,19 @@ static int cfg80211_switch_wdev_netns(struct wireless_dev *wdev,
  	if (!wdev->netdev)
  		return 0;
  
-+#if LINUX_VERSION_IS_GEQ(6,15,0)
++#if LINUX_VERSION_IS_GEQ(6,15,0) || \
++    (LINUX_VERSION_IS_GEQ(6,12,114) && !LINUX_VERSION_IS_GEQ(6,13,0))
  	wdev->netdev->netns_immutable = false;
 +#elif LINUX_VERSION_IS_GEQ(6,12,0)
 +	wdev->netdev->netns_local = false;
 +#endif
  	err = dev_change_net_namespace(wdev->netdev, net, "wlan%d");
-+#if LINUX_VERSION_IS_GEQ(6,15,0)
++#if LINUX_VERSION_IS_GEQ(6,15,0) || \
++    (LINUX_VERSION_IS_GEQ(6,12,114) && !LINUX_VERSION_IS_GEQ(6,13,0))
  	wdev->netdev->netns_immutable = true;
 +#elif LINUX_VERSION_IS_GEQ(6,12,0)
 +	wdev->netdev->netns_local = true;
@@ -13084,7 +16232,7 @@ index d170ecf..d537ba4 100644
  
  	return err;
  }
-@@ -738,21 +746,6 @@ int wiphy_verify_iface_combinations(struct wiphy *wiphy,
+@@ -738,21 +748,6 @@ int wiphy_verify_iface_combinations(struct wiphy *wiphy,
  				    c->limits[j].max > 1))
  				return -EINVAL;
  
@@ -13106,11 +16254,12 @@ index d170ecf..d537ba4 100644
  			cnt += c->limits[j].max;
  			/*
  			 * Don't advertise an unsupported type
-@@ -1650,7 +1643,11 @@ static int cfg80211_netdev_notifier_call(struct notifier_block *nb,
+@@ -1651,7 +1646,12 @@ static int cfg80211_netdev_notifier_call(struct notifier_block *nb,
  		SET_NETDEV_DEVTYPE(dev, &wiphy_type);
  		wdev->netdev = dev;
  		/* can only change netns with wiphy */
-+#if LINUX_VERSION_IS_GEQ(6,15,0)
++#if LINUX_VERSION_IS_GEQ(6,15,0) || \
++    (LINUX_VERSION_IS_GEQ(6,12,114) && !LINUX_VERSION_IS_GEQ(6,13,0))
  		dev->netns_immutable = true;
 +#elif LINUX_VERSION_IS_GEQ(6,12,0)
 +		dev->netns_local = true;
@@ -13119,7 +16268,7 @@ index d170ecf..d537ba4 100644
  		cfg80211_init_wdev(wdev);
  		break;
 diff --git a/net/wireless/core.h b/net/wireless/core.h
-index 8f0a8d9..eed8195 100644
+index 2240315..3a612e3 100644
 --- a/net/wireless/core.h
 +++ b/net/wireless/core.h
 @@ -491,6 +491,8 @@ void cfg80211_set_dfs_state(struct wiphy *wiphy,
@@ -13159,10 +16308,10 @@ index 867cd22..a137080 100644
  				c->dfs_state = NL80211_DFS_USABLE;
  				c->dfs_state_entered = jiffies;
 diff --git a/net/wireless/reg.c b/net/wireless/reg.c
-index 1eb0df8..8882ffd 100644
+index 6676a66..2969fc1 100644
 --- a/net/wireless/reg.c
 +++ b/net/wireless/reg.c
-@@ -3337,6 +3337,8 @@ void regulatory_hint_country_ie(struct wiphy *wiphy, enum nl80211_band band,
+@@ -3346,6 +3346,8 @@ void regulatory_hint_country_ie(struct wiphy *wiphy, enum nl80211_band band,
  	enum environment_cap env = ENVIRON_ANY;
  	struct regulatory_request *request = NULL, *lr;
  
@@ -13171,7 +16320,7 @@ index 1eb0df8..8882ffd 100644
  	/* IE len must be evenly divisible by 2 */
  	if (country_ie_len & 0x01)
  		return;
-@@ -3586,6 +3588,7 @@ static bool is_wiphy_all_set_reg_flag(enum ieee80211_regulatory_flags flag)
+@@ -3595,6 +3597,7 @@ static bool is_wiphy_all_set_reg_flag(enum ieee80211_regulatory_flags flag)
  
  void regulatory_hint_disconnect(void)
  {
@@ -13180,7 +16329,7 @@ index 1eb0df8..8882ffd 100644
  	 * ignore IE from connected access point but clearance of beacon hints
  	 * is required when wiphy(s) supports beacon hints.
 diff --git a/net/wireless/sysfs.c b/net/wireless/sysfs.c
-index 62f2661..4e7644f 100644
+index f88c35e..f8a5a67 100644
 --- a/net/wireless/sysfs.c
 +++ b/net/wireless/sysfs.c
 @@ -24,18 +24,35 @@ static inline struct cfg80211_registered_device *dev_to_rdev(
@@ -13241,7 +16390,7 @@ index 96131aa..7711fd2 100644
  	),
  	TP_printk(WIPHY_PR_FMT ", virtual intf name: %s, type: %d",
 diff --git a/net/wireless/util.c b/net/wireless/util.c
-index 0254cd5..f035fec 100644
+index de0642b..60868ea 100644
 --- a/net/wireless/util.c
 +++ b/net/wireless/util.c
 @@ -3019,6 +3019,9 @@ bool cfg80211_radio_chandef_valid(const struct wiphy_radio *radio,
