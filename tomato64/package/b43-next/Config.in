@@ -1,0 +1,9 @@
+config BR2_PACKAGE_B43_NEXT
+	bool "b43-next"
+	depends on BR2_PACKAGE_PLATFORM_BCM53XX
+	select BR2_PACKAGE_MAC80211
+	select BR2_PACKAGE_HOST_B43_FWCUTTER
+	help
+	  Out-of-tree b43-next WiFi driver with AC-PHY support for Broadcom
+	  BCM4352 / BCM4360 (Northstar BCM4708/4709) hardware, bundled with
+	  its own bcma-next PCI bridge and extracted 784.2 AC-PHY firmware.

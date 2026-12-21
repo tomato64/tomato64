@@ -53,7 +53,7 @@ var bcm53xxDevices = {
 	'Asus RT-AC87U': 'asus-rt-ac87u',
 	'Buffalo WXR-1900DHP': 'buffalo-wxr-1900dhp',
 	'Linksys EA9200': 'linksys-ea9200',
-	'Netgear R6900': 'netgear-r6900',
+	'Netgear R6900': 'B43next-netgear-r6900',
 	'Netgear R7000': 'netgear-r7000',
 	'Netgear R7900': 'netgear-r7900',
 	'Netgear R8000 (BCM4709)': 'netgear-r8000',

@@ -1,0 +1,22 @@
+--- a/compat/compat.h
++++ b/compat/compat.h
+@@ -8,9 +8,18 @@
+ 
+ #include <linux/version.h>
+ 
+-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0)
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 12, 0)
+ #error "b43-next follows the kernel's API from Linux 6.18"
+ #endif
++
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0)
++#include <linux/iopoll.h>
++#define __b43n_poll_op(expr) (expr)
++#define poll_timeout_us_atomic(op, cond, delay_us, timeout_us, delay_before_read) ({ \
++	int __b43n_unused; \
++	read_poll_timeout_atomic(__b43n_poll_op, __b43n_unused, cond, delay_us, timeout_us, delay_before_read, (op)); \
++})
++#endif
+ 
+ /* Kbuild looks for the kernel's typed allocators in its slab.h */
+ #ifndef B43_NEXT_HAVE_KZALLOC_OBJ
