@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-UCODE_VERSION = 85922056ef7abeace3cca3ab28bc1ac2d88e31b1
+UCODE_VERSION = b885dd0fe1e974551fb1233ca5f3aa74d80b74d9
 UCODE_SITE = $(call github,jow-,ucode,$(UCODE_VERSION))
 UCODE_LICENSE = GPL-2.0
 UCODE_DEPENDENCIES = libubox ubus libuci libnl-tiny libmd
