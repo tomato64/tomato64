@@ -55,7 +55,7 @@ var bcm53xxDevices = {
 	'Linksys EA9200': 'linksys-ea9200',
 	'Netgear R7000': 'netgear-r7000',
 	'Netgear R7900': 'netgear-r7900',
-	'Netgear R8000 (BCM4709)': 'netgear-r8000',
+	'Netgear R8000': 'netgear-r8000',
 	'TP-LINK Archer C9 V1': 'tplink-archer-c9-v1',
 	'ASUS RT-AC3100': 'asus-rt-ac3100',
 	'ASUS RT-AC5300': 'asus-rt-ac5300',
