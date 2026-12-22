@@ -69,6 +69,35 @@ if [ -z "$basemac" ]; then
 	basemac="00:00:00:00:00:00"
 fi
 
+# Boards whose CFE NVRAM has no valid et*macaddr - the Netgear R8000 keeps
+# et2macaddr=00:ff:ff:ff:ff:ff there - leave bgmac to pick a random address,
+# which is locally administered and new every boot. Netgear stores the
+# factory address in board_data at offset 0x40 (the radios' 0:/1:/2:macaddr
+# count up from it), so take the base from there instead. Everything below
+# then derives from it exactly as it does from a valid et0macaddr.
+from_board_data=0
+gmac_off=10
+if [ $(( 0x${basemac%%:*} & 2 )) -ne 0 ]; then
+	bd=$(sed -n 's/^\(mtd[0-9]*\):.*"board_data".*/\1/p' /proc/mtd)
+	if [ -n "$bd" ]; then
+		m=$(dd if="/dev/$bd" bs=1 skip=64 count=6 2>/dev/null | hexdump -v -e '6/1 "%02X:"' | sed 's/:$//')
+		case "$m" in
+		??:??:??:??:??:??)
+			if [ $(( 0x${m%%:*} & 3 )) -eq 0 ] && [ "$m" != "00:00:00:00:00:00" ]; then
+				logger -t set_devs_bcm53xx "base MAC $m from board_data (eth0 had random $basemac)"
+				basemac=$m
+				from_board_data=1
+				# The R8000's radios are base+2, +6 and +10 (FreshTomato's
+				# layout, in the CFE NVRAM), so the GMACs' usual +10..+13
+				# would give switch0 wl2's address; move them to +20..+23
+				# (+16..+19 are the WANs, +33.. the bridges, +48.. the LANs).
+				gmac_off=20
+			fi
+			;;
+		esac
+	fi
+fi
+
 # Name and MAC for each GMAC (offset +10..+13 to avoid collisions)
 : > /etc/iftab
 for i in 0 1 2; do
@@ -76,12 +105,12 @@ for i in 0 1 2; do
 	[ -d "/sys/class/net/$g" ] || continue
 	if [ "$g" = "$conduit" ]; then
 		name=switch0
-		mac=$(macaddr_add "$basemac" 10)
+		mac=$(macaddr_add "$basemac" $gmac_off)
 	else
 		name=gmac$i
 		case $i in
-		0) mac=$(macaddr_add "$basemac" 13) ;;
-		*) mac=$(macaddr_add "$basemac" $((10 + i))) ;;
+		0) mac=$(macaddr_add "$basemac" $((gmac_off + 3))) ;;
+		*) mac=$(macaddr_add "$basemac" $((gmac_off + i))) ;;
 		esac
 	fi
 	# Reassign GMAC MACs to unique values (must happen every boot)
@@ -109,6 +138,23 @@ echo "eth1 mac $lan1mac" >> /etc/iftab
 echo "eth2 mac $lan2mac" >> /etc/iftab
 echo "eth3 mac $lan3mac" >> /etc/iftab
 echo "eth4 mac $lan4mac" >> /etc/iftab
+
+# Settings saved from an earlier random base are locally administered: redo
+# them from the board_data one (set_macs regenerates an empty wan2..4_mac).
+if [ "$from_board_data" = 1 ]; then
+	for v in eth0macaddr wan_hwaddr wan_mac; do
+		cur=$(NG $v)
+		if [ -z "$cur" ] || [ $(( 0x${cur%%:*} & 2 )) -ne 0 ]; then
+			NS "$v=$wanmac"
+		fi
+	done
+	for n in 2 3 4; do
+		cur=$(NG wan${n}_mac)
+		if [ -n "$cur" ] && [ $(( 0x${cur%%:*} & 2 )) -ne 0 ]; then
+			NU wan${n}_mac
+		fi
+	done
+fi
 
 if [ "$(NG set_macs)" != "1" ]; then
 	NS "eth0macaddr=$wanmac"
