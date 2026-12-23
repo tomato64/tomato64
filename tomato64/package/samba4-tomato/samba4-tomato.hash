@@ -1,4 +1,4 @@
 # Locally calculated after checking pgp signature
-# https://download.samba.org/pub/samba/stable/samba-4.25.2.tar.asc
-sha256  d9b01dace5cadbc39f103eec4def471edce9af6c84f5ade95ecf47ddf0509f26  samba-4.25.2.tar.gz
+# https://download.samba.org/pub/samba/stable/samba-4.25.4.tar.asc
+sha256  1a9e4545100e412e5404879689e07be8d9ded2b9675745984dbe115ec3e61355  samba-4.25.4.tar.gz
 sha256  8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903  COPYING
