@@ -52,10 +52,11 @@ ifneq ($(TCONFIG_DNSSEC),y)
 endif
 
 ifneq ($(TCONFIG_DNSCRYPT),y)
-	rm -f $(INSTALLDIR)/rom/etc/dnscrypt-resolvers.csv
+	rm -f $(INSTALLDIR)/rom/etc/dnscrypt-resolvers.csv $(INSTALLDIR)/rom/etc/dnscrypt-resolvers.csv.minisig
 else
 	@resolvers_path="$(INSTALLDIR)/rom/etc"; \
 	resolvers_file="$${resolvers_path}/dnscrypt-resolvers.csv"; \
+	rm -f "$${resolvers_file}.minisig" || exit 1; \
 	resolvers_download="$${resolvers_file}.download"; \
 	resolvers_signature="$${resolvers_download}.minisig"; \
 	resolvers_file_tmp="$${resolvers_file}.tmp"; \
@@ -121,8 +122,9 @@ else
 			    NF != 14 { exit 1; } \
 			    END { if (NR < 2) exit 1; }' "$${resolvers_file_tmp}"; then \
 			    sed -i "s/'/\\\'/g" "$${resolvers_file_tmp}"; \
-			    mv -f "$${resolvers_file_tmp}" "$${resolvers_file}"; \
-			    rm -f "$${resolvers_download}" "$${resolvers_signature}"; \
+			    mv -f "$${resolvers_file_tmp}" "$${resolvers_file}" || exit 1; \
+			    mv -f "$${resolvers_signature}" "$${resolvers_file}.minisig" || exit 1; \
+			    rm -f "$${resolvers_download}"; \
 			    printf "\nDone\n\n"; \
 			    count=6; \
 			else \

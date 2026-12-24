@@ -729,9 +729,11 @@ struct nvram_tuple router_defaults[] = {
 	{ "dnscrypt_proxy",		"0"				},
 	{ "dnscrypt_priority",		"2"				},	/* 0=none, 1=strict-order, 2=no-resolv */
 	{ "dnscrypt_port",		"40"				},	/* local port */
+	{ "dnscrypt_resolver_data",	""				},	/* selected resolver at boot */
 	{ "dnscrypt_resolver",		"opendns"			},	/* default resolver */
 	{ "dnscrypt_log",		"6"				},	/* log level */
 	{ "dnscrypt_manual",		"0"				},	/* Set manual resolver */
+	{ "dnscrypt_update",		"0"				},
 	{ "dnscrypt_provider_name",	""				},	/* Set manual provider name */
 	{ "dnscrypt_provider_key",	""				},	/* Set manual provider key */
 	{ "dnscrypt_resolver_address",	""				},	/* Set manual resolver address */

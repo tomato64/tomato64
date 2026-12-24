@@ -35,6 +35,9 @@
 #include <time.h>
 #include <ctype.h>
 #include <fcntl.h>
+#ifdef TCONFIG_DNSCRYPT
+ #include <sys/file.h>
+#endif
 
 #define	V_NONE			VT_NONE,	{ }, 			{ }
 #define V_01			VT_RANGE,	{ .l = 0 },		{ .l = 1 }
@@ -728,6 +731,7 @@ static const nvset_t nvset_list[] = {
 	{ "dnscrypt_resolver",		V_LENGTH(0, 40)			},
 	{ "dnscrypt_log",		V_RANGE(0, 99)			},
 	{ "dnscrypt_manual",		V_01				},
+	{ "dnscrypt_update",		V_01				},
 	{ "dnscrypt_provider_name",	V_LENGTH(0, 60)			},
 	{ "dnscrypt_provider_key",	V_LENGTH(0, 80)			},
 	{ "dnscrypt_resolver_address",	V_LENGTH(0, 50)			},
@@ -2823,11 +2827,66 @@ static int save_variables(int write)
 	return (write) ? dirty : 1;
 }
 
+#ifdef TCONFIG_DNSCRYPT
+/* Called after the validation pass. Keep the publication lock through
+ * the normal GUI commit, but never wait here for network I/O */
+static int save_dnscrypt(int *fd)
+{
+	char data[DNSCRYPT_DATA_SIZE], old_name[41];
+	const char *name;
+
+	if (!webcgi_get("dnscrypt_proxy") && !webcgi_get("dnscrypt_resolver") && !webcgi_get("dnscrypt_manual") && !webcgi_get("dnscrypt_update"))
+		return 0;
+
+	/* Save can precede both service startup and the first cron run */
+	if (!dnscrypt_cache_ready()) {
+		resmsg_set("DNSCrypt cache directory unavailable.");
+		return -1;
+	}
+	*fd = open(DNSCRYPT_LIST_CACHE ".publish", O_CREAT | O_RDWR, 0600);
+	if (*fd < 0 || flock(*fd, LOCK_EX | LOCK_NB) < 0) {
+		resmsg_set("DNSCrypt update in progress. Please retry.");
+		return -1;
+	}
+
+	name = webcgi_get("dnscrypt_resolver");
+	if (!name || !atoi(webcgi_safeget("dnscrypt_proxy", nvram_safe_get("dnscrypt_proxy"))) || atoi(webcgi_safeget("dnscrypt_manual", nvram_safe_get("dnscrypt_manual"))))
+		return 0;
+
+	if (!dnscrypt_snapshot(name, data)) {
+		resmsg_set("DNSCrypt resolver unavailable. Reload the page and select a resolver.");
+		return -1;
+	}
+	if (!*data || nvram_match("dnscrypt_resolver_data", data))
+		return 0;
+
+	/* Keep the name and endpoint paired even if NVRAM is full */
+	strlcpy(old_name, nvram_safe_get("dnscrypt_resolver"), sizeof(old_name));
+	if (strcmp(old_name, name)) {
+		nvram_set("dnscrypt_resolver", name);
+		if (!nvram_match("dnscrypt_resolver", name)) {
+			resmsg_set("Could not save DNSCrypt resolver name.");
+			return -1;
+		}
+	}
+	nvram_set("dnscrypt_resolver_data", data);
+	if (!nvram_match("dnscrypt_resolver_data", data)) {
+		nvram_set("dnscrypt_resolver", old_name);
+		resmsg_set("Could not save DNSCrypt resolver data.");
+		return -1;
+	}
+	return 1;
+}
+#endif
+
 static void wo_tomato(char *url)
 {
 	const char *redir;
 	char *v;
 	int i, ajax, nvset, commit, force_commit;
+#ifdef TCONFIG_DNSCRYPT
+	int dns_fd = -1, dns_dirty = 0;
+#endif
 
 	nvset = atoi(webcgi_safeget("_nvset", "1"));
 	redir = webcgi_safeget("_redirect", "");
@@ -2843,7 +2902,15 @@ static void wo_tomato(char *url)
 		send_header(200, NULL, mime_html, 0);
 
 	if (nvset) {
-		if (!save_variables(0)) {
+		if (!save_variables(0)
+#ifdef TCONFIG_DNSCRYPT
+		    || (dns_dirty = save_dnscrypt(&dns_fd)) < 0
+#endif
+		) {
+#ifdef TCONFIG_DNSCRYPT
+			if (dns_fd >= 0)
+				close(dns_fd);
+#endif
 			if (ajax)
 				web_printf("@msg:%s", resmsg_get());
 			else
@@ -2851,7 +2918,11 @@ static void wo_tomato(char *url)
 
 			return;
 		}
+#ifdef TCONFIG_DNSCRYPT
+		commit = (save_variables(1) || dns_dirty) && commit;
+#else
 		commit = save_variables(1) && commit;
+#endif
 
 		resmsg_set("Settings saved.");
 	}
@@ -2882,6 +2953,10 @@ static void wo_tomato(char *url)
 		nvram_commit_x();
 	}
 
+#ifdef TCONFIG_DNSCRYPT
+	if (dns_fd >= 0)
+		close(dns_fd);
+#endif
 	if ((v = webcgi_get("_service")) != NULL && *v != 0) {
 		if (!*redir) {
 			if (ajax)

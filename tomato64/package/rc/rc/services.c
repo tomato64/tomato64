@@ -351,6 +351,7 @@ void restart_firewall(void)
 #ifdef TCONFIG_DNSCRYPT
 static void start_dnscrypt_instance(const char *dnscrypt_local, const char *dnscrypt_resolv)
 {
+	dnscrypt_saved_t saved;
 	char *argv[20];
 	int argc;
 
@@ -367,12 +368,20 @@ static void start_dnscrypt_instance(const char *dnscrypt_local, const char *dnsc
 	argv[argc++] = nvram_safe_get("dnscrypt_log");
 
 	if (nvram_get_int("dnscrypt_manual")) {
+		saved.provider = nvram_safe_get("dnscrypt_provider_name");
+		saved.key = nvram_safe_get("dnscrypt_provider_key");
+		saved.address = nvram_safe_get("dnscrypt_resolver_address");
+	}
+	else if (!strcmp(dnscrypt_resolv, DNSCRYPT_LIST_ALT) || !dnscrypt_saved(nvram_safe_get("dnscrypt_resolver"), &saved))
+		saved.address = NULL;
+
+	if (saved.address) {
 		argv[argc++] = "-N";
-		argv[argc++] = nvram_safe_get("dnscrypt_provider_name");
+		argv[argc++] = saved.provider;
 		argv[argc++] = "-k";
-		argv[argc++] = nvram_safe_get("dnscrypt_provider_key");
+		argv[argc++] = saved.key;
 		argv[argc++] = "-r";
-		argv[argc++] = nvram_safe_get("dnscrypt_resolver_address");
+		argv[argc++] = saved.address;
 	}
 	else {
 		argv[argc++] = "-R";
@@ -393,8 +402,6 @@ static void start_dnscrypt_instance(const char *dnscrypt_local, const char *dnsc
 
 void start_dnscrypt(void)
 {
-	const static char *dnscrypt_resolv = "/etc/dnscrypt-resolvers.csv";
-	const static char *dnscrypt_resolv_alt = "/etc/dnscrypt-resolvers-alt.csv";
 	char dnscrypt_local[30];
 	const char *resolv;
 
@@ -404,7 +411,9 @@ void start_dnscrypt(void)
 	if (serialize_restart("dnscrypt-proxy", 1))
 		return;
 
-	resolv = f_exists(dnscrypt_resolv_alt) ? dnscrypt_resolv_alt : dnscrypt_resolv;
+	resolv = dnscrypt_list_path();
+	if (nvram_get_int("dnscrypt_update") && !nvram_get_int("dnscrypt_manual"))
+		eval("cru", "a", "dnscrypt_update", "7,37 * * * * dnscrypt-update.sh");
 
 	snprintf(dnscrypt_local, sizeof(dnscrypt_local), "127.0.0.1:%s", nvram_safe_get("dnscrypt_port"));
 	start_dnscrypt_instance(dnscrypt_local, resolv);
@@ -422,6 +431,7 @@ void stop_dnscrypt(void)
 	if (serialize_restart("dnscrypt-proxy", 0))
 		return;
 
+	eval("cru", "d", "dnscrypt_update");
 	killall_tk_period_wait("dnscrypt-proxy", 50);
 }
 #endif /* TCONFIG_DNSCRYPT */

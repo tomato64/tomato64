@@ -1162,6 +1162,103 @@ state:
 	return up;
 }
 
+#ifdef TCONFIG_DNSCRYPT
+int dnscrypt_cache_ready(void)
+{
+	struct stat st;
+
+	if (!mkdir(DNSCRYPT_DIR, 0700))
+		return 1;
+
+	return !lstat(DNSCRYPT_DIR, &st) && S_ISDIR(st.st_mode) && st.st_uid == geteuid() && !(st.st_mode & 0077);
+}
+
+const char *dnscrypt_list_path(void)
+{
+	if (f_exists(DNSCRYPT_LIST_ALT))
+		return DNSCRYPT_LIST_ALT;
+
+	return f_exists(DNSCRYPT_LIST_CACHE) && dnscrypt_cache_ready() ? DNSCRYPT_LIST_CACHE : "/etc/dnscrypt-resolvers.csv";
+}
+
+/* name<address<provider<public key<DNSSEC<no logs */
+static int dnscrypt_parse(const char *name, const char *data, dnscrypt_saved_t *s)
+{
+	char *p, *id;
+	size_t i, n;
+
+	if (!str_isalnum_extra(name, "._-", 1, 40) || strlcpy(s->data, data, sizeof(s->data)) >= sizeof(s->data))
+		return 0;
+
+	p = s->data;
+	id = strsep(&p, "<");
+	s->address = strsep(&p, "<");
+	s->provider = strsep(&p, "<");
+	s->key = strsep(&p, "<");
+	s->dnssec = strsep(&p, "<");
+	s->nolog = strsep(&p, "<");
+	if (!s->nolog || p || strcmp(id, name) ||
+	    !*s->address || strlen(s->address) > 53 || s->address[strspn(s->address, "0123456789abcdefABCDEF.:[]")] ||
+	    !str_isalnum_extra(s->provider, "._-", 1, 253) ||
+	    (strcmp(s->dnssec, "yes") && strcmp(s->dnssec, "no")) ||
+	    (strcmp(s->nolog, "yes") && strcmp(s->nolog, "no")))
+		return 0;
+
+	n = strlen(s->key);
+	if (n != 64 && n != 79)
+		return 0;
+	for (i = 0; i < n; ++i) {
+		if (n == 79 && i % 5 == 4) {
+			if (s->key[i] != ':')
+				return 0;
+		}
+		else if (!isxdigit((unsigned char)s->key[i]))
+			return 0;
+	}
+	return 1;
+}
+
+int dnscrypt_saved(const char *name, dnscrypt_saved_t *s)
+{
+	return dnscrypt_parse(name, nvram_safe_get("dnscrypt_resolver_data"), s);
+}
+
+/* Resolve the submitted name locally. Never accept a key from the form.
+ * An unrelated Save after reboot must not restore an older ROM key */
+int dnscrypt_snapshot(const char *name, char *out)
+{
+	dnscrypt_saved_t saved;
+	char line[512], *col[14], *p;
+	FILE *fp;
+	int i, n, ok;
+
+	*out = 0;
+	if (f_exists(DNSCRYPT_LIST_ALT) || (nvram_match("dnscrypt_resolver", name) && dnscrypt_saved(name, &saved)))
+		return 1;
+
+	if (!(fp = fopen(dnscrypt_list_path(), "r")))
+		return 0;
+
+	ok = 0;
+	if (fgets(line, sizeof(line), fp)) {
+		while (fgets(line, sizeof(line), fp)) {
+			p = line;
+			for (i = 0; i < 14 && p; ++i)
+				col[i] = strsep(&p, ",");
+			if (i != 14 || p || strcmp(col[0], name))
+				continue;
+
+			n = snprintf(out, DNSCRYPT_DATA_SIZE, "%s<%s<%s<%s<%s<%s", name, col[10], col[11], col[12], col[7], col[8]);
+			ok = n > 0 && n < DNSCRYPT_DATA_SIZE && dnscrypt_parse(name, out, &saved);
+			break;
+		}
+	}
+	fclose(fp);
+
+	return ok;
+}
+#endif /* TCONFIG_DNSCRYPT */
+
 /* DNS backend priority: DNSCrypt, Stubby, ctrld; do not change NVRAM */
 int dns_backend_active(void)
 {

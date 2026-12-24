@@ -19,7 +19,7 @@
 
 <script>
 
-//	<% nvram("dnsmasq_q,ipv6_service,ipv6_radvd,ipv6_dhcpd,ipv6_lease_time,ipv6_fast_ra,ipv6_dns_lan,dhcpd_dmdns,dhcpd_gwmode,dns_intcpt,dhcpc_minpkt,dnsmasq_custom,dnsmasq_onion_support,dnsmasq_gen_names,dhcpd_lmax,dhcpc_custom,dns_norebind,dns_fwd_local,dns_priv_override,dns_block_dotq,dhcpd_ostatic,dnsmasq_debug,dnsmasq_edns_size,dnssec_enable,dnssec_method,dnscrypt_proxy,dnscrypt_priority,dnscrypt_port,dnscrypt_resolver,dnscrypt_log,dnscrypt_manual,dnscrypt_provider_name,dnscrypt_provider_key,dnscrypt_resolver_address,dnscrypt_ephemeral_keys,stubby_proxy,stubby_priority,stubby_log,stubby_force_tls13,stubby_port,stubby_custom,ctrld_proxy,ctrld_priority,ctrld_port,ctrld_protocol,ctrld_endpoint,ctrld_bootstrap_ip,ctrld_ip_stack,ctrld_log,ctrld_filelog,wan_wins,mdns_enable,mdns_reflector,lan_ifname,dnsmasq_tftp,dnsmasq_tftp_path,dnsmasq_pxelan,dnsmasq_safe,wan_addget,wan_proto"); %>
+//	<% nvram("dnsmasq_q,ipv6_service,ipv6_radvd,ipv6_dhcpd,ipv6_lease_time,ipv6_fast_ra,ipv6_dns_lan,dhcpd_dmdns,dhcpd_gwmode,dns_intcpt,dhcpc_minpkt,dnsmasq_custom,dnsmasq_onion_support,dnsmasq_gen_names,dhcpd_lmax,dhcpc_custom,dns_norebind,dns_fwd_local,dns_priv_override,dns_block_dotq,dhcpd_ostatic,dnsmasq_debug,dnsmasq_edns_size,dnssec_enable,dnssec_method,dnscrypt_proxy,dnscrypt_priority,dnscrypt_port,dnscrypt_resolver,dnscrypt_log,dnscrypt_manual,dnscrypt_update,dnscrypt_provider_name,dnscrypt_provider_key,dnscrypt_resolver_address,dnscrypt_ephemeral_keys,stubby_proxy,stubby_priority,stubby_log,stubby_force_tls13,stubby_port,stubby_custom,ctrld_proxy,ctrld_priority,ctrld_port,ctrld_protocol,ctrld_endpoint,ctrld_bootstrap_ip,ctrld_ip_stack,ctrld_log,ctrld_filelog,wan_wins,mdns_enable,mdns_reflector,lan_ifname,dnsmasq_tftp,dnsmasq_tftp_path,dnsmasq_pxelan,dnsmasq_safe,wan_addget,wan_proto"); %>
 
 var cprefix = 'advanced_dhcpdns';
 var height = 0;
@@ -46,6 +46,7 @@ function active_resolvers(ip, port, domain, pinset) {
 /* STUBBY-END */
 /* DNSCRYPT-BEGIN */
 var up_dnscrypt_arr = [<% dnscrypt_presets("dot"); %>];
+var dnscryptPublished = +'<% dnscrypt_presets("published"); %>';
 /* DNSCRYPT-END */
 /* CTRLD-BEGIN */
 /* Preset value: protocol:endpoint. DoT/DoQ endpoints are hostnames, not URLs */
@@ -129,7 +130,8 @@ function verifyFields(focused, quiet) {
 	vis._dnscrypt_provider_name = v;
 	vis._dnscrypt_provider_key = v;
 	vis._dnscrypt_resolver_address = v;
-	vis._dnscrypt_resolver = (E('_f_dnscrypt_proxy').checked && !E('_f_dnscrypt_manual').checked);
+	vis._f_dnscrypt_update = vis._dnscrypt_resolver = (E('_f_dnscrypt_proxy').checked && !E('_f_dnscrypt_manual').checked);
+	E('dnscrypt-date').style.display = (vis._f_dnscrypt_update && E('_f_dnscrypt_update').checked && dnscryptPublished) ? 'inline' : 'none';
 /* DNSCRYPT-END */
 /* STUBBY-BEGIN */
 	v = E('_f_stubby_proxy').checked;
@@ -476,6 +478,7 @@ function save() {
 /* STORSEC-END */
 /* DNSCRYPT-BEGIN */
 	fom.dnscrypt_proxy.value = fom.f_dnscrypt_proxy.checked ? 1 : 0;
+	fom.dnscrypt_update.value = fom.f_dnscrypt_update.checked ? 1 : 0;
 	fom.dnscrypt_manual.value = fom.f_dnscrypt_manual.checked ? 1 : 0;
 	fom.dnscrypt_ephemeral_keys.value = fom.f_dnscrypt_ephemeral_keys.checked ? 1 : 0;
 /* DNSCRYPT-END */
@@ -617,6 +620,7 @@ function init() {
 <!-- DNSCRYPT-BEGIN -->
 <input type="hidden" name="dnscrypt_proxy">
 <input type="hidden" name="dnscrypt_manual">
+<input type="hidden" name="dnscrypt_update">
 <input type="hidden" name="dnscrypt_ephemeral_keys">
 <!-- DNSCRYPT-END -->
 <!-- STUBBY-BEGIN -->
@@ -678,6 +682,7 @@ function init() {
 				{ title: 'Ephemeral Keys', indent: 2, name: 'f_dnscrypt_ephemeral_keys', type: 'checkbox', suffix: '&nbsp; <small>warning: this option requires extra CPU cycles!<\/small>', value: nvram.dnscrypt_ephemeral_keys == 1 },
 				{ title: 'Manual Entry', indent: 2, name: 'f_dnscrypt_manual', type: 'checkbox', value: nvram.dnscrypt_manual == 1 },
 				{ title: '<a href="https://dnscrypt.info/public-servers" title="Resolver details" class="new_window">Resolver<\/a>', indent: 2, name: 'dnscrypt_resolver', type: 'select', options: up_dnscrypt_arr, value: nvram.dnscrypt_resolver },
+				{ title: 'Update Resolver List', indent: 2, name: 'f_dnscrypt_update', type: 'checkbox', suffix: '&nbsp; <small><span id="dnscrypt-date" style="display:none">'+(dnscryptPublished ? 'Published '+new Date(dnscryptPublished * 1000).toISOString().slice(0, 10)+' UTC. ' : '')+'<\/span>Check daily. Resolver changes commit NVRAM.<\/small>', value: nvram.dnscrypt_update == 1 },
 				{ title: 'Resolver Address', indent: 2, name: 'dnscrypt_resolver_address', type: 'text', maxlen: 50, size: 25, value: nvram.dnscrypt_resolver_address },
 				{ title: 'Provider Name', indent: 2, name: 'dnscrypt_provider_name', type: 'text', maxlen: 60, size: 25, value: nvram.dnscrypt_provider_name },
 				{ title: 'Provider Public Key', indent: 2, name: 'dnscrypt_provider_key', type: 'text', maxlen: 80, size: 25, value: nvram.dnscrypt_provider_key },
@@ -896,6 +901,7 @@ function init() {
 <!-- STORSEC-END -->
 <!-- DNSCRYPT-BEGIN -->
 		<li><b>Use dnscrypt-proxy</b> - Wraps unmodified DNS traffic between a client and a DNS resolver in a cryptographic construction in order to detect forgery. Uses the DNSCrypt (v1/v2) protocol. You can use your own custom config file (/etc/dnscrypt-resolvers-alt.csv)</li>
+		<li><b>Update Resolver List</b> - Check the signature within 30 minutes of startup and daily thereafter. Download the list to RAM only if the signature differs or no verified signature is available. Save stores the selected resolver for use after reboot. A verified change to its address, provider or key commits all pending NVRAM changes. A custom CSV takes precedence and disables downloads.</li>
 <!-- DNSCRYPT-END -->
 <!-- STUBBY-BEGIN -->
 		<li><b>Use Stubby</b> - Acts as a local DNS Privacy stub resolver (using DNS-over-TLS). Stubby encrypts DNS queries sent to a DNS Privacy resolver increasing end user privacy. You can use your own custom config file (/etc/stubby/stubby_alt.yml)</li>
