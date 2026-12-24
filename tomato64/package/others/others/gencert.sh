@@ -51,7 +51,9 @@ umask 077
 trap 'rm -f "$KEYNAME.$PID" "$CERTNAME.$PID" "server.pem.$PID" "$OPENSSLCNF" "$PIDFILE"' EXIT
 cd /etc
 
-cp -L /etc/ssl/openssl.cnf "$OPENSSLCNF"
+# rc runs with HOME=/ on read-only SquashFS. OpenSSL 3 treats a failed
+# write to $HOME/.rnd as a req failure even after writing both PEM files.
+sed '/^[[:space:]]*RANDFILE[[:space:]]*=/d' /etc/ssl/openssl.cnf > "$OPENSSLCNF"
 
 echo "0.commonName=CN" >> "$OPENSSLCNF"
 echo "0.commonName_value=$LANIP" >> "$OPENSSLCNF"
