@@ -134,8 +134,10 @@ void start_sshd(void)
 	f_write_string(sshkeysdir"/authorized_keys", nvram_safe_get("sshd_authkeys"), 0, 0600);
 
 	dirty |= check_host_key("rsa",     "sshd_hostkey",  telsshdir"/dropbear_rsa_host_key");
+#ifndef TCONFIG_OPTIMIZE_SIZE_MORE
 	dirty |= check_host_key("ecdsa",   "sshd_ecdsakey", telsshdir"/dropbear_ecdsa_host_key");
 	dirty |= check_host_key("ed25519", "sshd_ed25519",  telsshdir"/dropbear_ed25519_host_key");
+#endif
 	if (dirty)
 		nvram_commit_x();
 
