@@ -1,0 +1,110 @@
+--- dnscrypt/src/proxy/app.c
++++ dnscrypt/src/proxy/app.c
+@@ -359,28 +359,107 @@
+         }
+         close(fd);
+     }
+ #endif
+ }
+
++/* Verify DNSCrypt's v1 Minisign file and its signed publication time.
++ * Accept the legacy Ed signatures still published for v1 and ED (BLAKE2b).
++ */
++static int
++resolver_decode(unsigned char *out, size_t size, const char *s)
++{
++    size_t len;
++
++    return sodium_base642bin(out, size, s, strcspn(s, "\r\n"), NULL,
++                             &len, NULL, sodium_base64_VARIANT_ORIGINAL) == 0 &&
++           len == size;
++}
++
++static int
++resolver_verify(const char *file, const char *signature)
++{
++    static const char key[] = "RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3";
++    static const char prefix[] = "trusted comment: ";
++    unsigned char pk[42], sig[74], global[64], msg[64 + 256], hash[64];
++    unsigned char *data;
++    char line[256], comment[256], *end;
++    unsigned long stamp;
++    size_t len;
++    long size;
++    int ok;
++    FILE *fp;
++
++    if ((fp = fopen(signature, "rb")) == NULL)
++        return 1;
++    ok = resolver_decode(pk, sizeof pk, key) &&
++         fgets(line, sizeof line, fp) && fgets(line, sizeof line, fp) &&
++         resolver_decode(sig, sizeof sig, line) &&
++         sig[0] == 'E' && (sig[1] == 'd' || sig[1] == 'D') &&
++         memcmp(sig + 2, pk + 2, 8) == 0 &&
++         fgets(comment, sizeof comment, fp) &&
++         strncmp(comment, prefix, sizeof prefix - 1) == 0 &&
++         fgets(line, sizeof line, fp) &&
++         resolver_decode(global, sizeof global, line) && fgetc(fp) == EOF;
++    fclose(fp);
++    if (!ok)
++        return 1;
++
++    comment[strcspn(comment, "\r\n")] = 0;
++    len = strlen(comment) - (sizeof prefix - 1);
++    memcpy(msg, sig + 10, 64);
++    memcpy(msg + 64, comment + sizeof prefix - 1, len);
++    if (crypto_sign_verify_detached(global, msg, 64 + len, pk + 10) != 0 ||
++        strncmp(comment + sizeof prefix - 1, "timestamp:", 10) != 0)
++        return 1;
++    stamp = strtoul(comment + sizeof prefix - 1 + 10, &end, 10);
++    if (!stamp || (strcmp(end, "\tfile:dnscrypt-resolvers.csv") != 0 &&
++                   strcmp(end, "\tfile:dnscrypt-resolvers.csv\thashed") != 0))
++        return 1;
++
++    if ((fp = fopen(file, "rb")) == NULL)
++        return 1;
++    if (fseek(fp, 0, SEEK_END) || (size = ftell(fp)) <= 0 ||
++        size > 512 * 1024 || fseek(fp, 0, SEEK_SET) ||
++        (data = malloc((size_t) size)) == NULL) {
++        fclose(fp);
++        return 1;
++    }
++    len = fread(data, 1, (size_t) size, fp);
++    fclose(fp);
++    ok = len == (size_t) size && !memchr(data, 0, len);
++    if (ok && sig[1] == 'D')
++        ok = crypto_generichash(hash, sizeof hash, data, len, NULL, 0) == 0;
++    if (ok)
++        ok = crypto_sign_verify_detached(sig + 10, sig[1] == 'D' ? hash : data,
++                                         sig[1] == 'D' ? sizeof hash : len, pk + 10) == 0;
++    free(data);
++    if (!ok)
++        return 1;
++    printf("%lu\n", stamp);
++    return 0;
++}
++
+ int
+ dnscrypt_proxy_main(int argc, char *argv[])
+ {
+     ProxyContext  proxy_context;
+     struct event *sigint_event;
+     struct event *sigterm_event;
+ #ifdef SIGHUP
+     struct event *sighup_event;
+ #endif
+
+     setvbuf(stdout, NULL, _IOLBF, BUFSIZ);
+     stack_trace_on_crash();
+     entropy_check();
+     if (sodium_init() != 0) {
+         exit(1);
+     }
++    if (argc == 4 && strcmp(argv[1], "--verify-resolvers") == 0)
++        return resolver_verify(argv[2], argv[3]);
+     app_context.allocated_args = 0;
+ #ifdef PLUGINS
+     if ((app_context.dcps_context = plugin_support_context_new()) == NULL) {
+         logger_noformat(NULL, LOG_ERR, "Unable to setup plugin support");
+         exit(2);
+     }
