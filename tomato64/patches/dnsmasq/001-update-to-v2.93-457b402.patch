@@ -1,0 +1,4075 @@
+dnsmasq: update to git snapshot v2.93-457b402 (2026-12-16)
+
+Bring the 2.93 release up to upstream commit 457b402 ("Read errors on
+the UDP sockets to upstream servers."), the checkout FreshTomato vendors.
+It carries the unreleased 2.94 fixes: heap OOB writes in
+relay_upstream6()/send_ra_alias() (CVE-2026-133730), heap OOB reads in
+zone_status and find_soa(), DNSSEC validation bypasses for NSEC/NSEC3,
+the SAD DNS mitigation (connected upstream UDP sockets), dropping
+DHCPv6 relay messages with multiple encapsulations, and --sandbox.
+
+VERSION is set as FreshTomato does, so dnsmasq reports 2.93-457b402.
+Generated with: diff -ruN dnsmasq-2.93 (tarball) vs git 457b402, minus
+the git-only debian/, submodules/, .gitignore and .gitmodules.
+
+Upstream: https://thekelleys.org.uk/gitweb/?p=dnsmasq.git;a=commit;h=457b402
+
+diff -ruN a/bld/Android.mk b/bld/Android.mk
+--- a/bld/Android.mk	2026-06-04 05:47:22.000000000 -0600
++++ b/bld/Android.mk	2026-12-16 13:54:10.000000000 -0700
+@@ -12,7 +12,7 @@
+ 	            dnssec.c dnssec-openssl.c blockdata.c tables.c \
+ 		    loop.c inotify.c poll.c rrfilter.c edns0.c arp.c \
+ 		    crypto.c dump.c ubus.c metrics.c \
+-                    domain-match.c nftset.c
++                    domain-match.c nftset.c landlock.c
+ 
+ LOCAL_MODULE := dnsmasq
+ 
+diff -ruN a/CHANGELOG b/CHANGELOG
+--- a/CHANGELOG	2026-06-04 05:47:22.000000000 -0600
++++ b/CHANGELOG	2026-12-16 13:54:10.000000000 -0700
+@@ -1,3 +1,64 @@
++version 2.94
++	Record that CVE-2026-12969 has been allocated to the
++	buffer OOB read in find_soa() which is fixed in git commit
++	14094e88beca519c53151184cc4553656672b54f, released at 2.93.
++	Thanks to do litli for spotting this.
++
++	Fix erroneous behaviour of --no-dhcpv4-interface with
++	constructed DHCPv6/RA - DHCPv6 and RA are inhibited by
++	--no-dhcpv4-interface when using constructed address ranges.
++	Thanks to David Nichols for discovery, diagnosis and patch.
++
++	Fix heap OOB read in zone_status. Thanks to Yaohui Zhu (朱耀辉)
++	for spotting and reporting this. A crafted reply can crash dnsmasq.
++	CNVD-C-2026-590208 applies.
++	
++	Fix heap OOB write in relay_upstream6() Thanks to
++	Akin Yilma (DecompilerAI) and Georgi Steffenhagen for spotting this.
++	CVE-2026-133730 applies. Also fix heap OOB write in send_ra_alias()
++	which arrises from the same mistake, Credit to
++	Georgi Steffenhagen (ServerTec IT Engineering) for this one.
++
++	Fix possible DNSSEC bypass in prove_non_existence_nsec()
++        Thanks to 전승훈 Seunghoon Jeon for finding this bug, it's
++        a repeat of the problems seen in CVE-2026-4891.
++
++	Fix OOB read in find SOA - attacker-controlled minTTL
++	Thanks to 전승훈 Seunghoon Jeon for finding this bug, it's
++        another repeat of the problems seen in CVE-2026-4891.
++
++	Call connect() UDP sockets to upstream DNS servers to
++	mitigate SAD DNS attack. Note that in some circumstances,
++	this will slightly increase resource use: previously,
++	when forwarding the a query to multiple servers in
++	parallel, one socket would commonly be used. Now, a
++	socket has to be created and connect()ed for each server.
++	Credit to Xiang Li, AOSP Lab, Nankai University for spotting this,
++	and pedro0311, Steven Guerin and Dominik Derigs for helping to fix
++	my buggy first implementaion.
++	
++	Drop DHCPv6 relay messages which contain multiple encapsulations.
++	The format of a DHCPv6 relay message can represent multiple
++	encapsulated messages, but more than one is both illegal and
++	can be used to make mischief. Drop packets with more then one.
++	Thanks to Oliver Zimmermann for spotting this.
++
++	Fix DNSSEC validation bypass caused by failure to check the signer
++	of RRSIG records for NSEC and NSEC3 records. This allows an attacker
++	to downgrade any zone to insecure and thus bypass DNSSEC checks for
++	any zone.
++	Thanks to Dickson Wu, Özgün Kültekin, Oliver Zimmermann and Lin Ao for
++	reporting this and for much assistance on authoring and testing
++	the fix.
++
++        Add --sandbox. On Linux this uses Landlock, once start-up is
++        complete, to limit the running daemon to reading the files it
++        re-reads (hosts, resolv.conf, hostsdir, TFTP root etc.), writing
++        its log file and nothing else, and stops it running programs.
++        The dhcp-script helper is not affected. This limits what an
++        attacker can do with a memory-safety bug in the main process.
++
++	
+ version 2.93
+ 	Fix a corner-case in DNSSEC validation with wildcards. If we have
+ 	a wildcard record *.example.com and receive a query for
+diff -ruN a/Makefile b/Makefile
+--- a/Makefile	2026-06-04 05:47:22.000000000 -0600
++++ b/Makefile	2026-12-16 13:54:10.000000000 -0700
+@@ -81,7 +81,7 @@
+        dhcp-common.o outpacket.o radv.o slaac.o auth.o ipset.o pattern.o \
+        domain.o dnssec.o blockdata.o tables.o loop.o inotify.o \
+        poll.o rrfilter.o edns0.o arp.o crypto.o dump.o ubus.o \
+-       metrics.o domain-match.o nftset.o
++       metrics.o domain-match.o nftset.o landlock.o
+ 
+ hdrs = dnsmasq.h config.h dhcp-protocol.h dhcp6-protocol.h \
+        dns-protocol.h radv-protocol.h ip6addr.h metrics.h
+diff -ruN a/man/dnsmasq.8 b/man/dnsmasq.8
+--- a/man/dnsmasq.8	2026-06-04 05:47:22.000000000 -0600
++++ b/man/dnsmasq.8	2026-12-16 13:54:10.000000000 -0700
+@@ -174,12 +174,47 @@
+ .B \-u, --user=<username>
+ Specify the userid to which dnsmasq will change after startup. Dnsmasq must normally be started as root, but it will drop root 
+ privileges after startup by changing id to another user. Normally this user is "nobody" but that 
+-can be over-ridden with this switch.
++can be over-ridden with this switch. 
+ .TP
+ .B \-g, --group=<groupname> 
+ Specify the group which dnsmasq will run
+ as. The default is "dip", if available, to facilitate access to
+-/etc/ppp/resolv.conf which is not normally world readable.
++/etc/ppp/resolv.conf which is not normally world readable. If "dip" is not available, the default becomes
++the main group associated with the uid specified by
++.B --user
++, or "nobody".
++Specifying
++.B --group
++without an argument inhibits any change to the gid of the process, even to the defaults.
++.TP
++.B --sandbox
++(Linux only) Once start-up is complete, use Landlock to restrict which
++files the running daemon can use. It can then only read the files and
++directories which it re-reads while running (/etc/hosts, the
++.B --addn-hosts,
++.B --hostsdir,
++.B --dhcp-hostsfile,
++.B --dhcp-optsfile,
++.B --dhcp-hostsdir,
++.B --dhcp-optsdir,
++.B --servers-file
++and resolv.conf files,
++/etc/ethers with
++.B --read-ethers
++and the TFTP root directories), write to the
++.B --log-facility
++file, and remove the pid file. It cannot run any program. Since files such as
++/etc/hosts are often replaced rather than changed in place, read access is
++given to all files in the directory that holds each of them. Files that dnsmasq
++keeps open, such as the lease file and the
++.B --dumpfile,
++are not affected. The script helper used by
++.B --dhcp-script
++is forked before the sandbox is applied and is not restricted. If TFTP is
++enabled without
++.B --tftp-root
++then any file can still be read. On kernels without Landlock a warning is
++logged and dnsmasq runs as usual. Network access is not restricted.
+ .TP
+ .B \-v, --version
+ Print the version number.
+@@ -868,7 +903,7 @@
+ is necessary to disable the feature. As at version 2.91, 0x20 encoding
+ is disabled by default, and must be enabled with --do-0x20-encode. The default
+ may change in the future, so to be sure of its status after an upgrade, set --do-0x20-encode
+-or --no-0x20-encode in your config. --no-0x20-encode overrides --do-x20-encode or a future default
++or --no-0x20-encode in your config. --no-0x20-encode overrides --do-0x20-encode or a future default
+ 0x20-encode enable.
+ .TP
+ .B --use-stale-cache[=<max TTL excess in s>]
+@@ -1041,7 +1076,10 @@
+ will be given for that length of time. The lease time is in seconds,
+ or minutes (eg 45m) or hours (eg 1h) or days (2d) or weeks (1w) or "infinite". If not given,
+ the default lease time is one hour for IPv4 and one day for IPv6. The
+-minimum lease time is two minutes. For IPv6 ranges, the lease time
++minimum lease time is two minutes. An explicitly configured lease time also
++affects IPv6 router advertisements: it acts as a ceiling on the advertised
++prefix lifetimes. For constructed ranges it also acts as a floor, unless the
++prefix is being deprecated. For IPv6 ranges, the lease time
+ maybe "deprecated"; this sets the preferred lifetime sent in a DHCP
+ lease or router advertisement to zero, which causes clients to use
+ other addresses, if available, for new connections as a prelude to renumbering.
+@@ -1329,7 +1367,7 @@
+ options containing the same information. /etc/ethers is re-read when 
+ dnsmasq receives SIGHUP. IPv6 addresses are NOT read from /etc/ethers.
+ .TP
+-.B \-O, --dhcp-option=[tag:<tag>,[tag:<tag>,]][encap:<opt>,][vi-encap:<enterprise>,][vendor:[<vendor-class>],][<opt>|option:<opt-name>|option6:<opt>|option6:<opt-name>],[<value>[,<value>]]
++.B \-O, --dhcp-option=[tag:<tag>,[tag:<tag>,]][encap:<opt>,][vi-encap:<enterprise>,][vendor:[<vendor-class>],][<opt>|option:<opt>|option:<opt-name>|option4:<opt>|option4:<optname>|option6:<opt>|option6:<opt-name>],[<value>[,<value>]]
+ Send various extra options to DHCP clients. By default,
+ dnsmasq sends some standard options to DHCP clients, the netmask and
+ broadcast address are set to the same as the host running dnsmasq, and
+@@ -1348,6 +1386,13 @@
+ and to set the time-server address to 192.168.0.4, use
+ \fB--dhcp-option=42,192.168.0.4\fP or
+ \fB--dhcp-option=option:ntp-server,192.168.0.4\fP.
++
++The above examples are backwards compatible, for consistency with IPV6, the time-server example
++may also be given as
++\fB--dhcp-option=option:42,192.168.0.4\fP or
++\fB--dhcp-option=option4:42,192.168.0.4\fP or
++\fB--dhcp-option=option4:ntp-server,192.168.0.4\fP
++
+ The special address 0.0.0.0 means "the address of the system running dnsmasq".
+ 
+ An option without data is valid, and includes just the option without data.
+@@ -1372,11 +1417,14 @@
+ IPv6 options are specified using the \fBoption6:\fP
+ keyword, followed by the option number or option name. The IPv6 option
+ name space is disjoint from the IPv4 option name space. IPv6 addresses
+-in options must be bracketed with square brackets, eg. 
+-\fB --dhcp-option=option6:ntp-server,[1234::56]\fP. 
++in options must be bracketed with square brackets, eg. \fB --dhcp-option=option6:sntp-server,[1234::56]\fP or
++ --dhcp-option=option6:31,[1234::56]. 
+ For IPv6, [::] means "the global address of
+ the machine running dnsmasq", whilst [fd00::] is replaced with the
+-ULA, if it exists, and [fe80::] with the link-local address.
++ULA, if it exists, and [fe80::] with the link-local address. The vendorclass option
++is special for DHCPv6, since it requires an enterprise number which must appear as a decimal number
++before the class(es). eg. \fB --dhcp-option=option6:vendor-class,343,HTTPClient\fP
++
+ 
+ Be careful: data-type suitability for the option number sent is not checked.
+ It is quite possible to persuade dnsmasq to generate illegal DHCP packets with
+@@ -1902,7 +1950,12 @@
+ 
+ DNSMASQ_CIRCUIT_ID, DNSMASQ_SUBSCRIBER_ID, DNSMASQ_REMOTE_ID if a
+ DHCP relay-agent added any of these options.
+- 
++
++DNSMASQ_CPEWAN_OUI, DNSMASQ_CPEWAN_SERIAL, DNSMASQ_CPEWAN_CLASS from
++an RFC3925 Vendor-Identifying Vendor-Specific Information Option
++containing the Broadband Forum enterprise number and options
++defined in TR-069.
++
+ If the client provides vendor-class, DNSMASQ_VENDOR_CLASS.
+ 
+ For IPv6 only:
+@@ -1925,7 +1978,17 @@
+ since these data are not held in dnsmasq's lease
+ database.
+ 
+-
++Please note that the environment options DNSMASQ_USER_CLASS0..DNSMASQ_USER_CLASSn, 
++DNSMASQ_VENDOR_CLASS0..DNSMASQ_VENDOR_CLASSn,
++DNSMASQ_VENDOR_CLASS,
++DNSMASQ_CIRCUIT_ID, DNSMASQ_SUBSCRIBER_ID, DNSMASQ_REMOTE_ID,
++DNSMASQ_CPEWAN_OUI, DNSMASQ_CPEWAN_SERIAL, DNSMASQ_CPEWAN_CLASS,
++DNSMASQ_MUD_URL all contain values which are derived directly from untrusted data recieved
++from clients. Be very careful with quoting when using these values, lest an attacker sends
++a vendor class of "rm -rf /". Note also that the RFCs defining these options tend to simply
++define them an opaque data: the implication but not the letter of the definition is
++printable strings. In practise, dnsmasq passes all octets except zero, which is treated
++as a terminator.
+ 
+ All file descriptors are
+ closed except stdin, which is open to /dev/null, and stdout and stderr which capture output for logging by dnsmasq. 
+@@ -2284,9 +2347,9 @@
+ of the TFTP transfer. This allows TFTP to work when there in NAT is the path between client and server. Note that
+ this is not strictly compliant with the RFCs specifying the TFTP protocol: use at your own risk.
+ .TP
+-.B \-C, --conf-file=<file>
+-Specify a configuration file. The presence of this option stops dnsmasq from reading the default configuration
+-file (normally /etc/dnsmasq.conf). Multiple files may be specified by repeating the option
++.B \-C, --conf-file[=<file>]
++Specify a configuration file. The presence of this option (even without a filename) stops dnsmasq from
++reading the default configuration file (normally /etc/dnsmasq.conf). Multiple files may be specified by repeating the option
+ either on the command line or in configuration files. A
+ filename of "-" causes dnsmasq to read configuration from stdin.
+ .TP
+@@ -2704,7 +2767,7 @@
+ and 
+ .B --interface-name
+ and
+-.B ---dynamic-host
++.B --dynamic-host
+ provided the address falls into one of the subnets specified in the
+ .B --auth-zone.
+ .PP
+diff -ruN a/man/sv/dnsmasq.8 b/man/sv/dnsmasq.8
+--- a/man/sv/dnsmasq.8	2026-06-04 05:47:22.000000000 -0600
++++ b/man/sv/dnsmasq.8	2026-12-16 13:54:10.000000000 -0700
+@@ -869,7 +869,7 @@
+ nödvändigt att inaktivera funktionen. I version 2.91 är 0x20-kodning
+ inaktiverad som standard och måste aktiveras med --do-0x20-encode. Standardinställningen
+ kan komma att ändras i framtiden, så för att vara säker på dess status efter en uppgradering, ställ in --do-0x20-encode
+-eller --no-0x20-encode i din konfiguration. --no-0x20-encode åsidosätter --do-x20-encode eller en framtida standardinställning
++eller --no-0x20-encode i din konfiguration. --no-0x20-encode åsidosätter --do-0x20-encode eller en framtida standardinställning
+ 0x20-encode enable.
+ .TP
+ .B --use-stale-cache[=<max TTL excess in s>]
+@@ -2732,7 +2732,7 @@
+ och 
+ .B --interface-name
+ och
+-.B ---dynamic-host
++.B --dynamic-host
+ förutsatt att adressen faller inom ett av de subnät som anges i
+ .B --auth-zone.
+ .PP
+diff -ruN a/src/blockdata.c b/src/blockdata.c
+--- a/src/blockdata.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/blockdata.c	2026-12-16 13:54:10.000000000 -0700
+@@ -16,7 +16,9 @@
+ 
+ #include "dnsmasq.h"
+ 
+-static struct blockdata *keyblock_free;
++static struct blockdata *new_block(void);
++
++static struct blockdata *keyblock_free, *fallback;
+ static unsigned int blockdata_count, blockdata_hwm, blockdata_alloced;
+ 
+ static void add_blocks(int n)
+@@ -48,7 +50,11 @@
+   /* Note that daemon->cachesize is enforced to have non-zero size if OPT_DNSSEC_VALID is set */  
+   if (option_bool(OPT_DNSSEC_VALID))
+     add_blocks(daemon->cachesize);
+-}
++
++  /* make sure we have one block to fall back on. */
++  if (!(fallback = new_block()))
++    die(_("Blockdata init: no memory"), NULL, EC_MISC);
++ }
+ 
+ void blockdata_report(void)
+ {
+@@ -84,36 +90,52 @@
+   struct blockdata *block, *ret = NULL;
+   struct blockdata **prev = &ret;
+   size_t blen;
++  int fail;
+ 
+-  do
++  /* Zero length still gives one empty block, blockdata_alloc(NULL, 0)
++     is how callers start a chain to add to with blockdata_expand(). */
++  if (len == 0)
++    return new_block();
++  
++  for (fail = 0; len != 0; len -= blen)
+     {
+-      if (!(block = new_block()))
+-	{
+-	  /* failed to alloc, free partial chain */
+-	  blockdata_free(ret);
+-	  return NULL;
+-	}
++       blen = len > KEYBLOCK_LEN ? KEYBLOCK_LEN : len;
+ 
+-      if ((blen = len > KEYBLOCK_LEN ? KEYBLOCK_LEN : len) > 0)
++       if (!fail)
+ 	{
+-	  if (data)
++	  if ((block = new_block()))
+ 	    {
+-	      memcpy(block->key, data, blen);
+-	      data += blen;
++	      *prev = block;
++	      prev = &block->next;
+ 	    }
+-	  else if (!read_write(fd, block->key, blen, RW_READ))
++	  else
+ 	    {
+-	      /* failed read free partial chain */
+-	      blockdata_free(ret);
+-	      return NULL;
++	      /* Failed to alloc, use the pre-allocated fall-back. 
++		 This allows us to always read the specified amount of data from the fd. */
++	      fail = 1;
++	      block = fallback;
+ 	    }
+ 	}
+-      
+-      len -= blen;
+-      *prev = block;
+-      prev = &block->next;
+-    } while (len != 0);
+-  
++
++       if (data)
++	 {
++	   memcpy(block->key, data, blen);
++	   data += blen;
++	 }
++       else if (!read_write(fd, block->key, blen, RW_READ))
++	 {
++	   fail = 1;
++	   break;
++	 }
++    }
++  
++  if (fail)
++    {
++      /* failed, free partial chain */
++      blockdata_free(ret);
++      return NULL;
++    }
++
+   return ret;
+ }
+ 
+@@ -132,7 +154,7 @@
+   /* find size of current final block */
+   for (b = block; oldlen > KEYBLOCK_LEN && b;  b = b->next, oldlen -= KEYBLOCK_LEN);
+ 
+-  /* chain to short for length, something is broken */
++  /* chain too short for length, something is broken */
+   if (oldlen > KEYBLOCK_LEN)
+     {
+       blockdata_free(block);
+@@ -235,6 +257,13 @@
+     }
+ }
+ 
++/* NOTE: this can fail (NULL return) for two possible reasons.
++   1) end of stream. 
++   2) malloc failure when allocating blocks.
++
++   Unless EOF is encountered, len octets will always be read from the stream,
++   even in memory allocation fails.
++*/
+ struct blockdata *blockdata_read(int fd, size_t len)
+ {
+   return blockdata_alloc_real(fd, NULL, len);
+diff -ruN a/src/cache.c b/src/cache.c
+--- a/src/cache.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/cache.c	2026-12-16 13:54:10.000000000 -0700
+@@ -217,29 +217,42 @@
+   config_spare  = p;
+ }
+ 
++static struct nameblock *nameblock_spare = NULL;
++
+ static char *store_name(unsigned int namelen, unsigned int index)
+ {
+   struct nameblock *block;
+   char *ret = NULL;
++  int i;
+ 
+   if (namelen > NAMEBLOCK_CHARS)
+     return NULL;
+-  
+-  for (block = hostblocks; block; block = block->next)
++
++  /* Check the first few blocks for possible space. This allows efficient memory usage
++     without blowing up O(n^2) CPU usage  which the linked list gets long. */
++  for (i = 10, block = hostblocks; i != 0 && block; block = block->next, i--)
+     if (block->index == index && NAMEBLOCK_CHARS - block->last >= namelen)
+-      break;
++    {
++      ret = &block->data[block->last];
++      block->last += namelen;
++      return ret;
++    }
+ 
+-  if (!block && ((block = whine_malloc(sizeof(struct nameblock)))))
++  if (nameblock_spare)
++    {
++      block = nameblock_spare;
++      nameblock_spare = nameblock_spare->next;
++    }
++  else
++    block = whine_malloc(sizeof(struct nameblock));
++
++  if (block)
+     {
+       block->next = hostblocks;
+       block->index = index;
++      block->last = namelen;
+       hostblocks = block;
+-    }
+-  
+-  if (block && NAMEBLOCK_CHARS - block->last >= namelen)
+-    {
+-      ret = &block->data[block->last];
+-      block->last += namelen;
++      ret = &block->data[0];
+     }
+ 
+   return ret;
+@@ -247,11 +260,20 @@
+ 
+ static void free_names(unsigned int index)
+ {
+-  struct nameblock *block;
++  struct nameblock *block, *tmp, **up;
+ 
+-  for (block = hostblocks; block; block = block->next)
+-    if (index == UID_NONE || block->index == index)
+-      block->last = 0;
++  for (up = &hostblocks, block = hostblocks; block; block = tmp)
++    {
++      tmp = block->next;
++      if (index == UID_NONE || block->index == index)
++	{
++	  *up = tmp;
++	  block->next = nameblock_spare;
++	  nameblock_spare = block;
++	}
++      else
++	up = &block->next;
++    }
+ }
+ 
+ /* In most cases, we create the hash table once here by calling this with (hash_table == NULL)
+@@ -850,6 +872,7 @@
+   if (daemon->pipe_to_parent != -1)
+     {
+       unsigned char op = PIPE_OP_INSERT;
++      pipe_hold_alarm(1);
+       read_write(daemon->pipe_to_parent, &op, sizeof(op), RW_WRITE);
+     }
+ 
+@@ -913,6 +936,7 @@
+     {
+       ssize_t m = -1;
+       read_write(daemon->pipe_to_parent, (unsigned char *)&m, sizeof(m), RW_WRITE);
++      pipe_hold_alarm(0);
+     }
+ }
+ 
+@@ -1017,9 +1041,18 @@
+ 		unsigned short class = C_IN;
+ 		struct blockdata *block = NULL;
+ 
+-		if ((flags & F_RR) && !(flags & F_NEG) && (flags & F_KEYTAG)
+-		    && !(block = addr.rrblock.rrdata = blockdata_read(fd, addr.rrblock.datalen)))
+-		  continue;
++		/* Note that blockdata_read() can return NULL either
++		   because the stream ended, OR memory allocation failed.
++		   We continue here rather than returning 0 to finish draining 
++		   the pipe in the second case. If the stream ended, the read
++		   of the next length at the top of the loop will fail
++		   and we'll return 0 there. */
++		if (flags & F_RR)
++		  {
++		    if (!(flags & F_NEG) && (flags & F_KEYTAG) &&
++			!(block = addr.rrblock.rrdata = blockdata_read(fd, addr.rrblock.datalen)))
++		      continue;
++		  }
+ #ifdef HAVE_DNSSEC
+ 		else if (flags & F_DNSKEY)
+ 		  {
+@@ -2240,11 +2273,9 @@
+ 	break;
+       }
+ 
++  len += 2; /* braces or angle brackets */
+   if (desc)
+-    {
+-       len += 2; /* braces */
+-       len += strlen(desc);
+-    }
++    len += strlen(desc);
+   len++; /* terminator */
+ 
+   if (!expand_buf(&buff, len))
+@@ -2309,7 +2340,7 @@
+     }
+ }
+ 
+-static int error_occured(unsigned int flags) {
++static int error_occurred(unsigned int flags) {
+   if (flags & F_RCODE)
+     return 1;
+   else if (flags & F_NEG)
+@@ -2330,10 +2361,10 @@
+   if (!option_bool(OPT_LOG))
+     return;
+ 
+-  if(option_bool(OPT_LOG_ONLY_FAILED) && !error_occured(flags))
++  if(option_bool(OPT_LOG_ONLY_FAILED) && !error_occurred(flags))
+     return;
+ 
+-  /* F_NOERR is reused here to indicate logs arrising from auth queries */ 
++  /* F_NOERR is reused here to indicate logs arising from auth queries */ 
+   if (!(flags & F_NOERR) && option_bool(OPT_AUTH_LOG))
+     return;
+ 
+diff -ruN a/src/config.h b/src/config.h
+--- a/src/config.h	2026-06-04 05:47:22.000000000 -0600
++++ b/src/config.h	2026-12-16 13:54:10.000000000 -0700
+@@ -146,6 +146,11 @@
+    use the Linux and FreeBSD >= 15 inotify facility
+    to efficiently re-read configuration files.
+ 
++HAVE_LANDLOCK
++   include the --sandbox option, which uses Linux Landlock to limit
++   the files the running daemon can access. Enabled by default on Linux,
++   it does nothing unless --sandbox is given.
++
+ NO_ID
+    Don't report *.bind CHAOS info to clients, forward such requests upstream instead.
+ NO_TFTP
+@@ -157,6 +162,7 @@
+ NO_DUMPFILE
+ NO_LOOP
+ NO_INOTIFY
++NO_LANDLOCK
+ NO_IPSET
+    these are available to explicitly disable compile time options which would 
+    otherwise be enabled automatically or which are enabled  by default 
+@@ -388,6 +394,10 @@
+ #  endif
+ #endif
+ 
++#if !defined(HAVE_LINUX_NETWORK) || defined(NO_LANDLOCK)
++#  undef HAVE_LANDLOCK
++#endif
++
+ /* This never compiles code, it's only used by the makefile to fingerprint builds. */
+ #ifdef DNSMASQ_COMPILE_FLAGS
+ static char *compile_flags = DNSMASQ_COMPILE_FLAGS;
+@@ -480,6 +490,10 @@
+ "no-"
+ #endif
+ "inotify "
++#ifndef HAVE_LANDLOCK
++"no-"
++#endif
++"Landlock "
+ #ifndef HAVE_DUMPFILE
+ "no-"
+ #endif
+diff -ruN a/src/dhcp6.c b/src/dhcp6.c
+--- a/src/dhcp6.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/dhcp6.c	2026-12-16 13:54:10.000000000 -0700
+@@ -720,7 +720,7 @@
+     return 1;
+   
+   for (tmp = daemon->dhcp_except; tmp; tmp = tmp->next)
+-    if (tmp->name && wildcard_match(tmp->name, ifrn_name))
++    if (tmp->name && (tmp->flags & INAME_6) && wildcard_match(tmp->name, ifrn_name))
+       return 1;
+ 
+   for (template = daemon->dhcp6; template; template = template->next)
+diff -ruN a/src/dhcp-common.c b/src/dhcp-common.c
+--- a/src/dhcp-common.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/dhcp-common.c	2026-12-16 13:54:10.000000000 -0700
+@@ -734,7 +734,7 @@
+   { "status", 13, OT_INTERNAL },
+   { "rapid-commit", 14, OT_INTERNAL },
+   { "user-class", 15, OT_INTERNAL | OT_CSTRING },
+-  { "vendor-class", 16, OT_INTERNAL | OT_CSTRING },
++  { "vendor-class", 16, OT_DHCP6_VENDOR },
+   { "vendor-opts", 17, OT_INTERNAL },
+   { "sip-server-domain", 21,  OT_RFC1035_NAME },
+   { "sip-server", 22, OT_ADDR_LIST },
+@@ -909,6 +909,37 @@
+ 		      buf[j++] = ',';
+ 		  }
+ 	      }
++	    else if ((ot[o].size & OT_DHCP6_VENDOR))
++	      {
++		unsigned int enterprise;
++		unsigned char *p = &val[0];
++
++		if (opt_len >= 4)
++		  {
++		    GETLONG(enterprise, p);
++		    snprintf(buf, buf_len, "%u", enterprise);
++		    j = strlen(buf);
++		    i = 4;
++		    while (i + 2 <= opt_len)
++		      {
++			int k, len;
++			p = &val[i];
++			GETSHORT(len, p);
++			if (i + 2 + len > opt_len)
++			  break;
++			if (j < buf_len - 1)
++			  buf[j++] = ',';
++			for (k = 0; k < len && j < buf_len - 1; k++)
++			  {
++			    char c = *p++;
++			    if (isprint((unsigned char)c))
++			      buf[j++] = c;
++			  }
++			buf[j] = 0;
++			i += len + 2;
++		      }
++		  }
++	      }
+ #endif
+ 	    else if ((ot[o].size & (OT_DEC | OT_TIME)) && opt_len != 0)
+ 	      {
+diff -ruN a/src/dnsmasq.c b/src/dnsmasq.c
+--- a/src/dnsmasq.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/dnsmasq.c	2026-12-16 13:54:10.000000000 -0700
+@@ -140,6 +140,9 @@
+       /* one char flag per possible RR in answer section (may get extended). */
+       daemon->rr_status_sz = 64;
+       daemon->rr_status = safe_malloc(sizeof(*daemon->rr_status) * daemon->rr_status_sz);
++      /* Increase TCP process slots by half, and reserve the extra for validation-to-tcp use only. */
++      daemon->dnssec_tcp_slot_reserved = daemon->max_procs/2;
++      daemon->max_procs += daemon->dnssec_tcp_slot_reserved;
+     }
+ #endif
+   
+@@ -249,6 +252,11 @@
+   if (option_bool(OPT_UBUS))
+     die(_("Ubus not available: set HAVE_UBUS in src/config.h"), NULL, EC_BADCONF);
+ #endif
++
++#ifndef HAVE_LANDLOCK
++  if (option_bool(OPT_SANDBOX))
++    die(_("sandbox not available: set HAVE_LANDLOCK in src/config.h"), NULL, EC_BADCONF);
++#endif
+   
+   /* Handle only one of min_port/max_port being set. */
+   if (daemon->min_port != 0 && daemon->max_port == 0)
+@@ -427,7 +435,8 @@
+ 
+       daemon->tcp_pids = safe_malloc(daemon->max_procs*sizeof(pid_t));
+       daemon->tcp_pipes = safe_malloc(daemon->max_procs*sizeof(int));
+-
++      daemon->tcp_type = safe_malloc(daemon->max_procs);
++      
+       for (i = 0; i < daemon->max_procs; i++)
+ 	daemon->tcp_pipes[i] = -1;
+     }
+@@ -1088,6 +1097,16 @@
+     }
+ #endif
+ 
++#ifdef HAVE_LANDLOCK
++  /* Last thing before releasing the original process: everything which
++     needs to be opened at start-up has been, and the helper has forked. */
++  if (option_bool(OPT_SANDBOX) && landlock_sandbox() == -1)
++    {
++      send_event(err_pipe[1], EVENT_SANDBOX_ERR, errno, NULL);
++      _exit(0);
++    }
++#endif
++
+   /* finished start-up - release original process */
+   if (err_pipe[1] != -1)
+     close(err_pipe[1]);
+@@ -1364,7 +1383,7 @@
+ 	  else
+ 	    {
+ 	      /* udp_to_tcp transfer.
+-		 If daemon->header_to_tcp is NULL the waiting is over and
++		 If daemon->header_to_tcp is NULL we're in debug mode and
+ 		 we can let things take their course, otherwise, send a failure
+ 		 return down the pipe to unblock the UDP transaction and kill
+ 		 the process. */
+@@ -1433,6 +1452,17 @@
+     }
+ }
+ 
++
++/* Don't let the alarm handler interleave messages on the parent pipe. */
++void pipe_hold_alarm(int hold)
++{
++  sigset_t set;
++
++  sigemptyset(&set);
++  sigaddset(&set, SIGALRM);
++  sigprocmask(hold ? SIG_BLOCK : SIG_UNBLOCK, &set, NULL);
++}
++
+ void queue_event(int event)
+ {
+   send_event(pipewrite, event, 0, NULL);
+@@ -1558,6 +1588,9 @@
+       /* fall through */
+     case EVENT_IFILE_ERR:
+       die(_("failed to create inotify for %s: %s"), msg, EC_MISC);
++
++    case EVENT_SANDBOX_ERR:
++      die(_("failed to enable sandbox: %s"), NULL, EC_MISC);
+     }
+ }	
+       
+@@ -1652,7 +1685,11 @@
+ 		  
+ 		  /* tcp_pipes == -1 && tcp_pids == 0 required to free slot */
+ 		  if (daemon->tcp_pipes[i] == -1)
+-		    daemon->metrics[METRIC_TCP_CONNECTIONS]--;
++		    {
++		      if (daemon->tcp_type[i])
++			 daemon->dnssec_tcp_slot_reserved++;
++		      daemon->metrics[METRIC_TCP_CONNECTIONS]--;
++		    }
+ 		}
+ 	break;
+ 	
+@@ -1888,7 +1925,7 @@
+   struct serverfd *serverfdp;
+   struct listener *listener;
+   struct randfd_list *rfl;
+-  int i;
++  int i, j;
+   
+   for (serverfdp = daemon->sfds; serverfdp; serverfdp = serverfdp->next)
+     poll_listen(serverfdp->fd, POLLIN);
+@@ -1902,8 +1939,8 @@
+     poll_listen(rfl->rfd->fd, POLLIN);
+   
+   /* check to see if we have free tcp process slots. */
+-  for (i = daemon->max_procs - 1; i >= 0; i--)
+-    if (daemon->tcp_pids[i] == 0 && daemon->tcp_pipes[i] == -1)
++  for (j = 0, i = daemon->max_procs - 1; i >= 0; i--)
++    if (daemon->tcp_pids[i] == 0 && daemon->tcp_pipes[i] == -1 && ++j > daemon->dnssec_tcp_slot_reserved)
+       break;
+ 
+   for (listener = daemon->listeners; listener; listener = listener->next)
+@@ -1930,12 +1967,12 @@
+   struct serverfd *serverfdp;
+   struct listener *listener;
+   struct randfd_list *rfl;
+-  int i;
++  int i, j;
+   
+   /* Note that handling events here can create or destroy fds and
+      render the result of the last poll() call invalid. Once
+      we find an fd that needs service, do it, then return to go around the
+-     poll() loop again. This avoid really, really, wierd bugs. */
++     poll() loop again. This avoid really, really, weird bugs. */
+ 
+   if (!option_bool(OPT_DEBUG))
+     for (i = 0; i < daemon->max_procs; i++)
+@@ -1955,7 +1992,11 @@
+ 	      daemon->tcp_pipes[i] = -1;	
+ 	      /* tcp_pipes == -1 && tcp_pids == 0 required to free slot */
+ 	      if (daemon->tcp_pids[i] == 0)
+-		daemon->metrics[METRIC_TCP_CONNECTIONS]--;
++		{
++		  daemon->metrics[METRIC_TCP_CONNECTIONS]--;
++		  if (daemon->tcp_type[i])
++		    daemon->dnssec_tcp_slot_reserved++;
++		}
+ 	    }
+ 	  return;
+ 	}
+@@ -1969,7 +2010,7 @@
+   
+   for (i = 0; i < daemon->numrrand; i++)
+     if (daemon->randomsocks[i].refcount != 0 && 
+-	poll_check(daemon->randomsocks[i].fd, POLLIN))
++	poll_check(daemon->randomsocks[i].fd, POLLIN | POLLERR))
+       {
+ 	reply_query(daemon->randomsocks[i].fd, now);
+ 	return;
+@@ -1977,7 +2018,7 @@
+   
+   /* Check overflow random sockets too. */
+   for (rfl = daemon->rfl_poll; rfl; rfl = rfl->next)
+-    if (poll_check(rfl->rfd->fd, POLLIN))
++    if (poll_check(rfl->rfd->fd, POLLIN | POLLERR))
+       {
+ 	reply_query(rfl->rfd->fd, now);
+ 	return;
+@@ -1995,8 +2036,8 @@
+      at least one a poll() time, that we still do.
+      There may be more waiting connections after
+      poll() returns then free process slots. */
+-  for (i = daemon->max_procs - 1; i >= 0; i--)
+-    if (daemon->tcp_pids[i] == 0 && daemon->tcp_pipes[i] == -1)
++  for (j = 0,i = daemon->max_procs - 1; i >= 0; i--)
++    if (daemon->tcp_pids[i] == 0 && daemon->tcp_pipes[i] == -1 && ++j > daemon->dnssec_tcp_slot_reserved)
+       break;
+ 
+   if (i >= 0)
+@@ -2015,20 +2056,32 @@
+   pid_t p;
+   union mysockaddr tcp_addr;
+   socklen_t tcp_len = sizeof(union mysockaddr);
+-  struct server *s; 
++  struct server *s;
++  struct listener *l;
+   int flags, auth_dns = 0;
+   struct in_addr netmask;
+   int pipefd[2];
+   struct iovec tcpbuff;
+-#ifdef HAVE_LINUX_NETWORK
+   unsigned char a = 0;
+-#endif
+   netmask.s_addr = 0;
+   
+   while ((confd = accept(listener->tcpfd, NULL, NULL)) == -1 && errno == EINTR);
+   
+   if (confd == -1)
+-    return;
++    {
++      /* Transient errors: just return and retry on next poll cycle. */
++      if (errno == EAGAIN || errno == ECONNABORTED ||
++          errno == EMFILE || errno == ENFILE ||
++          errno == ENOMEM || errno == ENOBUFS)
++        return;
++
++      /* Fatal error (EINVAL, EBADF, etc): socket is permanently broken.
++         Close it so poll() no longer selects it.  In --bind-dynamic mode
++         the listener will be rebuilt on the next address change event. */
++      close(listener->tcpfd);
++      listener->tcpfd = -1;
++      return;
++    }
+   
+   if (getsockname(confd, (struct sockaddr *)&tcp_addr, &tcp_len) == -1)
+     {
+@@ -2138,27 +2191,22 @@
+ 	  /* fork() done: parent side */
+ 	  close(pipefd[1]); /* parent needs read pipe end. */
+       
+-#ifdef HAVE_LINUX_NETWORK
+-	  /* The child process inherits the netlink socket, 
+-	     which it never uses, but when the parent (us) 
+-	     uses it in the future, the answer may go to the 
+-	     child, resulting in the parent blocking
+-	     forever awaiting the result. To avoid this
+-	     the child closes the netlink socket, but there's
+-	     a nasty race, since the parent may use netlink
+-	     before the child has done the close.
++	  /* The child process inherits various sockets,
++	     whose existence can mess up the function of
++	     the parent. See below for details of which
++	     sockets, and why they cause problems. The
++	     child closes the sockets during startup,
++	     but there's a nasty race, since the parent
++	     may use them before the child has done the close.
+ 	     
+-	     To avoid this, the parent blocks here until a 
++	     To avoid the race, the parent blocks here until a 
+ 	     single byte comes back up the pipe, which
+-	     is sent by the child after it has closed the
+-	     netlink socket. */
+-
++	     is sent when the child has finished the close. */
+ 	  read_write(pipefd[0], &a, 1, RW_READ);
+-#endif
+ 	  
+-
+ 	  daemon->tcp_pids[slot] = p;
+ 	  daemon->tcp_pipes[slot] = pipefd[0];
++	  daemon->tcp_type[slot] = 0;
+ 	  daemon->metrics[METRIC_TCP_CONNECTIONS]++;
+ 	  if (daemon->metrics[METRIC_TCP_CONNECTIONS] > daemon->max_procs_used)
+ 	    daemon->max_procs_used = daemon->metrics[METRIC_TCP_CONNECTIONS];
+@@ -2176,18 +2224,43 @@
+ 	  return;
+ 	}
+       
+-      /* Arrange for SIGALRM after CHILD_LIFETIME seconds to
+-	 terminate the process. */
+ #ifdef HAVE_LINUX_NETWORK
+-      /* See comment above re: netlink socket. */
++      /* The child process inherits the netlink socket, 
++	 which it never uses, but when the parent
++	 uses it in the future, the answer may go to the 
++	 child, resulting in the parent blocking
++	 forever awaiting the result. To avoid this
++	 close the netlink socket in the child. */
+       close(daemon->netlinkfd);
++#elif defined(HAVE_BSD_NETWORK)
++      close(daemon->routefd);
++#endif
++
++      /* Close inherited listening sockets in the child process.
++         These are not needed here and holding them prevents the
++         parent from re-binding if an interface is removed and
++         re-added (the child's copy causes EADDRINUSE). */
++      for (l = daemon->listeners; l; l = l->next)
++        {
++          if (l->fd != -1)
++	    close(l->fd);
++          if (l->tcpfd != -1)
++	    close(l->tcpfd);
++	  if (l->tftpfd != -1)
++	    close(l->tftpfd);
++        }
++
++      /* unblock parent now we're not holding sockets we shouldn't. */
+       read_write(pipefd[1], &a, 1, RW_WRITE);
+-#endif		  
++		  
++      /* Arrange for SIGALRM after CHILD_LIFETIME seconds to
++	 terminate the process. */
+       alarm(CHILD_LIFETIME);
+       close(pipefd[0]); /* close read end in child. */
+       daemon->pipe_to_parent = pipefd[1];
+-    }
+ 
++    }
++  
+   /* The connected socket inherits non-blocking
+      attribute from the listening socket. 
+      Reset that here. */
+@@ -2208,7 +2281,9 @@
+   if (!option_bool(OPT_DEBUG))
+     {
+ #ifdef HAVE_DNSSEC
++       pipe_hold_alarm(1);
+        cache_update_hwm(); /* Sneak out possibly updated crypto HWM values. */
++       pipe_hold_alarm(0);
+ #endif
+ 
+       close(daemon->pipe_to_parent);
+@@ -2232,14 +2307,13 @@
+ 		ssize_t *plen, char *name, int class, struct server *server, int *keycount, int *validatecount)
+ {
+   struct server *s;
++  struct listener *l;
+ 
+   if (!option_bool(OPT_DEBUG))
+     {
+       pid_t p;
+       int i, pipefd[2];
+-#ifdef HAVE_LINUX_NETWORK
+       unsigned char a = 0;
+-#endif
+       
+       /* check to see if we have a free tcp process slot. */
+       for (i = daemon->max_procs - 1; i >= 0; i--)
+@@ -2260,26 +2334,24 @@
+ 	      return STAT_ABANDONED;
+ 	    }
+ 
+-#ifdef HAVE_LINUX_NETWORK
+-	  /* The child process inherits the netlink socket, 
+-	     which it never uses, but when the parent (us) 
+-	     uses it in the future, the answer may go to the 
+-	     child, resulting in the parent blocking
+-	     forever awaiting the result. To avoid this
+-	     the child closes the netlink socket, but there's
+-	     a nasty race, since the parent may use netlink
+-	     before the child has done the close.
++	  /* The child process inherits various sockets,
++	     whose existence can mess up the function of
++	     the parent. See below for details of which
++	     sockets, and why they cause problems. The
++	     child closes the sockets during startup,
++	     but there's a nasty race, since the parent
++	     may use them before the child has done the close.
+ 	     
+-	     To avoid this, the parent blocks here until a 
++	     To avoid the race, the parent blocks here until a 
+ 	     single byte comes back up the pipe, which
+-	     is sent by the child after it has closed the
+-	     netlink socket. */
++	     is sent when the child has finished the close. */
+ 	  read_write(pipefd[0], &a, 1, RW_READ);
+-#endif
+ 	  
+ 	  /* i holds index of free slot */
+ 	  daemon->tcp_pids[i] = p;
+ 	  daemon->tcp_pipes[i] = pipefd[0];
++	  daemon->tcp_type[i] = 1;
++	  daemon->dnssec_tcp_slot_reserved--;
+ 	  daemon->metrics[METRIC_TCP_CONNECTIONS]++;
+ 	  if (daemon->metrics[METRIC_TCP_CONNECTIONS] > daemon->max_procs_used)
+ 	    daemon->max_procs_used = daemon->metrics[METRIC_TCP_CONNECTIONS];
+@@ -2294,10 +2366,34 @@
+ 	{
+ 	  /* child starts here. */
+ #ifdef HAVE_LINUX_NETWORK
+-	  /* See comment above re: netlink socket. */
++	  /* The child process inherits the netlink socket, 
++	     which it never uses, but when the parent
++	     uses it in the future, the answer may go to the 
++	     child, resulting in the parent blocking
++	     forever awaiting the result. To avoid this
++	     close the netlink socket in the child. */
+ 	  close(daemon->netlinkfd);
++#elif defined(HAVE_BSD_NETWORK)
++	  close(daemon->routefd);
++#endif
++	  
++	  /* Close inherited listening sockets in the child process.
++	     These are not needed here and holding them prevents the
++	     parent from re-binding if an interface is removed and
++	     re-added (the child's copy causes EADDRINUSE). */
++	  for (l = daemon->listeners; l; l = l->next)
++	    {
++	      if (l->fd != -1)
++		close(l->fd);
++	      if (l->tcpfd != -1)
++		close(l->tcpfd);
++	      if (l->tftpfd != -1)
++		close(l->tftpfd);
++	    }
++	  
++	  /* unblock parent now we're not holding sockets we shouldn't. */
+ 	  read_write(pipefd[1], &a, 1, RW_WRITE);
+-#endif		  
++	
+ 	  alarm(CHILD_LIFETIME);
+ 	  close(pipefd[0]); /* close read end in child. */
+ 	  daemon->pipe_to_parent = pipefd[1];
+@@ -2322,6 +2418,8 @@
+      {
+        unsigned char op = PIPE_OP_RESULT;
+ 
++       pipe_hold_alarm(1); /* Released below, once the pipe is closed. */
++
+        /* tell our parent we're done, and what the result was then exit. */
+        read_write(daemon->pipe_to_parent, &op, sizeof(op), RW_WRITE);
+        read_write(daemon->pipe_to_parent, (unsigned char *)&status, sizeof(status), RW_WRITE);
+@@ -2337,7 +2435,11 @@
+        cache_update_hwm(); /* Sneak out possibly updated crypto HWM values. */
+               
+        close(daemon->pipe_to_parent);
+-       
++       /* Nothing more goes up the pipe. Let the alarm in again, so a log
++	  socket that never drains can't hold us in flush_log() for ever.
++	  With forward_to_tcp clear, the handler just exits. */
++       daemon->forward_to_tcp = NULL;
++       pipe_hold_alarm(0);
+        flush_log();
+        _exit(0);
+      }
+diff -ruN a/src/dnsmasq.h b/src/dnsmasq.h
+--- a/src/dnsmasq.h	2026-06-04 05:47:22.000000000 -0600
++++ b/src/dnsmasq.h	2026-12-16 13:54:10.000000000 -0700
+@@ -206,6 +206,7 @@
+ #define EVENT_TMSL_ERR   29
+ #define EVENT_RESOLV_ERR 30
+ #define EVENT_IFILE_ERR  31
++#define EVENT_SANDBOX_ERR 32
+ 
+ /* Exit codes. */
+ #define EC_GOOD        0
+@@ -296,7 +297,8 @@
+ #define OPT_LEASEQUERY     77
+ #define OPT_LOG_ONLY_FAILED  78
+ #define OPT_LOG_MALLOC     79
+-#define OPT_LAST           80
++#define OPT_SANDBOX        80
++#define OPT_LAST           81
+ 
+ #define OPTION_BITS (sizeof(unsigned int)*8)
+ #define OPTION_SIZE ( (OPT_LAST/OPTION_BITS)+((OPT_LAST%OPTION_BITS)!=0) )
+@@ -723,7 +725,7 @@
+ #endif
+ };
+ 
+-/* adn-hosts parms from command-line (also dhcp-hostsfile and dhcp-optsfile and dhcp-hostsdir*/
++/* addn-hosts parms from command-line (also dhcp-hostsfile and dhcp-optsfile and dhcp-hostsdir*/
+ #define AH_DIR      1
+ #define AH_INACTIVE 2
+ #define AH_WD_DONE  4
+@@ -785,6 +787,7 @@
+ #define DNSSEC_FAIL_BADPACKET   0x0400 /* bad packet */
+ #define DNSSEC_FAIL_WORK        0x0800 /* too much crypto */
+ #define DNSSEC_FAIL_UPSTREAM    0x1000 /* SERVFAIL from UPSTREAM */
++#define DNSSEC_NSEC3_CEOPTOUT   0x2000 /* Not actually an error, closest encloser has opt-out set RFC 5155 para 9.2 */ 
+ 
+ #define STAT_ISEQUAL(a, b)  (((a) & 0xffff0000) == (b))
+ 
+@@ -834,6 +837,7 @@
+ #define OT_CSTRING      0x0800
+ #define OT_DEC          0x0400 
+ #define OT_TIME         0x0200
++#define OT_DHCP6_VENDOR 0x0100
+ 
+ /* actions in the daemon->helper RPC */
+ #define ACTION_DEL           1
+@@ -1170,7 +1174,7 @@
+ };
+ 
+ extern struct daemon {
+-  /* datastuctures representing the command-line and 
++  /* datastructures representing the command-line and 
+      config file arguments. All set (including defaults)
+      in option.c */
+ 
+@@ -1295,6 +1299,7 @@
+   int    fd_save;          /*      "        "        */
+   pid_t *tcp_pids;
+   int *tcp_pipes;
++  char *tcp_type;
+   int pipe_to_parent;
+   int numrrand;
+   struct randfd *randomsocks;
+@@ -1354,7 +1359,7 @@
+   /* file for packet dumps. */
+   int dumpfd;
+ #endif
+-  int max_procs;
++  int max_procs, dnssec_tcp_slot_reserved;
+   uint max_procs_used;
+ } *daemon;
+ 
+@@ -1382,6 +1387,7 @@
+ void cache_start_insert(void);
+ unsigned int cache_remove_uid(const unsigned int uid);
+ int cache_recv_insert(time_t now, int fd);
++void pipe_hold_alarm(int hold);
+ #ifdef HAVE_DNSSEC
+ void cache_update_hwm(void);
+ #endif
+@@ -1590,6 +1596,8 @@
+ 	       union mysockaddr *to, union all_addr *source,
+ 	       unsigned int iface);
+ void resend_query(void);
++ssize_t server_send(struct server *server, int fd,
++		    const void *header, size_t plen);
+ int allocate_rfd(struct randfd_list **fdlp, struct server *serv);
+ void free_rfds(struct randfd_list **fdlp);
+ int fast_retry(time_t now);
+@@ -1920,6 +1928,11 @@
+ void set_dynamic_inotify(int flag, int total_size, struct crec **rhash, int revhashsz);
+ #endif
+ 
++/* landlock.c */
++#ifdef HAVE_LANDLOCK
++int landlock_sandbox(void);
++#endif
++
+ /* poll.c */
+ void poll_reset(void);
+ int poll_check(int fd, short event);
+diff -ruN a/src/dnssec.c b/src/dnssec.c
+--- a/src/dnssec.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/dnssec.c	2026-12-16 13:54:10.000000000 -0700
+@@ -486,7 +486,6 @@
+       int i, wire_len, sig_len;
+       const struct nettle_hash *hash;
+       void *ctx;
+-      char *name_start;
+       u32 nsigttl, ttl, orig_ttl;
+ 
+       failflags &= ~DNSSEC_FAIL_NOSIG;
+@@ -576,13 +575,13 @@
+ 	  if (!extract_name(header, plen, &p, name, EXTR_NAME_EXTRACT, 10)) 
+ 	    return STAT_BOGUS;
+ 
+-	  name_start = name;
+-	  
+ 	  /* if more labels than in RRsig name, hash *.<no labels in rrsig labels field>  4035 5.3.2 */
+ 	  /* If the name is already the wildcard, we're not going to change it. */
+ 	  if (labels < name_labels &&
+-	      !(name_labels - labels == 1 && name_start[0] == '*' && name_start[1] == '.'))
++	      !(name_labels - labels == 1 && name[0] == '*' && name[1] == '.'))
+ 	    {
++	      char *name_start = name;
++
+ 	      for (j = name_labels - labels; j != 0; j--)
+ 		{
+ 		  while (*name_start != '.' && *name_start != 0)
+@@ -595,11 +594,13 @@
+ 		*wildcard_offset_out = name_start - name + 1;
+ 	      
+ 	      name_start--;
+-	      *name_start = '*';	      
++	      *name_start = '*';
++	      /* move our name to the start of the buffer to avoid pathalogical cases over-running the end in to_wire(). */
++	      memmove(name, name_start, strlen(name_start) + 1);	      
+ 	    }
+-	  
+-	  wire_len = to_wire(name_start);
+-	  hash->update(ctx, (unsigned int)wire_len, (unsigned char *)name_start);
++
++	  wire_len = to_wire(name);
++	  hash->update(ctx, (unsigned int)wire_len, (unsigned char *)name);
+ 	  hash->update(ctx, 4, p); /* class and type */
+ 	  hash->update(ctx, 4, (unsigned char *)&nsigttl);
+ 
+@@ -1022,6 +1023,13 @@
+ 
+   if (!servfail)
+     {
++      /* If the answer carries no proof of non-existence, we fall back to asking if the
++	 zone is unsigned, but that question is answered by the very DS record we're
++	 chasing here, so we'd loop getting nowhere. Treat the zone as unsigned and let
++	 the checks below decide if that's acceptable. */
++      if (STAT_ISEQUAL(rc, STAT_NEED_DS) && hostname_isequal(name, keyname))
++	rc = STAT_INSECURE;
++
+       if (STAT_ISEQUAL(rc, STAT_INSECURE))
+ 	{
+ 	  /* A INSECURE DS answer is OK if it's negative and there's a CNAME answer to the DS answer which is
+@@ -1261,6 +1269,45 @@
+   return 0;
+ }
+   
++static int nsec_bitmap_has(unsigned char *p, int rdlen, int type)
++{
++  while (rdlen >= 2 && rdlen >= p[1] + 2)
++    {
++      if (check_type_bitmap(p, type))
++	return 1;
++      rdlen -= p[1] + 2;
++      p += p[1] + 2;
++    }
++
++  return 0;
++}
++
++static int nsec_is_cut(unsigned char *p, int rdlen)
++{
++  return nsec_bitmap_has(p, rdlen, T_DNAME) ||
++    (nsec_bitmap_has(p, rdlen, T_NS) && !nsec_bitmap_has(p, rdlen, T_SOA));
++}
++
++static int nsec_is_ancestor_cut(unsigned char *p, int rdlen, char *owner, char *name)
++{
++  return hostname_issubdomain(owner, name) == 1 && nsec_is_cut(p, rdlen);
++}
++
++static int nsec3_is_cut(unsigned char *p)
++{
++  unsigned char *psave;
++  int rdlen;
++
++  p += 8;
++  GETSHORT(rdlen, p);
++  psave = p;
++  p += 4;
++  p += *p + 1;
++  p += *p + 1;
++
++  return nsec_is_cut(p, rdlen - (p - psave));
++}
++
+ /* returns 0 on success, or DNSSEC_FAIL_* value on failure. */
+ static int prove_non_existence_nsec(struct dns_header *header, size_t plen, unsigned char **nsecs, unsigned char **labels, int nsec_count,
+ 				    char *workspace1_in, char *workspace2, char *name, int type, int *nons)
+@@ -1284,7 +1331,9 @@
+       GETSHORT(rdlen, p);
+       psave = p;
+ 
+-      if (!extract_name(header, plen, &p, workspace2, EXTR_NAME_EXTRACT, 0))
++      /* If the name is longer that rdlen, then our bitmap code gets
++	 very confused. Doing that deliberately can bypass type bitmap checks. */
++      if (!extract_name(header, plen, &p, workspace2, EXTR_NAME_EXTRACT, 0) || (p - psave > rdlen))
+ 	return DNSSEC_FAIL_BADPACKET;
+ 
+       /* If NSEC comes from wildcard expansion, use original wildcard
+@@ -1327,6 +1376,9 @@
+ 	      /* If we can prove that there's no NS record, return that information. */
+ 	      if (nons && check_type_bitmap(p, T_NS))
+ 		*nons = 0;
++
++	      if (type != T_DS && check_type_bitmap(p, T_NS) && !check_type_bitmap(p, T_SOA))
++		return DNSSEC_FAIL_NONSEC;
+ 	      
+ 	      /* NSEC with the same name as the RR we're testing, check
+ 		 that the type in question doesn't appear in the type map */
+@@ -1358,13 +1410,15 @@
+ 	{
+ 	  /* Normal case, name falls between NSEC name and next domain name,
+ 	     wrap around case, name falls between NSEC name (rc == -1) and end */
+-	  if (hostname_cmp(workspace2, name) >= 0 || hostname_cmp(workspace1, workspace2) >= 0)
++	  if ((hostname_cmp(workspace2, name) >= 0 || hostname_cmp(workspace1, workspace2) >= 0) &&
++	      !nsec_is_ancestor_cut(p, rdlen, workspace1, name))
+ 	    return 0;
+ 	}
+       else 
+ 	{
+ 	  /* wrap around case, name falls between start and next domain name */
+-	  if (hostname_cmp(workspace1, workspace2) >= 0 && hostname_cmp(workspace2, name) >=0 )
++	  if (hostname_cmp(workspace1, workspace2) >= 0 && hostname_cmp(workspace2, name) >=0 &&
++	      !nsec_is_ancestor_cut(p, rdlen, workspace1, name))
+ 	    return 0;
+ 	}
+     }
+@@ -1437,13 +1491,14 @@
+   return p - out;
+ }
+ 
+-/* return 1 if we can prove record _doesn't_ exist */
++/* return non-zero if we can prove record _doesn't_ exist, 1 for matching NSEC, 2 for falls in a gap. */
+ static int check_nsec3_coverage(struct dns_header *header, size_t plen, int digest_len, unsigned char *digest, int type,
+-				char *workspace1, char *workspace2, unsigned char **nsecs, int nsec_count, int *nons, int name_labels)
++				char *workspace1, char *workspace2, unsigned char **nsecs, int nsec_count, int *nons,
++				int name_labels, int *has_optout)
+ {
+   int i, hash_len, salt_len, base32_len, rdlen, flags;
+   unsigned char *p, *psave;
+-
++ 
+   for (i = 0; i < nsec_count; i++)
+     if ((p = nsecs[i]))
+       {
+@@ -1468,6 +1523,9 @@
+ 	  {
+ 	    int rc = memcmp(workspace2, digest, digest_len);
+ 
++	    if (has_optout)
++	      *has_optout = flags & 0x01;
++	    
+ 	    if (rc == 0)
+ 	      {
+ 		/* We found an NSEC3 whose hashed name exactly matches the query, so
+@@ -1486,6 +1544,9 @@
+ 		    if (nons && check_type_bitmap(p, T_NS))
+ 		      *nons = 0;
+ 
++		    if (type != T_DS && check_type_bitmap(p, T_NS) && !check_type_bitmap(p, T_SOA))
++		      return 0;
++
+ 		    /* Does the NSEC3 say our type exists? */
+ 		    if (check_type_bitmap(p, type))
+ 		      return 0;
+@@ -1516,7 +1577,7 @@
+ 		    if ((flags & 0x01) && nons) /* opt out */
+ 		      *nons = 0;
+ 
+-		    return 1;
++		    return 2;
+ 		  }
+ 	      }
+ 	    else 
+@@ -1527,7 +1588,7 @@
+ 		    if ((flags & 0x01) && nons) /* opt out */
+ 		      *nons = 0;
+ 
+-		    return 1;
++		    return 2;
+ 		  }
+ 	      }
+ 	  }
+@@ -1538,15 +1599,20 @@
+ 
+ /* returns 0 on success, or DNSSEC_FAIL_* value on failure. */
+ static int prove_non_existence_nsec3(struct dns_header *header, size_t plen, unsigned char **nsecs, int nsec_count, char *workspace1,
+-				     char *workspace2, char *name, int type, int wild_offset, int *nons, int *validate_counter)
++				     char *workspace2, char *name, int type, int wild_offset, int *nonsp, int *validate_counter)
+ {
+   unsigned char *salt, *p, *digest;
+   int digest_len, i, iterations, salt_len, base32_len, algo = 0;
+   struct nettle_hash const *hash = NULL;
+   char *closest_encloser, *next_closest, *wildcard;
++  int local_nons, *nons;
++  int next_closest_has_optout = 0;
+   
+-  if (nons)
+-    *nons = 1;
++  /* If our caller doesn't provide a return, we still need this variable. */
++  if (!(nons = nonsp))
++    nons = &local_nons;
++  
++  *nons = 1;
+   
+   /* Look though the NSEC3 records to find the first one with 
+      an algorithm we support.
+@@ -1623,9 +1689,11 @@
+   if ((digest_len = hash_name(name, &digest, hash, salt, salt_len, iterations)) == 0)
+     return DNSSEC_FAIL_NONSEC;
+   
+-  if (check_nsec3_coverage(header, plen, digest_len, digest, type, workspace1, workspace2, nsecs, nsec_count, nons, count_labels(name)))
++  if (check_nsec3_coverage(header, plen, digest_len, digest, type, workspace1, workspace2, nsecs, nsec_count, nons, count_labels(name), NULL) == 1)
+     return 0;
+ 
++  *nons = 1;
++
+   /* Can't find an NSEC3 which covers the name directly, we need the "closest encloser NSEC3" 
+      or an answer inferred from a wildcard record. */
+   closest_encloser = name;
+@@ -1636,7 +1704,7 @@
+       if (*closest_encloser == '.')
+ 	closest_encloser++;
+ 
+-      if (wild_offset != 0 && name - closest_encloser == wild_offset)
++      if (wild_offset != 0 && closest_encloser - name == wild_offset)
+ 	break;
+       
+       if (dec_counter(validate_counter, NULL))
+@@ -1660,11 +1728,19 @@
+ 	  }
+       
+       if (i != nsec_count)
+-	break;
++	{
++	  if (nsec3_is_cut(p))
++	    return DNSSEC_FAIL_NONSEC;
++	  break;
++	}
+       
+       next_closest = closest_encloser;
++
++      /* Only exit after trying the root, point to /000 at end of name, so that wildcard check above works. */
++      if (!(closest_encloser = strchr(closest_encloser, '.')) && *next_closest != 0)
++	for (closest_encloser = next_closest; *closest_encloser; closest_encloser++);
+     }
+-  while ((closest_encloser = strchr(closest_encloser, '.')));
++  while (closest_encloser);
+   
+   if (!closest_encloser || !next_closest)
+     return DNSSEC_FAIL_NONSEC;
+@@ -1676,32 +1752,44 @@
+   if ((digest_len = hash_name(next_closest, &digest, hash, salt, salt_len, iterations)) == 0)
+     return DNSSEC_FAIL_NONSEC;
+ 
+-  if (!check_nsec3_coverage(header, plen, digest_len, digest, type, workspace1, workspace2, nsecs, nsec_count, NULL, 1))
++  if (check_nsec3_coverage(header, plen, digest_len, digest, type, workspace1, workspace2, nsecs, nsec_count, nons, 1, &next_closest_has_optout) != 2)
+     return DNSSEC_FAIL_NONSEC;
+   
+   /* Finally, check that there's no seat of wildcard synthesis */
+-  if (wild_offset == 0)
++  if (wild_offset == 0 && *nons)
+     {
+-      if (!(wildcard = strchr(next_closest, '.')) || wildcard == next_closest)
+-	return DNSSEC_FAIL_NONSEC;
+-      
+-      wildcard--;
+-      *wildcard = '*';
++      if ((wildcard = strchr(next_closest, '.')))
++	{
++	  if (wildcard == next_closest)
++	    return DNSSEC_FAIL_NONSEC;
++
++	  wildcard--;
++	  *wildcard = '*';
++	  /* move our name to the start of the buffer to avoid pathalogical cases over-running the end in to_wire(). */
++	  memmove(name, wildcard, strlen(wildcard) + 1);
++	}
++      else
++	/* closest encloser is the root, so the wildcard is "*" */
++	strcpy(name, "*");
+       
+       if (dec_counter(validate_counter, NULL))
+ 	return DNSSEC_FAIL_WORK;
+       
+-      if ((digest_len = hash_name(wildcard, &digest, hash, salt, salt_len, iterations)) == 0)
++      if ((digest_len = hash_name(name, &digest, hash, salt, salt_len, iterations)) == 0)
+ 	return DNSSEC_FAIL_NONSEC;
+       
+-      if (!check_nsec3_coverage(header, plen, digest_len, digest, type, workspace1, workspace2, nsecs, nsec_count, NULL, 1))
++      if (!check_nsec3_coverage(header, plen, digest_len, digest, type, workspace1, workspace2, nsecs, nsec_count, NULL, 1, NULL))
+ 	return DNSSEC_FAIL_NONSEC;
+     }
+   
+-  return 0;
++  return next_closest_has_optout ? DNSSEC_NSEC3_CEOPTOUT : 0;
+ }
+ 
+ /* returns 0 on success, or DNSSEC_FAIL_* value on failure. */
++/* Inputs are header,plen,name,qtype,qclass,wild_offset.
++   keyname is workspace
++   outputs via nons, nsec_ttl, validate_counter
++*/
+ static int prove_non_existence(struct dns_header *header, size_t plen, char *keyname, char *name, int qtype, int qclass,
+ 			      int wild_offset, int *nons, int *nsec_ttl, int *validate_counter)
+ {
+@@ -1709,17 +1797,17 @@
+   static int nsecset_sz = 0, rrsig_labels_sz = 0;
+   
+   int type_found = 0;
+-  unsigned char *auth_start, *p = skip_questions(header, plen);
+-  int type, class, rdlen, i, nsecs_found;
++  unsigned char *ans_start, *p = skip_questions(header, plen);
++  int type, class, rdlen, i, nsecs_found, signer_labels;
+   unsigned long ttl;
+   
++  ans_start = p;
++
+   /* Move to NS section */
+   if (!p || !(p = skip_section(p, ntohs(header->ancount), header, plen)))
+     return DNSSEC_FAIL_BADPACKET;
+ 
+-  auth_start = p;
+-  
+-  for (nsecs_found = 0, i = 0; i < ntohs(header->nscount); i++)
++  for (signer_labels = 0, nsecs_found = 0, i = 0; i < ntohs(header->nscount); i++)
+     {
+       unsigned char *pstart = p;
+       
+@@ -1736,6 +1824,9 @@
+       
+       if (class == qclass && (type == T_NSEC || type == T_NSEC3))
+ 	{
++	  unsigned char *p1;
++	  int res, j, rdlen1, type1, class1;
++
+ 	  if (nsec_ttl)
+ 	    {
+ 	      /* Limit TTL with sig TTL */
+@@ -1753,74 +1844,108 @@
+ 	  if (!expand_workspace(&nsecset, &nsecset_sz, nsecs_found))
+ 	    return DNSSEC_FAIL_BADPACKET; 
+ 	  
+-	  if (type == T_NSEC)
++	  /* Find the corresponding SIGs, to extract the labels value,
++	     which we need in case of NSECs are the result of wildcard expansion,
++	     and also check the signer name.
++	     If there are no SIGs, that's an error
++	  */
++	  if (!expand_workspace(&rrsig_labels, &rrsig_labels_sz, nsecs_found))
++	    return DNSSEC_FAIL_BADPACKET;
++	  
++	  rrsig_labels[nsecs_found] = NULL;
++	      
++	  /* Important to check ans and auth sections, to avoid an attacker
++	     sneaking a sig into the wrong section. */
++	  for (p1 = ans_start, j = ntohs(header->ancount) + ntohs(header->nscount); j != 0; j--)
+ 	    {
+-	      /* If we're looking for NSECs, find the corresponding SIGs, to 
+-		 extract the labels value, which we need in case the NSECs
+-		 are the result of wildcard expansion.
+-		 Note that the NSEC may not have been validated yet
+-		 so if there are multiple SIGs, make sure the label value
+-		 is the same in all, to avoid be duped by a rogue one.
+-		 If there are no SIGs, that's an error */
+-	      unsigned char *p1 = auth_start;
+-	      int res, j, rdlen1, type1, class1;
++	      unsigned char *psav;
+ 	      
+-	      if (!expand_workspace(&rrsig_labels, &rrsig_labels_sz, nsecs_found))
++	      /* Need RRSIG with same name as NSEC/NSEC3 */
++	      if (!(res = extract_name(header, plen, &p1, daemon->workspacename, EXTR_NAME_COMPARE, 10)))
+ 		return DNSSEC_FAIL_BADPACKET;
+ 	      
+-	      rrsig_labels[nsecs_found] = NULL;
++	      GETSHORT(type1, p1); 
++	      GETSHORT(class1, p1);
++	      p1 += 4; /* TTL */
++	      GETSHORT(rdlen1, p1);
++	      
++	      psav = p1;
++		   
++	      if (!CHECK_LEN(header, p1, plen, rdlen1))
++		return DNSSEC_FAIL_BADPACKET;
+ 	      
+-	      for (j = ntohs(header->nscount); j != 0; j--)
++	      if (res == 1 && class1 == qclass && type1 == T_RRSIG)
+ 		{
+-		  unsigned char *psav;
+-
+-		  if (!(res = extract_name(header, plen, &p1, daemon->workspacename, EXTR_NAME_COMPARE, 10)))
+-		    return DNSSEC_FAIL_BADPACKET;
++		  int type_covered;
++		  unsigned char *label_ptr = p1+3; /* pointer to number of labels field */
+ 		  
+-		   GETSHORT(type1, p1); 
+-		   GETSHORT(class1, p1);
+-		   p1 += 4; /* TTL */
+-		   GETSHORT(rdlen1, p1);
++		  if (rdlen1 < 18)
++		    return DNSSEC_FAIL_BADPACKET; /* bad packet */
++		  
++		  GETSHORT(type_covered, p1);
++		  
++		  if (type_covered == type_found)
++		    {
++		      /* Note that NSEC/NSEC3 may not have been validated yet
++			 so if there are multiple SIGs, make sure the label value
++			 and the signer name are the same in all, to avoid be duped by a rogue one. */
++		      
++		      p1 += 16; /* bump to signer name */
+ 
+-		   psav = p1;
+-		   
+-		   if (!CHECK_LEN(header, p1, plen, rdlen1))
+-		     return DNSSEC_FAIL_BADPACKET;
+-		   
+-		   if (res == 1 && class1 == qclass && type1 == T_RRSIG)
+-		     {
+-		       int type_covered;
+-		   		       
+-		       if (rdlen1 < 18)
+-			 return DNSSEC_FAIL_BADPACKET; /* bad packet */
++		      /* First RRSIG:  get signer in keyname */
++		      if (!rrsig_labels[nsecs_found])
++			{
++			  if (!extract_name(header, plen, &p1, keyname, EXTR_NAME_EXTRACT, 0))
++			    return DNSSEC_FAIL_BADPACKET;
++			}
++		      /* signer must be the same in every SIG we find. */
++		      else if (!(res = extract_name(header, plen, &p1, keyname, EXTR_NAME_COMPARE, 0)))
++			return DNSSEC_FAIL_BADPACKET;
++		      else if (res != 1)
++			return DNSSEC_FAIL_NONSEC;
++	     		      
++		      /* no-of-labels value must be the same in every sig */
++		      if (!rrsig_labels[nsecs_found])
++			rrsig_labels[nsecs_found] = label_ptr;
++		      else if (*rrsig_labels[nsecs_found] != *label_ptr) 
++			return DNSSEC_FAIL_NONSEC;
++		    }
++		}
++	      
++	      p1 = psav + rdlen1;
++	    }
+ 
+-		       GETSHORT(type_covered, p1);
++	  /* Must have found at least one sig. */
++	  if (!rrsig_labels[nsecs_found])
++	    return DNSSEC_FAIL_NONSEC;
+ 
+-		       if (type_covered == T_NSEC)
+-			 {
+-			   p1++; /* algo */
+-			   
+-			   /* labels field must be the same in every SIG we find. */
+-			   if (!rrsig_labels[nsecs_found])
+-			     rrsig_labels[nsecs_found] = p1;
+-			   else if (*rrsig_labels[nsecs_found] != *p1) /* algo */
+-			     return DNSSEC_FAIL_NONSEC;
+-			 }
+-		     }
+-		   
+-		   p1 = psav + rdlen1;
+-		}
++	  /* signer must  enclose the query name and be a proper ancestor of a DS's name */
++	  if ((res = hostname_issubdomain(keyname, name)) != 0 && (res == 1 || qtype != T_DS))
++	    {
++	      int labels = count_labels(keyname);
+ 
+-	      /* Must have found at least one sig. */
+-	      if (!rrsig_labels[nsecs_found])
+-		return DNSSEC_FAIL_NONSEC;
++	      /* Keep only NSEC/NSEC3 from the deepest zone. */
++	      if (labels >= signer_labels)
++		{
++		  if (labels > signer_labels)
++		    {
++		      /* Deeper zone: discard the NSEC/NSEC3s collected so far.
++			 The labels pointer for this record was stored at the old
++			 index, so move it down with the record. */
++		      signer_labels = labels;
++		      rrsig_labels[0] = rrsig_labels[nsecs_found];
++		      nsecs_found = 0;
++		    }
++		  nsecset[nsecs_found++] = pstart;
++		}
+ 	    }
+-	  else if (type == T_NSEC3)
++	  
++	  if (type == T_NSEC3)
+ 	    {
+ 	      /* Decode the packet structure enough to check that rdlen is big enough
+ 		 to contain everything other than the type bitmap.
+ 		 (packet checked to be long enough to contain rdlen above)
+-		 We don't need to do any further length checks in check_nes3_coverage()
++		 We don't need to do any further length checks in check_nsec3_coverage()
+ 		 or prove_non_existence_nsec3() */
+ 	      
+ 	      int salt_len, hash_len;
+@@ -1841,8 +1966,6 @@
+ 
+ 	      p = psav;
+ 	    }
+-
+-	  nsecset[nsecs_found++] = pstart;   
+ 	}
+       
+       p += rdlen;
+@@ -1927,7 +2050,7 @@
+ 	    return STAT_INSECURE;
+ 	}
+ 
+-      if (name_start == 0)
++      if (name_start <= 1)
+ 	break;
+ 
+       for (p = &name[name_start-2]; (*p != '.') && (p != name); p--);
+@@ -1957,18 +2080,142 @@
+    Other RRs in that section missing sigs will not cause am INSECURE reply. We determine this mode
+    if the nons argument is non-NULL.
+ */
++/* Pre-qualify CNAMEs which could have been synthesised from a DNAME,
++   so they don't need their own signature (RFC 4035 3.2.3, RFC 6672 5.3.1).
++   Only a DNAME RRset which has already validated as SECURE (non-zero
++   rr_status) may do this, otherwise an attacker can supply an unsigned
++   DNAME and CNAME and have the CNAME treated as validated.
++   name, keyname, daemon->cname and daemon->workspacename are used as workspace.
++   Returns 1 on success, 0 for a bad packet or a CNAME RRset with more than one RR. */
++static int dname_prequalify(struct dns_header *header, size_t plen, unsigned char *ans_start,
++			    unsigned char **targets, int targetidx, int qclass, char *name, char *keyname)
++{
++  unsigned char *p1, *p2, *p3;
++  int i, j, k, type1, class1, rdlen1, type2, class2, rdlen2;
++  unsigned long ttl;
++
++  for (p1 = ans_start, i = 0; i < ntohs(header->ancount); i++)
++    {
++      if (!extract_name(header, plen, &p1, name, EXTR_NAME_EXTRACT, 10))
++	return 0; /* bad packet */
++
++      GETSHORT(type1, p1);
++      GETSHORT(class1, p1);
++      p1 += 4; /* TTL */
++      GETSHORT(rdlen1, p1);
++
++      /* Only DNAMEs which have been validated. */
++      if (type1 != T_DNAME || daemon->rr_status[i] == 0)
++	{
++	  if (!ADD_RDLEN(header, p1, plen, rdlen1))
++	    return 0;
++	  continue;
++	}
++
++      if (!extract_name(header, plen, &p1, keyname, EXTR_NAME_EXTRACT, 0))
++	return 0; /* bad packet */
++
++      /* We now have the name of the DNAME in name, and the target in keyname.
++	 Look for any CNAMEs which could have been synthesised from this DNAME
++	 and pre-qualify them. */
++      for (p2 = ans_start, j = 0; j < ntohs(header->ancount); j++)
++	{
++	  if (!extract_name(header, plen, &p2, daemon->cname, EXTR_NAME_EXTRACT, 10))
++	    return 0; /* bad packet */
++
++	  GETSHORT(type2, p2);
++	  GETSHORT(class2, p2);
++	  GETLONG(ttl, p2);
++	  GETSHORT(rdlen2, p2);
++
++	  if (type2 != T_CNAME || class2 != class1)
++	    {
++	      if (!ADD_RDLEN(header, p2, plen, rdlen2))
++		return 0;
++	    }
++	  else
++	    {
++	      size_t name_prefix_len = strlen(daemon->cname) - strlen(name);
++
++	      if (!extract_name(header, plen, &p2, daemon->workspacename, EXTR_NAME_EXTRACT, 0))
++		return 0; /* bad packet */
++
++	      /* We have the name of the CNAME in daemon->cname, and the target in daemon->workspacename.
++		 See if the CNAME was sythesised from the DNAME.
++		 CNAME must be <subdomain>.<dname>
++		 CNAME target must be <subdomain>.<dname_target>
++		 <subdomain>s must match for name and target. */
++	      if (hostname_issubdomain(name, daemon->cname) == 1 &&
++		  hostname_issubdomain(keyname, daemon->workspacename) == 1 &&
++		  name_prefix_len == strlen(daemon->workspacename) - strlen(keyname))
++		{
++		  char save = daemon->cname[name_prefix_len];
++		  daemon->cname[name_prefix_len] = 0;
++		  daemon->workspacename[name_prefix_len] = 0;
++
++		  if (hostname_isequal(daemon->cname, daemon->workspacename))
++		    {
++		      daemon->cname[name_prefix_len] = save;
++
++		      /* A CNAME RRset has exactly one RR (RFC 2181 10.1). Reject a second
++			 one with the same owner, otherwise it would inherit this status
++			 through the "done already" check in dnssec_validate_reply(). */
++		      for (p3 = ans_start, k = 0; k < ntohs(header->ancount); k++)
++			{
++			  int rc1, type3, class3, rdlen3;
++
++			  if (!(rc1 = extract_name(header, plen, &p3, daemon->cname, EXTR_NAME_COMPARE, 10)))
++			    return 0; /* bad packet */
++
++			  GETSHORT(type3, p3);
++			  GETSHORT(class3, p3);
++			  p3 += 4; /* TTL */
++			  GETSHORT(rdlen3, p3);
++
++			  if (k != j && rc1 == 1 && type3 == T_CNAME && class3 == class2)
++			    return 0;
++
++			  if (!ADD_RDLEN(header, p3, plen, rdlen3))
++			    return 0;
++			}
++
++		      /* pre-qualify this as validated, no longer than the DNAME's validation. */
++		      daemon->rr_status[j] = ttl > 0 ? ttl : 1;
++		      if (daemon->rr_status[j] > daemon->rr_status[i])
++			daemon->rr_status[j] = daemon->rr_status[i];
++
++		      /* and remove it from the targets we need to have validated answers to. */
++		      if (class2 == qclass)
++			for (k = 0; k < targetidx; k++)
++			  if ((p3 = targets[k]))
++			    {
++			      int rc1;
++			      if (!(rc1 = extract_name(header, plen, &p3, daemon->cname, EXTR_NAME_COMPARE, 0)))
++				return 0; /* bad packet */
++
++			      if (rc1 == 1)
++				targets[k] = NULL;
++			    }
++		    }
++		}
++	    }
++	}
++    }
++
++  return 1;
++}
++
+ int dnssec_validate_reply(time_t now, struct dns_header *header, size_t plen, char *name, char *keyname, 
+ 			  int *class, int check_unsigned, int *neganswer, int *prim_ok, int *nons, int *nsec_ttl, int *validate_counter)
+ {
+   static unsigned char **targets = NULL;
+   static int target_sz = 0;
+ 
+-  unsigned char *ans_start, *p1, *p2, *p3;
++  unsigned char *ans_start, *p1, *p2;
+   int type1, class1, rdlen1 = 0, type2, class2, rdlen2, qclass, qtype, targetidx, gotdname;
+-  int i, j, k, rc = STAT_INSECURE;
++  int i, j, rc = STAT_INSECURE, pass;
+   int secure = STAT_SECURE;
+   int rc_nsec;
+-  unsigned long ttl;
+   
+   /* extend rr_status if necessary */
+   if (daemon->rr_status_sz < ntohs(header->ancount) + ntohs(header->nscount))
+@@ -2047,93 +2294,12 @@
+     }
+   
+   /* A DNAME capable of sythesising a CNAME means we don't need to validate the CNAME,
+-     we can just assume that it's valid. RFC 4035 3.2.3 */
+-  if (gotdname)
+-    for (p1 = ans_start, i = 0; i < ntohs(header->ancount); i++) 
+-      {
+-	if (!extract_name(header, plen, &p1, name, EXTR_NAME_EXTRACT, 10))
+-	  return STAT_BOGUS; /* bad packet */
+-	
+-	GETSHORT(type1, p1); 
+-	GETSHORT(class1, p1);
+-	p1 += 4; /* TTL */
+-	GETSHORT(rdlen1, p1);  
+-	
+-	if (type1 != T_DNAME)
+-	  {
+-	    if (!ADD_RDLEN(header, p1, plen, rdlen1))
+-	      return STAT_BOGUS;
+-	  }
+-	else
+-	  {
+-	    if (!extract_name(header, plen, &p1, keyname, EXTR_NAME_EXTRACT, 0))
+-	      return STAT_BOGUS; /* bad packet */
+-	    
+-	    /* We now have the name of the DNAME in name, and the target in keyname.
+-	       Look for any CNAMEs which could have been synthesised from this DNAME
+-	       and pre-qualify them. */
+-	    for (p2 = ans_start, j = 0; j < ntohs(header->ancount); j++)
+-	      {
+-		if (!extract_name(header, plen, &p2, daemon->cname, EXTR_NAME_EXTRACT, 10))
+-		  return STAT_BOGUS; /* bad packet */
+-		
+-		GETSHORT(type2, p2); 
+-		GETSHORT(class2, p2);
+-		GETLONG(ttl, p2);
+-		GETSHORT(rdlen2, p2);  
+-		
+-		if (type2 != T_CNAME || class2 != class1)
+-		  {
+-		    if (!ADD_RDLEN(header, p2, plen, rdlen2))
+-		      return STAT_BOGUS;
+-		  }
+-		else
+-		  {
+-		    size_t name_prefix_len = strlen(daemon->cname) - strlen(name);
+-		    
+-		    if (!extract_name(header, plen, &p2, daemon->workspacename, EXTR_NAME_EXTRACT, 0))
+-		      return STAT_BOGUS; /* bad packet */
+-		    
+-		    /* We have the name of the CNAME in daemon->cname, and the target in daemon->workspacename.
+-		       See if the CNAME was sythesised from the DNAME.
+-		       CNAME must be <subdomain>.<dname>
+-		       CNAME target must be <subdomain>.<dname_target>
+-		       <subdomain>s must match for name and target. */ 
+-		    if (hostname_issubdomain(name, daemon->cname) == 1 &&
+-			hostname_issubdomain(keyname, daemon->workspacename) == 1 &&
+-			name_prefix_len == strlen(daemon->workspacename) - strlen(keyname))
+-		      {
+-			char save = daemon->cname[name_prefix_len];
+-			daemon->cname[name_prefix_len] = 0;
+-			daemon->workspacename[name_prefix_len] = 0;
+-			
+-			if (hostname_isequal(daemon->cname, daemon->workspacename))
+-			  {
+-			    /* pre-qualify this as validated */
+-			    daemon->rr_status[j] = ttl > 0 ? ttl : 1;
+-			    
+-			    /* and remove it from the targets we need to have validated answers to. */
+-			    if (class2 == qclass)
+-			      {
+-				daemon->cname[name_prefix_len] = save;
+-				for (k = 0; k <targetidx; k++)
+-				  if ((p3 = targets[k]))
+-				    {
+-				      int rc1;
+-				      if (!(rc1 = extract_name(header, plen, &p3, daemon->cname, EXTR_NAME_COMPARE, 0)))
+-					return STAT_BOGUS; /* bad packet */
+-				      
+-				      if (rc1 == 1)
+-					targets[k] = NULL;
+-				    }
+-			      }
+-			  }
+-		      }
+-		  }
+-	      }
+-	  }
+-      }
+-  
++     we can just assume that it's valid. RFC 4035 3.2.3. But only once the DNAME itself
++     has validated, so pass 0 validates the DNAMEs in the answer section, then
++     dname_prequalify() marks the CNAMEs synthesised from them and pass 1 does the rest. */
++  pass = gotdname ? 0 : 1;
++
++ next_pass:
+   for (p1 = ans_start, i = 0; i < ntohs(header->ancount) + ntohs(header->nscount); i++)
+     {
+       if (i != 0 && !ADD_RDLEN(header, p1, plen, rdlen1))
+@@ -2151,6 +2317,10 @@
+       if (type1 == T_RRSIG)
+ 	continue;
+ 
++      /* Pass 0 does only DNAMEs in the answer section, pass 1 doesn't do them again. */
++      if (gotdname && i < ntohs(header->ancount) && ((pass == 0) != (type1 == T_DNAME)))
++	continue;
++
+       /* Pre-validated by DNAME above don't validate. */
+       if (daemon->rr_status[i] != 0)
+ 	continue;
+@@ -2255,7 +2425,7 @@
+ 		     That's not a problem since if the RRsets later fail
+ 		     we'll return BOGUS then. */
+ 		  if (wild_offset != 0 &&
+-		      ((rc_nsec = prove_non_existence(header, plen, keyname, name, type1, class1, wild_offset, NULL, NULL, validate_counter))) != 0)
++		      ((rc_nsec = (~DNSSEC_NSEC3_CEOPTOUT & prove_non_existence(header, plen, keyname, name, type1, class1, wild_offset, NULL, NULL, validate_counter)))) != 0)
+ 		    return  (rc_nsec & DNSSEC_FAIL_WORK) ? STAT_ABANDONED : (STAT_BOGUS | rc_nsec);
+ 
+ 		  rc = STAT_SECURE;
+@@ -2267,6 +2437,14 @@
+ 	secure = STAT_INSECURE;
+     }
+ 
++  if (pass == 0)
++    {
++      if (!dname_prequalify(header, plen, ans_start, targets, targetidx, qclass, name, keyname))
++	return STAT_BOGUS;
++      pass = 1;
++      goto next_pass;
++    }
++
+ 
+   /* For a DS record, we are interested also in if the answer to the DS query was
+      a CNAME RRset which validated. That's proof that the DS doesn't exist,
+@@ -2276,7 +2454,9 @@
+      something down the CNAME list doesn't validate or doesn't exist.
+      Note that prim_ok is only valid when neganswer is true, ie either
+      the answer is the requested record or it's a CNAME that ends
+-     in a missing answer or an unsigned zone.
++     in a missing answer or an unsigned zone. We also use this to tell
++     our caller that the DS record validated as non-existent when the
++     proof is such that the AD bit should not be set in the reply.
+   */
+   if (prim_ok)
+     *prim_ok = !targets[0];
+@@ -2304,9 +2484,19 @@
+ 		if (class)
+ 		  *class = qclass; /* Class for NEED_DS or NEED_KEY */
+ 		return rc;
+-	      } 
+-	    
+-	    return STAT_BOGUS | rc_nsec; /* signed zone, no NSECs */
++	      }
++
++	    /* RFC 5155 para 9.2 */
++	     if (rc_nsec == DNSSEC_NSEC3_CEOPTOUT)
++	       {
++		 secure = STAT_INSECURE;
++		 /* Return an answer with AD=0, but still use this
++		    to prove that DS doesn't exist during validation. */
++		 if (prim_ok)
++		   *prim_ok = 1;
++	       }
++ 	     else 
++	      return STAT_BOGUS | rc_nsec; /* signed zone, no NSECs */
+ 	  }
+       }
+   
+diff -ruN a/src/domain-match.c b/src/domain-match.c
+--- a/src/domain-match.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/domain-match.c	2026-12-16 13:54:10.000000000 -0700
+@@ -177,20 +177,30 @@
+ 		     try+1 is not optimal, consider searching bbb in (aaa,ccc,bb). try will point
+ 		     to aaa, since ccc sorts after bbb, but the first domain that has a chance to 
+ 		     match is bb. So find the length of the first domain later than try which is
+-		     is shorter than it. 
++		     is shorter than it. Because the domains are sorted first by length, we can
++		     use a binary search here: On long blocklists, there will be thousands of
++		     names with the same length, so a linear search though those blocks would
++		     be slow.
+ 		     There's a nasty edge case when qdomain sorts before _any_ of the 
+ 		     server domains, where try _doesn't point_ to the last domain that sorts
+ 		     before the query, since no such domain exists. In that case, the loop 
+ 		     exits via the rc < 0 && high == try path above and this code is
+ 		     not executed. */
+-		  ssize_t len, old = daemon->serverarray[try]->domain_len;
+-		  while (++try != daemon->serverarraysz)
++		  size_t old = daemon->serverarray[try]->domain_len;
++		  int b_lo = try + 1, b_hi = daemon->serverarraysz, mid;
++
++		  while (b_lo < b_hi)
+ 		    {
+-		      if (old != (len = daemon->serverarray[try]->domain_len))
+-			{
+-			  crop_query = qlen - len;
+-			  break;
+-			}
++		      mid = b_lo + (b_hi - b_lo) / 2;
++		      if (daemon->serverarray[mid]->domain_len == old)
++			b_lo = mid + 1;
++		      else
++			b_hi = mid;
++		    }
++		  if (b_lo != daemon->serverarraysz)
++		    {
++		      crop_query = qlen - daemon->serverarray[b_lo]->domain_len;
++		      low = b_lo;
+ 		    }
+ 		  break;
+ 		}
+diff -ruN a/src/dump.c b/src/dump.c
+--- a/src/dump.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/dump.c	2026-12-16 13:54:10.000000000 -0700
+@@ -129,6 +129,23 @@
+     do_dump_packet(mask, packet, len, src, dst, -1, IPPROTO_ICMP);
+ }
+ 
++static u32 calc_data_checksum(u32 sum, void *packet, size_t len)
++{
++  u32 i;
++  
++  for (i = 0; i < len/2; i++)
++    sum += ((u16 *)packet)[i];
++  if (len & 1) /* last byte, in case length is odd. */
++    sum += ((unsigned char *)packet)[len - 1];
++  while (sum >> 16)
++    sum = (sum & 0xffff) + (sum >> 16);
++
++  if (sum != 0xffff)
++    sum = ~sum;
++  
++  return sum;
++}
++  
+ static void do_dump_packet(int mask, void *packet, size_t len,
+ 			   union mysockaddr *src, union mysockaddr *dst, int port, int proto)
+ {
+@@ -226,13 +243,9 @@
+ 	  udp.uh_dport = dst->in.sin_port;
+ 	}
+       
+-      ip.ip_sum = 0;
+-      for (sum = 0, i = 0; i < sizeof(struct ip) / 2; i++)
+-	sum += ((u16 *)&ip)[i];
+-      while (sum >> 16)
+-	sum = (sum & 0xffff) + (sum >> 16);  
+-      ip.ip_sum = (sum == 0xffff) ? sum : ~sum;
+-      
++      ip.ip_sum = 0; /* for the calculation */
++      ip.ip_sum = calc_data_checksum(0, &ip, sizeof(struct ip));
++            
+       /* start UDP/ICMP checksum */
+       sum = ip.ip_src.s_addr & 0xffff;
+       sum += (ip.ip_src.s_addr >> 16) & 0xffff;
+@@ -240,9 +253,6 @@
+       sum += (ip.ip_dst.s_addr >> 16) & 0xffff;
+     }
+   
+-  if (len & 1)
+-    ((unsigned char *)packet)[len] = 0; /* for checksum, in case length is odd. */
+-
+   if (proto == IPPROTO_UDP)
+     {
+       /* Add Remaining part of the pseudoheader. Note that though the
+@@ -252,17 +262,12 @@
+       sum += htons(IPPROTO_UDP);
+       sum += htons(sizeof(struct udphdr) + len);
+       
+-      udp.uh_sum = 0;
++      udp.uh_sum = 0; /* for the calculation */
+       udp.uh_ulen = htons(sizeof(struct udphdr) + len);
+-      
+       for (i = 0; i < sizeof(struct udphdr)/2; i++)
+ 	sum += ((u16 *)&udp)[i];
+-      for (i = 0; i < (len + 1) / 2; i++)
+-	sum += ((u16 *)packet)[i];
+-      while (sum >> 16)
+-	sum = (sum & 0xffff) + (sum >> 16);
+-      udp.uh_sum = (sum == 0xffff) ? sum : ~sum;
+-
++      udp.uh_sum = calc_data_checksum(sum, packet, len);
++      
+       pcap_header.incl_len = pcap_header.orig_len = ipsz + sizeof(udp) + len;
+     }
+   else
+@@ -274,12 +279,9 @@
+       sum += htons(proto);
+       sum += htons(len);
+       
+-      icmp->icmp6_cksum = 0;
+-      for (i = 0; i < (len + 1) / 2; i++)
+-	sum += ((u16 *)packet)[i];
+-      while (sum >> 16)
+-	sum = (sum & 0xffff) + (sum >> 16);
+-      icmp->icmp6_cksum = (sum == 0xffff) ? sum : ~sum;
++      icmp->icmp6_cksum = 0; /* for the calculation */
++      icmp->icmp6_cksum = calc_data_checksum(sum, packet, len);
++      
+ 
+       pcap_header.incl_len = pcap_header.orig_len = ipsz + len;
+     }
+diff -ruN a/src/edns0.c b/src/edns0.c
+--- a/src/edns0.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/edns0.c	2026-12-16 13:54:10.000000000 -0700
+@@ -478,12 +478,15 @@
+ 	 {
+ 	   if (peer)
+ 	     {
+-	       /* make sure this doesn't mismatch. */
++	       /* make sure this doesn't mismatch. Check the length first: an option
++		  shorter than 4 bytes has no scope_netmask byte to read. */
++	       if (len != calc_len)
++		 return 0;
+ 	       opt.scope_netmask = p[3];
+-	       if (len != calc_len || memcmp(p, &opt, len) != 0)
++	       if (memcmp(p, &opt, len) != 0)
+ 		 return 0;
+ 	     }
+-	   else if (((struct subnet_opt *)p)->source_netmask != 0)
++	   else if (len >= 3 && ((struct subnet_opt *)p)->source_netmask != 0)
+ 	     return 0;
+ 	 }
+        p += len;
+diff -ruN a/src/forward.c b/src/forward.c
+--- a/src/forward.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/forward.c	2026-12-16 13:54:10.000000000 -0700
+@@ -98,8 +98,10 @@
+   if (errno != 0)
+     {
+ #ifdef HAVE_LINUX_NETWORK
+-      /* If interface is still in DAD, EINVAL results - ignore that. */
+-      if (errno != EINVAL)
++      /* If interface is still in DAD, EINVAL results - ignore that.
++	 Sending an IPv6 packet via an interface with only deprecated address(es)
++	 results in EACCESS, ignore that too. */
++      if (errno != EINVAL && errno != EACCES)
+ 	my_syslog(LOG_ERR, _("failed to send packet: %s"), strerror(errno));
+ #endif
+       return 0;
+@@ -134,12 +136,16 @@
+     }
+ }
+ 
+-static void server_send(struct server *server, int fd,
+-			const void *header, size_t plen)
+-{
+-  while (retry_send(sendto(fd, header, plen, 0,
+-			   &server->addr.sa,
+-			   sa_len(&server->addr))));
++/* Random sockets are connect()ed by random_sock(), the
++   shared sockets for a fixed source address or port are not. */
++ssize_t server_send(struct server *server, int fd,
++		    const void *header, size_t plen)
++{
++  if (server->sfd)
++    return sendto(fd, header, plen, 0,
++		  &server->addr.sa, sa_len(&server->addr));
++
++  return send(fd, header, plen, 0);
+ }
+ 
+ static int domain_no_rebind(char *domain)
+@@ -177,7 +183,10 @@
+   int forwarded = 0;
+   int ede = EDE_UNSET;
+   unsigned short rrtype, rrclass;
+-
++  unsigned short id = ntohs(header->id); /* Retrieve the id from the new query before we overwrite it. */
++  unsigned int casediff = 0;
++  unsigned int *bitvector = NULL;
++  
+   gotname = extract_request(header, plen, daemon->namebuff, &rrtype, &rrclass);
+   
+   /* Check for retry on existing query.
+@@ -197,16 +206,7 @@
+ 					     FREC_HAS_PHEADER | FREC_DNSKEY_QUERY | FREC_DS_QUERY | FREC_NO_CACHE)))
+     {
+       struct frec_src *src;
+-      unsigned int casediff = 0;
+-      unsigned int *bitvector = NULL;
+-      unsigned short id = ntohs(header->id); /* Retrieve the id from the new query before we overwrite it. */
+-      
+-      /* Get the case-scambled version of the query to resend. This is important because we
+-	 may fall through below and forward the query in the packet buffer again and we
+-	 want to use the same case scrambling as the first time. */
+-      blockdata_retrieve(forward->stash, forward->stash_len, (void *)header); 
+-      plen = forward->stash_len;
+-
++          
+       for (src = &forward->frec_src; src; src = src->next)
+ 	if (src->orig_id == id && 
+ 	    sockaddr_isequal(&src->source, udpaddr))
+@@ -217,6 +217,11 @@
+ 	  old_src = 1;
+ 	  /* If a query is retried, use the log_id for the retry when logging the answer. */
+ 	  src->log_id = daemon->log_id;
++	  /* Get the case-scambled version of the query to resend. This is important because we
++	     may fall through below and forward the query in the packet buffer again and we
++	     want to use the same case scrambling as the first time. */
++	  blockdata_retrieve(forward->stash, forward->stash_len, (void *)header); 
++	  plen = forward->stash_len;
+ 	}
+       else
+ 	{
+@@ -242,9 +247,11 @@
+ 		 and never resetting until the frec gets deleted by
+ 		 aging followed by the receipt of a different query. This
+ 		 is a bit of a DoS vuln. Avoid by explicitly deleting the
+-		 frec once it expires. */
+-	      if (difftime(now, forward->time) >= TIMEOUT)
+-		free_frec(forward);
++		 frec once it expires. The deletion is done at the end of
++		 this function, unless we set forward to NULL here. */
++	      if (difftime(now, forward->time) < TIMEOUT)
++		forward = NULL;
++
+ 	      goto reply;
+ 	    }
+ 
+@@ -263,7 +270,10 @@
+ 
+ 	     The original query we sent is now in packet buffer and the query name in the
+ 	     new instance is on daemon->namebuff. */
+-	    	  
++
++	  blockdata_retrieve(forward->stash, forward->stash_len, (void *)header); 
++	  plen = forward->stash_len;
++
+ 	  if (extract_name(header, forward->stash_len, NULL, daemon->workspacename, EXTR_NAME_EXTRACT, 0))
+ 	    {
+ 	      unsigned int i, gobig = 0;
+@@ -312,7 +322,6 @@
+ 	  src->fd = udpfd;
+ 	  src->encode_bitmap = casediff;
+ 	  src->encode_bigmap = bitvector;
+-	  
+ 	  src->udp_pkt_size = (unsigned short)replylimit;
+ 
+ 	  /* closely spaced identical queries cannot be a try and a retry, so
+@@ -388,18 +397,15 @@
+       forward->frec_src.orig_id = ntohs(header->id);
+       forward->new_id = get_id();
+       header->id = ntohs(forward->new_id);
+-      forward->frec_src.encode_bitmap = (!option_bool(OPT_NO_0x20) && option_bool(OPT_DO_0x20)) ? rand32() : 0;
++      forward->frec_src.encode_bitmap = casediff = (!option_bool(OPT_NO_0x20) && option_bool(OPT_DO_0x20)) ? rand32() : 0;
+       forward->frec_src.encode_bigmap = NULL;
+-
+-      if (!extract_name(header, plen, NULL, (char *)&forward->frec_src.encode_bitmap, EXTR_NAME_FLIP, 1))
++      
++      if (casediff != 0 && !extract_name(header, plen, NULL, (char *)&casediff, EXTR_NAME_FLIP, 1))
+ 	goto reply;
+       
+       /* Keep copy of query for retries and move to TCP */
+       if (!(forward->stash = blockdata_alloc((char *)header, plen)))
+-	{
+-	  free_frec(forward);
+-	  goto reply; /* no mem. return REFUSED */
+-	}
++	goto reply; /* no mem. return REFUSED */
+       
+       forward->stash_len = plen;
+       forward->frec_src.log_id = daemon->log_id;
+@@ -533,9 +539,7 @@
+ 	  if (option_bool(OPT_CONNTRACK))
+ 	    set_outgoing_mark(forward, fd);
+ #endif
+-	  if (retry_send(sendto(fd, (char *)header, plen, 0,
+-				&srv->addr.sa,
+-				sa_len(&srv->addr))))
++	  if (retry_send(server_send(srv, fd, header, plen)))
+ 	    continue;
+ 	  
+ 	  if (errno == 0)
+@@ -582,13 +586,25 @@
+     }
+   
+   /* could not send on, prepare to return */ 
+-  header->id = htons(forward->frec_src.orig_id);
+-  free_frec(forward); /* cancel */
+   ede = EDE_NETERR;
+   
+  reply:
+   if (udpfd != -1)
+     {
++      /* The query now in the buffer can have changed from what arrived during
++	 the preparation for forwarding in two respects.
++	 1) The header->id field may have changed.
++	 2) The case of letters in the query may have been changed.
++	 
++	 Restore both of these changes before using it to build an error return for the client.
++	 The original id is held in local variable id, and the difference in case
++	 is encoded in casediff and also bitvector if the difference spreads beyond the first
++	 32 characters.
++      */
++      header->id = htons(id);
++      if (casediff != 0)
++	extract_name(header, plen, NULL, (char *)(bitvector ? bitvector : &casediff), EXTR_NAME_FLIP, bitvector ? casediff : 1);
++	      
+       if (!(plen = make_local_answer(flags, gotname, plen, header, daemon->namebuff, replylimit, first, last, ede)))
+ 	return;
+       
+@@ -619,6 +635,11 @@
+     }
+   
+   daemon->metrics[METRIC_DNS_LOCAL_ANSWERED]++;
++
++  /* This has to be after last use of bitvector. */
++  if (forward)
++    free_frec(forward);
++  
+   return;
+ }
+ 
+@@ -1075,7 +1096,7 @@
+ 		    set_outgoing_mark(orig, fd);
+ #endif
+ 
+-		  server_send(server, fd, header, nn);
++		  while(retry_send(server_send(server, fd, header, nn)));
+ 		  server->queries++;
+ #ifdef HAVE_DUMPFILE
+ 		  dump_packet_udp(DUMP_SEC_QUERY, (void *)header, (size_t)nn, NULL, &server->addr, fd);
+@@ -1267,7 +1288,7 @@
+      had replies from all to avoid filling the forwarding table when
+      everything is broken */
+ 
+-  /* decrement count of replies recieved if we sent to more than one server. */
++  /* decrement count of replies received if we sent to more than one server. */
+   if (forward->forwardall && (--forward->forwardall > 1) && RCODE(header) == REFUSED)
+     return;
+ 
+@@ -1289,7 +1310,8 @@
+   server->query_latency = server->mma_latency/128;
+   
+   /* Flip the bits back in the query name. */
+-    if (!extract_name(header, n, NULL, (char *)&forward->frec_src.encode_bitmap, EXTR_NAME_FLIP, 1))
++    if (forward->frec_src.encode_bitmap != 0 &&
++	!extract_name(header, n, NULL, (char *)&forward->frec_src.encode_bitmap, EXTR_NAME_FLIP, 1))
+     return;
+       
+ #ifdef HAVE_DNSSEC
+@@ -2105,7 +2127,7 @@
+ #if defined(SO_SNDTIMEO) && defined(SO_RCVTIMEO)
+ 	  /* TCP connections by default take ages to time out.
+ 	     Set shorter timeouts more appropriate for a DNS server.
+-	     We set the recieve timeout as twice the send timeout; we
++	     We set the receive timeout as twice the send timeout; we
+ 	     want to fail quickly on a non-responsive server, but give it time to get an
+ 	     answer. */
+ 	  tv.tv_sec = TCP_TIMEOUT;
+@@ -2388,7 +2410,7 @@
+   unsigned char *pheader;
+   unsigned int mark = 0;
+   int have_mark = 0;
+-  int first, last, filtered, do_stale = 0;
++  int first, last, filtered, do_stale = 0, closed = 0;
+   struct iovec out_iov[2];
+   
+   bigbuff->iov_base = NULL;
+@@ -2724,8 +2746,16 @@
+ 	    }
+ 	}
+ 
++      /* Fresh data is in the cache now. Go on with the queries the client
++	 had already sent, if the connection is still open. */
+       if (do_stale)
+-	break;
++	{
++	  if (closed)
++	    break;
++	  do_stale = 0;
++	  daemon->log_source_addr = &peer_addr;
++	  continue;
++	}
+       
+       /* In case of local answer or no connections made. */
+       if (m == 0)
+@@ -2774,19 +2804,27 @@
+       /* If we answered with stale data, this process will now try and get fresh data into
+ 	 the cache and cannot therefore accept new queries. Close the incoming
+ 	 connection to signal that to the client. Then set do_stale and loop round
+-	 once more to try and get fresh data, after which we exit. */
++	 once more to try and get fresh data, after which we exit. A client which
++	 has already sent its next query is waiting for the answer and would lose
++	 it, so keep the connection open then and answer it after the refresh. */
+       if (stale)
+ 	{
+-	  shutdown(confd, SHUT_RDWR);
+-	  close(confd);
++	  char c;
++	  
++	  if (recv(confd, &c, 1, MSG_PEEK | MSG_DONTWAIT) != 1)
++	    {
++	      shutdown(confd, SHUT_RDWR);
++	      close(confd);
++	      closed = 1;
++	    }
+ 	  do_stale = 1;
+ 	  /* Don't mark the query with the source when refreshing stale data. */
+ 	  daemon->log_source_addr = NULL;
+ 	}
+     }
+   
+-/* If we ran once to get fresh data, confd is already closed. */
+-  if (!do_stale)
++/* If we ran once to get fresh data, confd may be closed already. */
++  if (!closed)
+     {
+       shutdown(confd, SHUT_RDWR);
+       close(confd);
+@@ -2803,6 +2841,8 @@
+ 
+   if ((fd = socket(s->source_addr.sa.sa_family, SOCK_DGRAM, 0)) != -1)
+     {
++      int connecterr = 0;
++     
+       /* We need to set IPV6ONLY so we can use the same ports
+ 	 for IPv4 and IPV6, otherwise, in restriced port situations,
+ 	 we can end up with all our available ports in use for 
+@@ -2810,27 +2850,40 @@
+       if (s->source_addr.sa.sa_family == AF_INET6)
+ 	{
+ 	  int opt = 1;
+-
++	  
+ 	  if (setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &opt, sizeof(opt)) == -1)
+ 	    {
+ 	      close(fd);
+ 	      return -1;
+ 	    }
+ 	}
+-      
++
+       if (local_bind(fd, &s->source_addr, s->interface, s->ifindex, 0))
+-	return fd;
++	{
++	  if (connect(fd, &s->addr.sa, sa_len(&s->addr)) == -1)
++	    connecterr = 1;
++	  else
++	    return fd;
++	}
+ 
+       /* don't log errors due to running out of available ports, we handle those. */
+-      if (!sockaddr_isnull(&s->source_addr) || errno != EADDRINUSE)
++      if (connecterr || !sockaddr_isnull(&s->source_addr) || errno != EADDRINUSE)
+ 	{
+-	  if (s->interface[0] == 0)
++	  char *mess;
++
++	  if (connecterr)
++	    mess = _("failed to connect server socket to %s: %s");
++	  else
++	    mess = _("failed to bind server socket to %s: %s");
++
++	  if (connecterr)
++	    (void)prettyprint_addr(&s->addr, daemon->addrbuff);
++	  else if (s->interface[0] == 0)
+ 	    (void)prettyprint_addr(&s->source_addr, daemon->addrbuff);
+ 	  else
+ 	    safe_strncpy(daemon->addrbuff, s->interface, ADDRSTRLEN);
+ 	  
+-	  my_syslog(LOG_ERR, _("failed to bind server socket to %s: %s"),
+-		    daemon->addrbuff, strerror(errno));
++	  my_syslog(LOG_ERR, mess, daemon->addrbuff, strerror(errno));
+ 	}
+ 	  
+       close(fd);
+@@ -2839,14 +2892,15 @@
+   return -1;
+ }
+ 
+-/* compare source addresses and interface, serv2 can be null. */
++/* compare source/dest addresses and interface, serv2 can be null. */
+ static int server_isequal(const struct server *serv1,
+ 			 const struct server *serv2)
+ {
+   return (serv2 &&
+-    serv2->ifindex == serv1->ifindex &&
+-    sockaddr_isequal(&serv2->source_addr, &serv1->source_addr) &&
+-    strncmp(serv2->interface, serv1->interface, IF_NAMESIZE) == 0);
++	  serv2->ifindex == serv1->ifindex &&
++	  sockaddr_isequal(&serv2->source_addr, &serv1->source_addr) &&
++	  sockaddr_isequal(&serv2->addr, &serv1->addr) &&
++	  strncmp(serv2->interface, serv1->interface, IF_NAMESIZE) == 0);
+ }
+ 
+ /* fdlp points to chain of randomfds already in use by transaction.
+@@ -3292,8 +3346,8 @@
+ void resend_query(void)
+ {
+   if (daemon->srv_save)
+-    server_send(daemon->srv_save, daemon->fd_save,
+-		daemon->packet, daemon->packet_len);
++    while(retry_send(server_send(daemon->srv_save, daemon->fd_save,
++				 daemon->packet, daemon->packet_len)));
+ }
+ 
+ /* A server record is going away, remove references to it */
+diff -ruN a/src/helper.c b/src/helper.c
+--- a/src/helper.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/helper.c	2026-12-16 13:54:10.000000000 -0700
+@@ -712,13 +712,7 @@
+ 	  break;
+ 
+       if (next && (next != buf))
+-	{
+-	  char *p;
+-	  /* No "=" in value */
+-	  if ((p = strchr((char *)buf, '=')))
+-	    *p = 0;
+-	  val = (char *)buf;
+-	}
++	val = (char *)buf;
+     }
+   
+   my_setenv(env, val, err);
+diff -ruN a/src/landlock.c b/src/landlock.c
+--- a/src/landlock.c	1969-12-31 17:00:00.000000000 -0700
++++ b/src/landlock.c	2026-12-16 13:54:10.000000000 -0700
+@@ -0,0 +1,298 @@
++/* dnsmasq is Copyright (c) 2000-2026 Simon Kelley
++
++   This program is free software; you can redistribute it and/or modify
++   it under the terms of the GNU General Public License as published by
++   the Free Software Foundation; version 2 dated June, 1991, or
++   (at your option) version 3 dated 29 June, 2007.
++
++   This program is distributed in the hope that it will be useful,
++   but WITHOUT ANY WARRANTY; without even the implied warranty of
++   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++   GNU General Public License for more details.
++
++   You should have received a copy of the GNU General Public License
++   along with this program.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++/* Optional Landlock sandbox (--sandbox) for the main process.
++
++   Applied once at the end of start-up, after privileges are dropped and the
++   script helper has been forked, so the helper is not affected. From then on
++   the main process (and the TCP children it forks) can only read the files
++   and directories which the configuration says will be re-read, write the log
++   file, remove the pid file, and never execute anything.
++
++   Everything which dnsmasq keeps open from start-up (sockets, the lease file,
++   the dump file, the inotify fd) keeps working, since Landlock only checks
++   opens which happen after the ruleset is enforced.
++
++   The constants are defined here rather than taken from <linux/landlock.h>
++   so that this builds with old kernel headers. The kernel tells us which
++   ABI it supports and we only ask for what it knows about. */
++
++#include "dnsmasq.h"
++
++#ifdef HAVE_LANDLOCK
++
++#include <sys/syscall.h>
++#include <sys/prctl.h>
++#include <libgen.h>
++
++#ifndef __NR_landlock_create_ruleset
++/* Kernel headers too old to know about Landlock: syscall() gives ENOSYS. */
++#  define __NR_landlock_create_ruleset -1
++#  define __NR_landlock_add_rule -1
++#  define __NR_landlock_restrict_self -1
++#endif
++
++#define LL_CREATE_RULESET_VERSION  (1U << 0)
++#define LL_RULE_PATH_BENEATH       1
++
++#define LL_FS_EXECUTE      (1ULL << 0)
++#define LL_FS_WRITE_FILE   (1ULL << 1)
++#define LL_FS_READ_FILE    (1ULL << 2)
++#define LL_FS_READ_DIR     (1ULL << 3)
++#define LL_FS_REMOVE_FILE  (1ULL << 5)
++#define LL_FS_MAKE_REG     (1ULL << 8)
++#define LL_FS_REFER        (1ULL << 13)  /* ABI 2 */
++#define LL_FS_TRUNCATE     (1ULL << 14)  /* ABI 3 */
++#define LL_FS_IOCTL_DEV    (1ULL << 15)  /* ABI 5 */
++
++#define LL_SCOPE_ABSTRACT_UNIX (1ULL << 0) /* ABI 6 */
++#define LL_SCOPE_SIGNAL        (1ULL << 1) /* ABI 6 */
++
++/* Rights which make sense on something other than a directory. */
++#define LL_FS_FILE_RIGHTS (LL_FS_EXECUTE | LL_FS_WRITE_FILE | LL_FS_READ_FILE | \
++			   LL_FS_TRUNCATE | LL_FS_IOCTL_DEV)
++
++struct ll_ruleset_attr {
++  uint64_t handled_access_fs;
++  uint64_t handled_access_net;
++  uint64_t scoped;
++};
++
++struct ll_path_beneath_attr {
++  uint64_t allowed_access;
++  int32_t parent_fd;
++} __attribute__((packed));
++
++static int ruleset_fd;
++static uint64_t handled_fs;
++
++/* Allow access to path. If parent is set, the rule goes on the directory
++   holding path rather than on path itself. Landlock rules belong to inodes,
++   and files like /etc/hosts and /etc/resolv.conf are usually replaced by
++   rename(), so a rule on the file itself would not survive the next edit.
++   Symlinks are followed first, so for /etc/resolv.conf -> /run/... the
++   directory allowed is the one the link points into. */
++static void allow(const char *path, uint64_t access, int parent)
++{
++  char *real, *dir = NULL;
++  struct ll_path_beneath_attr pb;
++  struct stat st;
++  int fd;
++
++  if (!path)
++    return;
++
++  if (!(real = realpath(path, NULL)))
++    {
++      /* A missing file may appear later: allow the directory it would be in. */
++      if (!parent || !(dir = strdup(path)) || !(real = realpath(dirname(dir), NULL)))
++	{
++	  my_syslog(LOG_WARNING, _("sandbox: cannot access %s: %s"), path, strerror(errno));
++	  free(dir);
++	  return;
++	}
++      free(dir);
++      dir = NULL;
++      parent = 0;
++    }
++
++  if (parent)
++    {
++      dir = real;
++      real = strdup(dirname(dir));
++      free(dir);
++      if (!real)
++	return;
++    }
++
++  if ((fd = open(real, O_PATH | O_CLOEXEC)) == -1 || fstat(fd, &st) == -1)
++    {
++      my_syslog(LOG_WARNING, _("sandbox: cannot access %s: %s"), real, strerror(errno));
++      if (fd != -1)
++	close(fd);
++      free(real);
++      return;
++    }
++
++  if (!S_ISDIR(st.st_mode))
++    access &= LL_FS_FILE_RIGHTS;
++
++  memset(&pb, 0, sizeof(pb));
++  pb.allowed_access = access & handled_fs;
++  pb.parent_fd = fd;
++
++  if (pb.allowed_access != 0 &&
++      syscall(__NR_landlock_add_rule, ruleset_fd, LL_RULE_PATH_BENEATH, &pb, 0) == -1)
++    my_syslog(LOG_WARNING, _("sandbox: cannot add rule for %s: %s"), real, strerror(errno));
++
++  close(fd);
++  free(real);
++}
++
++/* Directories are allowed to be read and listed. A file is re-read from
++   time to time, so allow reading files in its directory. */
++static void allow_read(const char *path)
++{
++  struct stat st;
++
++  if (path && stat(path, &st) == 0 && S_ISDIR(st.st_mode))
++    allow(path, LL_FS_READ_FILE | LL_FS_READ_DIR, 0);
++  else
++    allow(path, LL_FS_READ_FILE, 1);
++}
++
++static void allow_read_list(struct hostsfile *hf)
++{
++  for (; hf; hf = hf->next)
++    allow_read(hf->fname);
++}
++
++/* Returns 0 when the sandbox is in place or the kernel can't do it,
++   -1 with errno set on a real failure. */
++int landlock_sandbox(void)
++{
++  struct ll_ruleset_attr attr;
++  int abi;
++  int saved_errno;
++
++  abi = syscall(__NR_landlock_create_ruleset, NULL, 0, LL_CREATE_RULESET_VERSION);
++
++  if (abi < 0)
++    {
++      if (errno == ENOSYS || errno == EOPNOTSUPP)
++	{
++	  my_syslog(LOG_WARNING, _("sandbox: Landlock not available in this kernel, running without it"));
++	  return 0;
++	}
++      return -1;
++    }
++
++  /* ABI 1 handles bits 0 to 12, later versions add one right each. */
++  handled_fs = (1ULL << 13) - 1;
++  if (abi >= 2)
++    handled_fs |= LL_FS_REFER;
++  if (abi >= 3)
++    handled_fs |= LL_FS_TRUNCATE;
++  if (abi >= 5)
++    handled_fs |= LL_FS_IOCTL_DEV;
++
++  memset(&attr, 0, sizeof(attr));
++  attr.handled_access_fs = handled_fs;
++  /* Don't restrict TCP: upstream servers can be on any port and can
++     change at run time (servers-file, DBus), so there is no useful
++     fixed list of ports to allow. */
++  attr.handled_access_net = 0;
++  if (abi >= 6)
++    attr.scoped = LL_SCOPE_ABSTRACT_UNIX | LL_SCOPE_SIGNAL;
++
++  if ((ruleset_fd = syscall(__NR_landlock_create_ruleset, &attr, sizeof(attr), 0)) == -1)
++    return -1;
++
++  allow("/dev/null", LL_FS_READ_FILE | LL_FS_WRITE_FILE, 0);
++  /* localtime() re-checks the zone file when log lines are written. */
++  allow("/etc/localtime", LL_FS_READ_FILE, 1);
++#ifdef LOCALEDIR
++  allow(LOCALEDIR, LL_FS_READ_FILE | LL_FS_READ_DIR, 0);
++#endif
++
++  if (daemon->port != 0)
++    {
++      struct resolvc *res;
++
++      if (!option_bool(OPT_NO_HOSTS))
++	allow_read(HOSTSFILE);
++      allow_read_list(daemon->addn_hosts);
++
++      for (res = daemon->resolv_files; res; res = res->next)
++	allow_read(res->name);
++
++      allow_read(daemon->servers_file);
++    }
++
++#ifdef HAVE_DHCP
++  if (option_bool(OPT_ETHERS))
++    allow_read(ETHERSFILE);
++  allow_read_list(daemon->dhcp_hosts_file);
++  allow_read_list(daemon->dhcp_opts_file);
++#endif
++
++#ifdef HAVE_DHCP6
++  /* radv.c reads the interface MTU from here. */
++  if (daemon->doing_ra)
++    allow("/proc/sys/net/ipv6/conf", LL_FS_READ_FILE | LL_FS_READ_DIR, 0);
++#endif
++
++#ifdef HAVE_INOTIFY
++  {
++    struct dyndir *dd;
++
++    for (dd = daemon->dynamic_dirs; dd; dd = dd->next)
++      allow_read(dd->dname);
++  }
++#endif
++
++#ifdef HAVE_TFTP
++  if (option_bool(OPT_TFTP))
++    {
++      struct tftp_prefix *p;
++
++      if (daemon->tftp_prefix)
++	allow_read(daemon->tftp_prefix);
++      else
++	{
++	  my_syslog(MS_TFTP | LOG_WARNING, _("sandbox: no tftp-root set, TFTP can read any file"));
++	  allow("/", LL_FS_READ_FILE | LL_FS_READ_DIR, 0);
++	}
++
++      for (p = daemon->if_prefix; p; p = p->next)
++	allow_read(p->prefix);
++    }
++#endif
++
++#ifdef HAVE_DBUS
++  if (option_bool(OPT_DBUS))
++    {
++      allow("/etc/machine-id", LL_FS_READ_FILE, 0);
++      allow("/var/lib/dbus/machine-id", LL_FS_READ_FILE, 0);
++    }
++#endif
++
++  /* The log file is re-opened (and maybe created) on SIGUSR2 after log rotation. */
++  if (daemon->log_file && strcmp(daemon->log_file, "-") != 0)
++    allow(daemon->log_file, LL_FS_WRITE_FILE | LL_FS_MAKE_REG, 1);
++
++  /* The pid file is removed on exit. */
++  if (daemon->runfile)
++    allow(daemon->runfile, LL_FS_REMOVE_FILE, 1);
++
++  /* Not necessary if we're root, needed otherwise. */
++  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == -1 ||
++      syscall(__NR_landlock_restrict_self, ruleset_fd, 0) == -1)
++    {
++      saved_errno = errno;
++      close(ruleset_fd);
++      errno = saved_errno;
++      return -1;
++    }
++
++  close(ruleset_fd);
++
++  my_syslog(LOG_INFO, _("sandbox: Landlock ABI %d enforced"), abi);
++
++  return 0;
++}
++
++#endif
+diff -ruN a/src/lease.c b/src/lease.c
+--- a/src/lease.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/lease.c	2026-12-16 13:54:10.000000000 -0700
+@@ -527,7 +527,7 @@
+ 
+ /* Find interfaces associated with leases at start-up. This gets updated as
+    we do DHCP transactions, but information about directly-connected subnets
+-   is useful from scrips and necessary for determining SLAAC addresses from
++   is useful from scripts and necessary for determining SLAAC addresses from
+    start-time. */
+ void lease_find_interfaces(time_t now)
+ {
+@@ -1027,6 +1027,13 @@
+     lease->old_hostname = lease->hostname;
+ 
+   lease->hostname = lease->fqdn = NULL;
++
++#ifdef HAVE_DHCP6
++  /* A lease which had a hostname when slaac_add_addrs() was called on it
++     may have slaac-address records. Since it no longer has a hostname,
++     they are no-longer valid, so update to remove them */
++  slaac_add_addrs(lease, 0, 0);
++#endif
+ }
+ 
+ void lease_calc_fqdns(void)
+@@ -1151,6 +1158,10 @@
+   file_dirty = 1;
+   dns_dirty = 1; 
+   lease->flags |= LEASE_CHANGED; /* run script on change */
++#ifdef HAVE_DHCP6
++  slaac_add_addrs(lease, dnsmasq_time(), 0);
++#endif
++  
+ }
+ 
+ void lease_set_interface(struct dhcp_lease *lease, int interface, time_t now)
+@@ -1250,15 +1261,6 @@
+ 	}
+       else 
+ 	{
+-#ifdef HAVE_DHCP6
+-	  struct slaac_address *slaac, *tmp;
+-	  for (slaac = lease->slaac_address; slaac; slaac = tmp)
+-	    {
+-	      tmp = slaac->next;
+-	      free(slaac);
+-	    }
+-#endif
+-	  kill_name(lease);
+ #ifdef HAVE_SCRIPT
+ 	  queue_script(ACTION_DEL, lease, lease->old_hostname, now);
+ #endif
+@@ -1267,7 +1269,7 @@
+ #endif
+ 	  old_leases = lease->next;
+ 	  
+-	  free(lease->hostname); 
++	  kill_name(lease); /* frees slaac_addr, hostname and fqdn */
+ 	  free(lease->clid);
+ 	  free(lease->extradata);
+ 	  free(lease->agent_id);
+diff -ruN a/src/log.c b/src/log.c
+--- a/src/log.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/log.c	2026-12-16 13:54:10.000000000 -0700
+@@ -97,27 +97,30 @@
+       entries_alloced = 1;
+     }
+ 
+-  /* If we're running as root and going to change uid later,
+-     change the ownership here so that the file is always owned by
+-     the dnsmasq user. Then logrotate can just copy the owner.
+-     Failure of the chown call is OK, (for instance when started as non-root).
+-     
+-     If we've created a file with group-id root, we also make
+-     the file group-writable. This gives processes in the root group
+-     write access to the file and avoids the problem that on some systems,
+-     once the file is owned by the dnsmasq user, it can't be written
+-     whilst dnsmasq is running as root during startup.
+- */
+   if (log_to_file && !log_stderr && ent_pw && ent_pw->pw_uid != 0)
+     {
+       struct stat ls;
+-      if (getgid() == 0 && fstat(log_fd, &ls) == 0 && ls.st_gid == 0 &&
+-	  (ls.st_mode & S_IWGRP) == 0)
+-	(void)fchmod(log_fd, ls.st_mode | S_IWGRP);
+-      if (fchown(log_fd, ent_pw->pw_uid, -1) != 0)
+-	ret = errno;
++      
++      /* Only mess with permissions for regular files, not (eg) /dev/null */
++      if (fstat(log_fd, &ls) == 0 && S_ISREG(ls.st_mode))
++	{
++	  /* If we're running as root and going to change uid later,
++	     change the ownership here so that the file is always owned by
++	     the dnsmasq user. Then logrotate can just copy the owner. */
++	  if (fchown(log_fd, ent_pw->pw_uid, -1) != 0)
++	    ret = errno;
++	  
++	  /* If we've created a file with group-id root, we also make
++	     the file group-writable. This gives processes in the root group
++	     write access to the file and avoids the problem that on some systems,
++	     once the file is owned by the dnsmasq user, it can't be written
++	     whilst dnsmasq is running as root during startup.
++	     Failure of the chown call is OK, (for instance when started as non-root). */
++	  if (getgid() == 0 && ls.st_gid == 0 && (ls.st_mode & S_IWGRP) == 0)
++	    (void)fchmod(log_fd, ls.st_mode | S_IWGRP);
++	}
+     }
+-
++  
+   return ret;
+ }
+ 
+diff -ruN a/src/loop.c b/src/loop.c
+--- a/src/loop.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/loop.c	2026-12-16 13:54:10.000000000 -0700
+@@ -41,8 +41,7 @@
+ 	 if ((fd = allocate_rfd(&rfds, serv)) == -1)
+ 	   continue;
+ 	 
+-	 while (retry_send(sendto(fd, daemon->packet, len, 0, 
+-				  &serv->addr.sa, sa_len(&serv->addr))));
++	 while (retry_send(server_send(serv, fd, daemon->packet, len)));
+        }
+ 
+    free_rfds(&rfds);
+diff -ruN a/src/network.c b/src/network.c
+--- a/src/network.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/network.c	2026-12-16 13:54:10.000000000 -0700
+@@ -1254,19 +1254,14 @@
+   int advice = 0;
+ 
+   for (iface = daemon->interfaces; iface; iface = iface->next)
+-    if (!iface->dns_auth)
++    if (!iface->dns_auth && !iface->warned &&
++	iface->addr.sa.sa_family == AF_INET && !private_net(iface->addr.in.sin_addr, 1))
+       {
+-	if (iface->addr.sa.sa_family == AF_INET)
+-	  {
+-	    if (!private_net(iface->addr.in.sin_addr, 1))
+-	      {
+-		inet_ntop(AF_INET, &iface->addr.in.sin_addr, daemon->addrbuff, ADDRSTRLEN);
+-		iface->warned = advice = 1;
+-		my_syslog(LOG_WARNING, 
+-			  _("LOUD WARNING: listening on %s may accept requests via interfaces other than %s"),
+-			  daemon->addrbuff, iface->name);
+-	      }
+-	  }
++	inet_ntop(AF_INET, &iface->addr.in.sin_addr, daemon->addrbuff, ADDRSTRLEN);
++	iface->warned = advice = 1;
++	my_syslog(LOG_WARNING, 
++		  _("LOUD WARNING: listening on %s may accept requests via interfaces other than %s"),
++		  daemon->addrbuff, iface->name);
+       }
+   
+   if (advice)
+@@ -1462,7 +1457,7 @@
+   
+   /* when using random ports, servers which would otherwise use
+      the INADDR_ANY/port0 socket have sfd set to NULL, this is 
+-     anything without an explictly set source port. */
++     anything without an explicitly set source port. */
+   if (!daemon->osport)
+     {
+       errno = 0;
+diff -ruN a/src/nftset.c b/src/nftset.c
+--- a/src/nftset.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/nftset.c	2026-12-16 13:54:10.000000000 -0700
+@@ -25,7 +25,11 @@
+ #include <arpa/inet.h>
+ 
+ static struct nft_ctx *ctx = NULL;
+-static const char *cmd_add = "add element %s { %s }";
++/* Delete-then-add refreshes an element's timeout. The leading add lets the
++   delete succeed when the element is not present. */
++static const char *cmd_add = "add element %s { %s }\n"
++                             "delete element %s { %s }\n"
++                             "add element %s { %s }";
+ static const char *cmd_del = "delete element %s { %s }";
+ 
+ void nftset_init()
+@@ -38,9 +42,17 @@
+   nft_ctx_buffer_error(ctx);
+ }
+ 
++static int nftset_format(char *buf, size_t sz, const char *setname,
++			 const char *addr, int remove)
++{
++  if (remove)
++    return snprintf(buf, sz, cmd_del, setname, addr);
++
++  return snprintf(buf, sz, cmd_add, setname, addr, setname, addr, setname, addr);
++}
++
+ int add_to_nftset(const char *setname, const union all_addr *ipaddr, int flags, int remove)
+ {
+-  const char *cmd = remove ? cmd_del : cmd_add;
+   int ret, af = (flags & F_IPV4) ? AF_INET : AF_INET6;
+   size_t new_sz;
+   char *err_str, *new, *nl;
+@@ -62,10 +74,10 @@
+     }
+   
+   if (cmd_buf_sz == 0)
+-    new_sz = 150; /* initial allocation */
++    new_sz = 400; /* initial allocation */
+   else
+-    new_sz = snprintf(cmd_buf, cmd_buf_sz, cmd, setname, daemon->addrbuff);
+-  
++    new_sz = nftset_format(cmd_buf, cmd_buf_sz, setname, daemon->addrbuff, remove);
++
+   if (new_sz > cmd_buf_sz)
+     {
+       if (!(new = whine_malloc(new_sz + 10)))
+@@ -75,7 +87,7 @@
+ 	free(cmd_buf);
+       cmd_buf = new;
+       cmd_buf_sz = new_sz + 10;
+-      snprintf(cmd_buf, cmd_buf_sz, cmd, setname, daemon->addrbuff);
++      nftset_format(cmd_buf, cmd_buf_sz, setname, daemon->addrbuff, remove);
+     }
+ 
+   ret = nft_run_cmd_from_buffer(ctx, cmd_buf);
+diff -ruN a/src/option.c b/src/option.c
+--- a/src/option.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/option.c	2026-12-16 13:54:10.000000000 -0700
+@@ -201,6 +201,7 @@
+ #define LOPT_LEASEQUERY    389
+ #define LOPT_SPLIT_RELAY   390
+ #define LOPT_LOG_MALLOC    391
++#define LOPT_SANDBOX       392
+ 
+ #ifdef HAVE_GETOPT_LONG
+ static const struct option opts[] =  
+@@ -403,6 +404,7 @@
+     { "max-tcp-connections", 1, 0, LOPT_MAX_PROCS },
+     { "leasequery", 2, 0, LOPT_LEASEQUERY },
+     { "log-malloc", 0, 0, LOPT_LOG_MALLOC },
++    { "sandbox", 0, 0, LOPT_SANDBOX },
+     { NULL, 0, 0, 0 }
+   };
+ 
+@@ -424,7 +426,7 @@
+   { 'b', OPT_BOGUSPRIV, NULL, gettext_noop("Fake reverse lookups for RFC1918 private address ranges."), NULL },
+   { 'B', ARG_DUP, "<ipaddr>", gettext_noop("Treat ipaddr as NXDOMAIN (defeats Verisign wildcard)."), NULL }, 
+   { 'c', ARG_ONE, "<integer>", gettext_noop("Specify the size of the cache in entries (defaults to %s)."), "$" },
+-  { 'C', ARG_DUP, "<path>", gettext_noop("Specify configuration file (defaults to %s)."), CONFFILE },
++  { 'C', ARG_DUP, "[<path>]", gettext_noop("Specify configuration file (defaults to %s)."), CONFFILE },
+   { 'd', OPT_DEBUG, NULL, gettext_noop("Do NOT fork into the background: run in debug mode."), NULL },
+   { 'D', OPT_NODOTS_LOCAL, NULL, gettext_noop("Do NOT forward queries with no domain part."), NULL }, 
+   { 'e', OPT_SELFMX, NULL, gettext_noop("Return self-pointing MX records for local hosts."), NULL },
+@@ -612,6 +614,7 @@
+   { LOPT_CACHE_RR, ARG_DUP, "<RR-type>", gettext_noop("Cache this DNS resource record type."), NULL },
+   { LOPT_MAX_PROCS, ARG_ONE, "<integer>", gettext_noop("Maximum number of concurrent tcp connections."), NULL },
+   { LOPT_LOG_MALLOC, OPT_LOG_MALLOC, NULL, gettext_noop("Log memory allocation for debugging."), NULL },
++  { LOPT_SANDBOX, OPT_SANDBOX, NULL, gettext_noop("Restrict file access of the running daemon with Landlock."), NULL },
+   { 0, 0, NULL, NULL, NULL }
+ }; 
+ 
+@@ -745,7 +748,7 @@
+ {
+   char *p;
+ 
+-  if (!a)
++  if (!a || *a == 0)
+     return 0;
+ 
+   unhide_metas(a);
+@@ -771,11 +774,14 @@
+   
+   if (!numeric_check(a))
+     return 0;
++  
+   x = strtoul(a, NULL, 10);
+-  if (errno || x > UINT32_MAX) {
+-    errno = 0;
+-    return 0;
+-  }
++  if (errno || x > UINT32_MAX)
++    {
++      errno = 0;
++      return 0;
++    }
++  
+   *res = (u32)x;
+   return 1;
+ }
+@@ -1383,7 +1389,7 @@
+       netid = netid->next;
+       /* Note: don't use dhcp_netid_free() here, since that 
+ 	 frees a list linked on netid->next. Where a netid_list
+-	 is used that's because the the ->next pointers in the
++	 is used that's because the ->next pointers in the
+ 	 netids are being used to temporarily construct 
+ 	 a list of valid tags. */
+       free(tmplist->list->net);
+@@ -1471,58 +1477,45 @@
+   
+   while (arg)
+     {
++      char *start = arg;
+       comma = split(arg);      
+-
+-      for (cp = arg; *cp; cp++)
++      
++      if (strstr(arg, "option:") == arg)
++	start = arg+7;
++#ifdef HAVE_DHCP6
++      else if (strstr(arg, "option6:") == arg)
++	{
++	  start = arg+8;
++	  is6 = 1;
++	}
++#endif
++      else if (strstr(arg, "option4:") == arg)
++	start = arg+8;
++      
++      for (cp = start; *cp; cp++)
+ 	if (*cp < '0' || *cp > '9')
+ 	  break;
+       
+       if (!*cp)
+ 	{
+-	  new->opt = atoi(arg);
++	  new->opt = atoi(start);
+ 	  opt_len = 0;
+ 	  option_ok = 1;
+ 	  break;
+ 	}
+-      
+-      if (strstr(arg, "option:") == arg)
++
++      /* option*:<opt>|<optname> must follow tag and vendor string. */
++      if (start != arg)
+ 	{
+-	  if ((new->opt = lookup_dhcp_opt(AF_INET, arg+7)) != -1)
++	  if ((new->opt = lookup_dhcp_opt(is6 ? AF_INET6: AF_INET, start)) != -1)
+ 	    {
+-	      opt_len = lookup_dhcp_len(AF_INET, new->opt);
++	      opt_len = lookup_dhcp_len(is6 ? AF_INET6: AF_INET, new->opt);
+ 	      /* option:<optname> must follow tag and vendor string. */
+ 	      if (!(opt_len & OT_INTERNAL) || flags == DHOPT_MATCH)
+ 		option_ok = 1;
+ 	    }
+ 	  break;
+ 	}
+-#ifdef HAVE_DHCP6
+-      else if (strstr(arg, "option6:") == arg)
+-	{
+-	  for (cp = arg+8; *cp; cp++)
+-	    if (*cp < '0' || *cp > '9')
+-	      break;
+-	 
+-	  if (!*cp)
+-	    {
+-	      new->opt = atoi(arg+8);
+-	      opt_len = 0;
+-	      option_ok = 1;
+-	    }
+-	  else
+-	    {
+-	      if ((new->opt = lookup_dhcp_opt(AF_INET6, arg+8)) != -1)
+-		{
+-		  opt_len = lookup_dhcp_len(AF_INET6, new->opt);
+-		  if (!(opt_len & OT_INTERNAL) || flags == DHOPT_MATCH)
+-		    option_ok = 1;
+-		}
+-	    }
+-	  /* option6:<opt>|<optname> must follow tag and vendor string. */
+-	  is6 = 1;
+-	  break;
+-	}
+-#endif
+       else if (strstr(arg, "vendor:") == arg)
+ 	{
+ 	  new->u.vendor_class = (unsigned char *)opt_string_alloc(arg+7);
+@@ -1701,7 +1694,7 @@
+ 	  parse_hex(comma, new->val, digs, (flags & DHOPT_MATCH) ? &new->u.wildcard_mask : NULL, NULL);
+ 	  new->flags |= DHOPT_HEX;
+ 	}
+-      else if (is_dec)
++      else if (is_dec && !(opt_len & OT_DHCP6_VENDOR))
+ 	{
+ 	  int i, val = atoi(comma);
+ 	  /* assume numeric arg is 1 byte except for
+@@ -1905,6 +1898,48 @@
+ 	      new->val = newp;
+ 	      new->len = p - newp;
+ 	    }
++	  else if (comma && (opt_len & OT_DHCP6_VENDOR))
++	    {
++	      /* First arg is Enterprise ID (4 bytes)
++		 subsequent are length fields (2 bytes each) + string */
++	      int enterprise, i, commas = 1;
++	      unsigned char *p, *newp;
++
++	      for (i = 0; comma[i]; i++)
++		if (comma[i] == ',')
++		  commas++;
++
++	      newp = opt_malloc(strlen(comma)+(2*commas)+4);
++	      p = newp;
++	      arg = comma;
++	      comma = split(arg);
++
++	      if (atoi_check(arg, &enterprise))
++		PUTLONG(enterprise, p);
++	      else
++		goto_err(_("bad or missing enterprise ID in dhcp-option"));
++		  
++	      arg = comma;
++	      comma = split(arg);
++
++	      if (!arg || !*arg)
++	      goto_err(_("missing vendor class in dhcp-option"));
++
++	      while (arg && *arg)
++		{
++		  u16 len = strlen(arg);
++		  unhide_metas(arg);
++		  PUTSHORT(len, p);
++		  memcpy(p, arg, len);
++		  p += len;
++
++		  arg = comma;
++		  comma = split(arg);
++		}
++
++	      new->val = newp;
++	      new->len = p - newp;
++	    }
+ 	  else if (comma && (opt_len & OT_RFC1035_NAME))
+ 	    {
+ 	      unsigned char *p = NULL, *q, *newp, *end;
+@@ -1965,7 +2000,7 @@
+ 
+   if (flags == DHOPT_PXE_OPT &&  (new->flags & DHOPT_VENDOR))
+     goto_err(_("No vendor-encap options allowed in dhcp-option-pxe")); 
+-      
++
+   if (flags == DHOPT_MATCH)
+     {
+       if ((new->flags & (DHOPT_ENCAPSULATE | DHOPT_VENDOR)) ||
+@@ -2800,7 +2835,7 @@
+ 	break;
+       }
+       
+-    case LOPT_CPE_ID: /* --add-dns-client */
++    case LOPT_CPE_ID: /* --add-cpe-id */
+       if (arg)
+ 	daemon->dns_client_id = opt_string_alloc(arg);
+       break;
+@@ -5014,7 +5049,7 @@
+ 	    new->target = target;
+ 	    new->ttl = ttl;
+ 
+-	    for (arg += arglen+1; *arg && isspace((unsigned char)*arg); arg++);
++	    for (arg += arglen+1; arg != last && (!*arg || isspace((unsigned char)*arg)); arg++);
+ 	  }
+       
+ 	break;
+@@ -5953,8 +5988,8 @@
+ {
+   size_t argbuf_size = 300;
+   char *argbuf = safe_malloc(argbuf_size);
+-  int option, testmode = 0;
+-  char *arg, *conffile = NULL;
++  int option, testmode = 0, conf_read = 0;
++  char *arg;
+   
+   opterr = 0;
+   
+@@ -6063,13 +6098,15 @@
+         }
+       else if (option == 'C')
+ 	{
+-          if (!conffile)
+-	    conffile = opt_string_alloc(arg);
+-	  else
++          char *conffile = opt_string_alloc(arg);
++
++	  /* Inhibit /etc/dnsmasq.conf even if no file given */
++	  conf_read = 1;
++
++	  if (conffile)
+ 	    {
+-	      char *extra = opt_string_alloc(arg);
+-	      one_file(extra, 0);
+-	      free(extra);
++	      one_file(conffile, 0);
++	      free(conffile);
+ 	    }
+ 	}
+       else
+@@ -6085,12 +6122,7 @@
+ 
+   free(argbuf);
+ 
+-  if (conffile)
+-    {
+-      one_file(conffile, 0);
+-      free(conffile);
+-    }
+-  else
++  if (!conf_read)
+     one_file(CONFFILE, LOPT_CONF_OPT);
+ 
+   /* Add TXT records if wanted */
+diff -ruN a/src/poll.c b/src/poll.c
+--- a/src/poll.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/poll.c	2026-12-16 13:54:10.000000000 -0700
+@@ -100,13 +100,13 @@
+ 	 {
+ 	   /* Array too small. Extend. */
+ 	   struct pollfd *new;
++	   nfds_t newsize = (arrsize == 0) ? 64 : arrsize * 2;
+ 
+-	   arrsize = (arrsize == 0) ? 64 : arrsize * 2;
+-
+-	   if (!(new = whine_realloc(pollfds, arrsize * sizeof(struct pollfd))))
++	   if (!(new = whine_realloc(pollfds, newsize * sizeof(struct pollfd))))
+ 	     return;
+ 
+ 	   pollfds = new;
++	   arrsize = newsize;
+ 	 }
+ 
+        memmove(&pollfds[i+1], &pollfds[i], (nfds - i) * sizeof(struct pollfd));
+diff -ruN a/src/radv.c b/src/radv.c
+--- a/src/radv.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/radv.c	2026-12-16 13:54:10.000000000 -0700
+@@ -58,7 +58,7 @@
+ 			unsigned int preferred, unsigned int valid, void *vparam);
+ static int iface_search(struct in6_addr *local,  int prefix,
+ 			int scope, int if_index, int flags, 
+-			unsigned int prefered, unsigned int valid, void *vparam);
++			unsigned int preferred, unsigned int valid, void *vparam);
+ static int add_lla(int index, unsigned int type, char *mac, size_t maclen, void *parm);
+ static void new_timeout(struct dhcp_context *context, char *iface_name, time_t now);
+ static unsigned int calc_lifetime(struct ra_interface *ra);
+@@ -400,6 +400,10 @@
+ 	up = &context->next;
+     }
+     
++  /* Adding the prefixes above may have moved the packet buffer,
++     so find the header again before writing to it. */
++  ra = daemon->outpacket.iov_base;
++
+   /* If we're advertising only old prefixes, set router lifetime to zero. */
+   if (old_prefix && !parm.found_context)
+     ra->lifetime = htons(0);
+@@ -531,6 +535,9 @@
+       put_opt6(&parm.link_local, IN6ADDRSZ);
+     }
+ 
++  /* The options added since then may have moved the buffer again. */
++  ra = daemon->outpacket.iov_base;
++
+   /* set managed bits unless we're providing only RA on this link */
+   if (parm.managed)
+     ra->flags |= 0x80; /* M flag, managed, */
+@@ -608,6 +615,7 @@
+ 	  int do_slaac = 0;
+ 	  int deprecate  = 0;
+ 	  int constructed = 0;
++	  int have_lease = 0;
+ 	  int adv_router = 0;
+ 	  int off_link = 0;
+ 	  unsigned int time = 0xffffffff;
+@@ -660,6 +668,8 @@
+ 		    if (time < ((unsigned int)(3 * param->adv_interval)))
+ 		      time = 3 * param->adv_interval;
+ 		  }
++		if (context->flags & CONTEXT_SETLEASE)
++		  have_lease = 1;
+ 
+ 		if (context->flags & CONTEXT_DEPRECATE)
+ 		  deprecate = 1;
+@@ -697,7 +707,19 @@
+ 	  /* configured time is ceiling */
+ 	  if (!constructed || valid > time)
+ 	    valid = time;
+-	  
++
++	  /* For CONSTRUCTED prefixes an explicitly configured lease time is
++	     also a floor: an upstream delegating with very short lifetimes
++	     (mobile links) would otherwise churn the addresses of any client
++	     that sleeps through a few RAs. Deprecation still wins below. */
++	  if (constructed && have_lease && !deprecate && !(flags & IFACE_DEPRECATED))
++	    {
++	      if (valid < time)
++		valid = time;
++	      if (preferred < time)
++		preferred = time;
++	    }
++
+ 	  if (flags & IFACE_DEPRECATED)
+ 	    preferred = 0;
+ 	  
+diff -ruN a/src/rfc1035.c b/src/rfc1035.c
+--- a/src/rfc1035.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/rfc1035.c	2026-12-16 13:54:10.000000000 -0700
+@@ -560,7 +560,7 @@
+ 	  soa_len = strlen(daemon->workspacename);
+ 
+ 	  /* SOA must be for the name we're interested in. */
+-	  if (soa_len <= name_len && memcmp(daemon->workspacename, name + name_len - soa_len, soa_len) == 0)
++	  if (hostname_issubdomain(daemon->workspacename, name) != 0)
+ 	    {
+ 	      int prefix = name_len - soa_len;
+ 	      
+@@ -574,7 +574,8 @@
+ 	      
+ 	      for (j = 0; j < 2; j++) /* MNAME, RNAME */
+ 		{
+-		  if (!extract_name(header, qlen, &p, daemon->workspacename, EXTR_NAME_EXTRACT, 0))
++		  if (!extract_name(header, qlen, &p, daemon->workspacename, EXTR_NAME_EXTRACT, 0) ||
++		      (p - psave > rdlen))
+ 		    {
+ 		      if (cache)
+ 			blockdata_free(addr.rrblock.rrdata);
+@@ -585,16 +586,14 @@
+ 		    {
+ 		      len = to_wire(daemon->workspacename);
+ 		      if (!blockdata_expand(addr.rrblock.rrdata, addr.rrblock.datalen, daemon->workspacename, len))
+-			{
+-			  blockdata_free(addr.rrblock.rrdata);
+-			  return 0;
+-			}
+-
++			return 0;
++		      
+ 		      addr.rrblock.datalen += len;
+ 		    }
+ 		}
+ 
+-	      if (!CHECK_LEN(header, p, qlen, 20))
++	      if (!CHECK_LEN(header, p, qlen, 20) ||
++		  (p - psave + 20 > rdlen))
+ 		{
+ 		  if (cache)
+ 		    blockdata_free(addr.rrblock.rrdata);
+@@ -607,11 +606,8 @@
+ 		  int secflag = 0;
+ 
+ 		  if (!blockdata_expand(addr.rrblock.rrdata, addr.rrblock.datalen, (char *)p, 20))
+-		    {
+-		      blockdata_free(addr.rrblock.rrdata);
+-		      return 0;
+-		    }
+-		  
++		    return 0;
++		    		  
+ 		  addr.rrblock.datalen += 20;
+ 		  
+ #ifdef HAVE_DNSSEC
+@@ -942,10 +938,8 @@
+ 			    {
+ 			      /* Copy the rest of the RR and end. */
+ 			      if (!blockdata_expand(addr.rrblock.rrdata, addr.rrblock.datalen, (char *)p1, endrr - p1))
+-				{
+-				  blockdata_free(addr.rrblock.rrdata);
+-				  return 0;
+-				}
++				return 0;
++				
+ 			      addr.rrblock.datalen += endrr - p1;
+ 			    }
+ 			  else if (desc == 0)
+@@ -962,11 +956,8 @@
+ 			      
+ 			      len = to_wire(name);
+ 			      if (!blockdata_expand(addr.rrblock.rrdata, addr.rrblock.datalen, name, len))
+-				{
+-				  blockdata_free(addr.rrblock.rrdata);
+-				  return 0;
+-				}
+-			      
++				return 0;
++							      
+ 			      addr.rrblock.datalen += len;
+ 			    }
+ 			  else
+@@ -976,11 +967,8 @@
+ 				desc = endrr - p1;
+ 
+ 			      if (!blockdata_expand(addr.rrblock.rrdata, addr.rrblock.datalen, (char *)p1, desc))
+-				{
+-				  blockdata_free(addr.rrblock.rrdata);
+-				  return 0;
+-				}
+-
++				return 0;
++				
+ 			      addr.rrblock.datalen += desc;
+ 			      p1 += desc;
+ 			    }
+@@ -1021,7 +1009,11 @@
+ 		      if (ipsets)
+ 			{
+ 			  if (daemon->pipe_to_parent != -1)
+-			    cache_send_ipset(PIPE_OP_IPSET, ipsets, flags, &addr);
++			    {
++			      pipe_hold_alarm(1);
++			      cache_send_ipset(PIPE_OP_IPSET, ipsets, flags, &addr);
++			      pipe_hold_alarm(0);
++			    }
+ 			  else
+ 			    for (ipsets_cur = ipsets->sets; *ipsets_cur; ipsets_cur++)
+ 			      if (add_to_ipset(*ipsets_cur, &addr, flags, 0) == 0)
+@@ -1032,7 +1024,11 @@
+ 		      if (nftsets)
+ 			{
+ 			  if (daemon->pipe_to_parent != -1)
+-			    cache_send_ipset(PIPE_OP_NFTSET, nftsets, flags, &addr);
++			    {
++			      pipe_hold_alarm(1);
++			      cache_send_ipset(PIPE_OP_NFTSET, nftsets, flags, &addr);
++			      pipe_hold_alarm(0);
++			    }
+ 			  else
+ 			    for (nftsets_cur = nftsets->sets; *nftsets_cur; nftsets_cur++)
+ 			      if (add_to_nftset(*nftsets_cur, &addr, flags, 0) == 0)
+diff -ruN a/src/rfc2131.c b/src/rfc2131.c
+--- a/src/rfc2131.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/rfc2131.c	2026-12-16 13:54:10.000000000 -0700
+@@ -784,9 +784,12 @@
+ 	      save = client_hostname[ml];
+ 	      client_hostname[ml] = 0;
+ 	    }
+-	  
++
++	  /* The name is registered in the DNS after strip_hostname(), which drops
++	     everything from the first '.'. A name which matches up to a label
++	     boundary ("wpad.", "wpad.lan", "wpad.x") must therefore match too. */
+ 	  if (hostname_isequal(client_hostname, m->name) &&
+-	      (save == 0 || m->wildcard))
++	      (save == 0 || save == '.' || m->wildcard))
+ 	    {
+ 	      m->netid->next = netid;
+ 	      netid = m->netid;
+@@ -1611,7 +1614,8 @@
+ 		  lease->extradata_size = lease->extradata_len = 0;
+ 		  
+ 		  add_extradata_opt(lease, option_find(mess, sz, OPTION_VENDOR_ID, 1));
+-		  add_extradata_opt(lease, option_find(mess, sz, OPTION_HOSTNAME, 1));
++		  lease_add_extradata(lease, (unsigned char *)client_hostname, 
++			      client_hostname ? strlen(client_hostname) : 0, 0);
+ 		  add_extradata_opt(lease, oui);
+ 		  add_extradata_opt(lease, serial);
+ 		  add_extradata_opt(lease, class);
+@@ -3148,7 +3152,10 @@
+ 		  
+ 		  if (!(endopt = option_find1((&mess->options[0] + sizeof(u32)), ((unsigned char *)mess) + sz, OPTION_END, 0)) ||
+ 		      (endopt + 24 > (unsigned char *)(mess + 1)))
+-		    continue;
++		    {
++		      endopt = NULL;
++		      continue;
++		    }
+ 		  
+ 		  endopt[1] = 21; /* length */
+ 		  endopt[2] = SUBOPT_SUBNET_SELECT;
+diff -ruN a/src/rfc3315.c b/src/rfc3315.c
+--- a/src/rfc3315.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/rfc3315.c	2026-12-16 13:54:10.000000000 -0700
+@@ -90,7 +90,7 @@
+   /* Mark these so we only match each at most once, to avoid tangled linked lists */
+   for (vendor = daemon->dhcp_vendors; vendor; vendor = vendor->next)
+     vendor->netid.next = &vendor->netid;
+-  
++
+   reset_counter();
+   state.context = context;
+   state.interface = interface;
+@@ -113,7 +113,7 @@
+ {
+   uint8_t *end = inbuff + sz;
+   uint8_t *opts = inbuff + 34;
+-  int msg_type;
++  int msg_type, i;
+   unsigned char *outmsgtypep;
+   uint8_t *opt;
+   struct dhcp_vendor *vendor;
+@@ -224,7 +224,7 @@
+       if ((opt = opt6_find(opts, end, mopt, 1)) &&
+ 	  vendor->len == opt6_len(opt) &&
+ 	  memcmp(vendor->data, opt6_ptr(opt, 0), vendor->len) == 0 &&
+-	  vendor->netid.next != &vendor->netid)
++	  vendor->netid.next == &vendor->netid)
+ 	{
+ 	  vendor->netid.next = state->tags;
+ 	  state->tags = &vendor->netid;
+@@ -235,16 +235,23 @@
+   /* RFC-6939 */
+   if ((opt = opt6_find(opts, end, OPTION6_CLIENT_MAC, 3)))
+     {
+-      if (opt6_len(opt) - 2 > DHCP_CHADDR_MAX) {
+-        return 0;
+-      }
++      if (opt6_len(opt) - 2 > DHCP_CHADDR_MAX)
++	return 0;
++      
+       state->mac_type = opt6_uint(opt, 0, 2);
+       state->mac_len = opt6_len(opt) - 2;
+       memcpy(&state->mac[0], opt6_ptr(opt, 2), state->mac_len);
+     }
++
++  /* A relay message can only encapsulate one message. Calling
++     dhcp6_maybe_relay more than once is unsafe, so we drop
++     a packet which violates this rule. */
++  for (i = 0, opt = opt6_first(opts, end); opt; opt = opt6_next(opt, end))
++    if (opt6_type(opt) == OPTION6_RELAY_MSG && ++i > 1)
++      return 0;
+   
+   for (opt = opt6_first(opts, end); opt; opt = opt6_next(opt, end))
+-    {
++    {      
+       /* Don't copy MAC address into reply. */
+       if (opt6_type(opt) != OPTION6_CLIENT_MAC)
+ 	{
+@@ -255,10 +262,10 @@
+ 	      /* the packet data is unaligned, copy to aligned storage */
+ 	      memcpy(&align, inbuff + 2, IN6ADDRSZ); 
+ 
+-	      /* RFC6221 para 4 says if link_address in encapulation
++	      /* RFC6221 para 4 says if link_address in encapsulation
+ 		 is zero, ignore it, and, by implication, use the link
+ 		 address of any enclosing encapsulation or, failing that
+-		 of the arrival interface on the the server. */
++		 of the arrival interface on the server. */
+ 	      if (!dhcp6_maybe_relay(state, opt6_ptr(opt, 0), opt6_len(opt), client_addr,
+ 				     IN6_IS_ADDR_UNSPECIFIED(&align) ? link_address : &align, now))
+ 		return 0;
+@@ -399,7 +406,8 @@
+ 		continue;
+ 
+ 	      /* matching enterprise, no string match. */
+-	      if (vendor->enterprise != 0 && vendor->len == 0)
++	      if (vendor->enterprise != 0 && vendor->len == 0 &&
++		  vendor->netid.next == &vendor->netid)
+ 		{
+ 		  vendor->netid.next = state->tags;
+ 		  state->tags = &vendor->netid;
+@@ -418,7 +426,8 @@
+ 	  for (enc_opt = opt6_user_vendor_first(opt6_ptr(opt, offset), enc_end);
+ 	       enc_opt; enc_opt = opt6_user_vendor_next(enc_opt, enc_end))
+ 	    for (i = 0; i <= (opt6_user_vendor_len(enc_opt) - vendor->len); i++)
+-	      if (memcmp(vendor->data, opt6_user_vendor_ptr(enc_opt, i), vendor->len) == 0)
++	      if (memcmp(vendor->data, opt6_user_vendor_ptr(enc_opt, i), vendor->len) == 0 &&
++		  vendor->netid.next == &vendor->netid)
+ 		{
+ 		  vendor->netid.next = state->tags;
+ 		  state->tags = &vendor->netid;
+@@ -502,13 +511,13 @@
+  
+        state->fqdn_flags &= ~0x04;
+ 
+-       if (len != 0 && len < 255)
++       if (len >= 1 && len < 255)
+ 	 {
+ 	   unsigned char *pp, *op = opt6_ptr(opt, 1);
+ 	   char *pq = daemon->dhcp_buff;
+ 	   
+ 	   pp = op;
+-	   while (*op != 0 && ((op + (*op)) - pp) < len)
++	   while ((op - pp) < len && *op != 0 && ((op + (*op)) - pp) < len)
+ 	     {
+ 	       memcpy(pq, op+1, *op);
+ 	       pq += *op;
+@@ -542,9 +551,10 @@
+ 		       save = state->client_hostname[ml];
+ 		       state->client_hostname[ml] = 0;
+ 		     }
+-		   
++
++		   /* Match up to a label boundary too: see rfc2131.c */
+ 		   if (hostname_isequal(state->client_hostname, m->name) &&
+-		       (save == 0 || m->wildcard))
++		       (save == 0 || save == '.' || m->wildcard))
+ 		     {
+ 		       m->netid->next = state->tags;
+ 		       state->tags = m->netid;
+@@ -2218,6 +2228,10 @@
+   put_opt6(inbuff, sz);
+   end_opt6(o);
+   
++  /* Adding the options above may have moved the packet buffer,
++     so find the header again before writing to it below. */
++  header = daemon->outpacket.iov_base;
++  
+   for (; relay; relay = relay->next)
+     if (relay->iface_index != 0 && relay->iface_index == iface_index)
+       {
+diff -ruN a/src/slaac.c b/src/slaac.c
+--- a/src/slaac.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/slaac.c	2026-12-16 13:54:10.000000000 -0700
+@@ -27,87 +27,87 @@
+   struct slaac_address *slaac, *old, **up;
+   struct dhcp_context *context;
+   int dns_dirty = 0;
+-  
+-  if (!(lease->flags & LEASE_HAVE_HWADDR) || 
+-      (lease->flags & (LEASE_TA | LEASE_NA)) ||
+-      lease->last_interface == 0 ||
+-      !lease->hostname)
+-    return ;
+-  
++
+   old = lease->slaac_address;
+   lease->slaac_address = NULL;
+ 
+-  for (context = daemon->dhcp6; context; context = context->next) 
+-    if ((context->flags & CONTEXT_RA_NAME) && 
+-	!(context->flags & CONTEXT_OLD) &&
+-	lease->last_interface == context->if_index)
+-      {
+-	struct in6_addr addr = context->start6;
+-	if (lease->hwaddr_len == 6 &&
+-	    (lease->hwaddr_type == ARPHRD_ETHER || lease->hwaddr_type == ARPHRD_IEEE802))
++  if ((lease->flags & LEASE_HAVE_HWADDR) && 
++      !(lease->flags & (LEASE_TA | LEASE_NA)) &&
++      lease->last_interface != 0 &&
++      lease->hostname)
++    {
++      for (context = daemon->dhcp6; context; context = context->next) 
++	if ((context->flags & CONTEXT_RA_NAME) && 
++	    !(context->flags & CONTEXT_OLD) &&
++	    lease->last_interface == context->if_index)
+ 	  {
+-	    /* convert MAC address to EUI-64 */
+-	    memcpy(&addr.s6_addr[8], lease->hwaddr, 3);
+-	    memcpy(&addr.s6_addr[13], &lease->hwaddr[3], 3);
+-	    addr.s6_addr[11] = 0xff;
+-	    addr.s6_addr[12] = 0xfe;
+-	  }
++	    struct in6_addr addr = context->start6;
++	    if (lease->hwaddr_len == 6 &&
++		(lease->hwaddr_type == ARPHRD_ETHER || lease->hwaddr_type == ARPHRD_IEEE802))
++	      {
++		/* convert MAC address to EUI-64 */
++		memcpy(&addr.s6_addr[8], lease->hwaddr, 3);
++		memcpy(&addr.s6_addr[13], &lease->hwaddr[3], 3);
++		addr.s6_addr[11] = 0xff;
++		addr.s6_addr[12] = 0xfe;
++	      }
+ #if defined(ARPHRD_EUI64)
+-	else if (lease->hwaddr_len == 8 &&
+-		 lease->hwaddr_type == ARPHRD_EUI64)
+-	  memcpy(&addr.s6_addr[8], lease->hwaddr, 8);
++	    else if (lease->hwaddr_len == 8 &&
++		     lease->hwaddr_type == ARPHRD_EUI64)
++	      memcpy(&addr.s6_addr[8], lease->hwaddr, 8);
+ #endif
+ #if defined(ARPHRD_IEEE1394) && defined(ARPHRD_EUI64)
+-	else if (lease->clid_len == 9 && 
+-		 lease->clid[0] ==  ARPHRD_EUI64 &&
+-		 lease->hwaddr_type == ARPHRD_IEEE1394)
+-	  /* FireWire has EUI-64 identifier as clid */
+-	  memcpy(&addr.s6_addr[8], &lease->clid[1], 8);
++	    else if (lease->clid_len == 9 && 
++		     lease->clid[0] ==  ARPHRD_EUI64 &&
++		     lease->hwaddr_type == ARPHRD_IEEE1394)
++	      /* FireWire has EUI-64 identifier as clid */
++	      memcpy(&addr.s6_addr[8], &lease->clid[1], 8);
+ #endif
+-	else
+-	  continue;
+-	
+-	addr.s6_addr[8] ^= 0x02;
+-	
+-	/* check if we already have this one */
+-	for (up = &old, slaac = old; slaac; slaac = slaac->next)
+-	  {
+-	    if (IN6_ARE_ADDR_EQUAL(&addr, &slaac->addr))
++	    else
++	      continue;
++	    
++	    addr.s6_addr[8] ^= 0x02;
++	    
++	    /* check if we already have this one */
++	    for (up = &old, slaac = old; slaac; slaac = slaac->next)
+ 	      {
+-		*up = slaac->next;
+-		/* recheck when DHCPv4 goes through init-reboot */
+-		if (force)
++		if (IN6_ARE_ADDR_EQUAL(&addr, &slaac->addr))
+ 		  {
+-		    slaac->ping_time = now;
+-		    slaac->backoff = 1;
+-		    dns_dirty = 1;
++		    *up = slaac->next;
++		    /* recheck when DHCPv4 goes through init-reboot */
++		    if (force)
++		      {
++			slaac->ping_time = now;
++			slaac->backoff = 1;
++			dns_dirty = 1;
++		      }
++		    break;
+ 		  }
+-		break;
++		up = &slaac->next;
+ 	      }
+-	    up = &slaac->next;
+-	  }
+ 	    
+-	/* No, make new one */
+-	if (!slaac && (slaac = whine_malloc(sizeof(struct slaac_address))))
+-	  {
+-	    slaac->ping_time = now;
+-	    slaac->backoff = 1;
+-	    slaac->addr = addr;
+-	    /* Do RA's to prod it */
+-	    ra_start_unsolicited(now, context);
+-	  }
+-	
+-	if (slaac)
+-	  {
+-	    slaac->next = lease->slaac_address;
+-	    lease->slaac_address = slaac;
++	    /* No, make new one */
++	    if (!slaac && (slaac = whine_malloc(sizeof(struct slaac_address))))
++	      {
++		slaac->ping_time = now;
++		slaac->backoff = 1;
++		slaac->addr = addr;
++		/* Do RA's to prod it */
++		ra_start_unsolicited(now, context);
++	      }
++	    
++	    if (slaac)
++	      {
++		slaac->next = lease->slaac_address;
++		lease->slaac_address = slaac;
++	      }
+ 	  }
+-      }
++    }
+   
+   if (old || dns_dirty)
+     lease_update_dns(1);
+   
+-  /* Free any no reused */
++  /* Free any not reused */
+   for (; old; old = slaac)
+     {
+       slaac = old->next;
+diff -ruN a/src/tftp.c b/src/tftp.c
+--- a/src/tftp.c	2026-06-04 05:47:22.000000000 -0600
++++ b/src/tftp.c	2026-12-16 13:54:10.000000000 -0700
+@@ -251,15 +251,14 @@
+ 
+       for (tftp_cnt = 0, transfer = daemon->tftp_trans, up = &daemon->tftp_trans; transfer; up = &transfer->next, transfer = transfer->next)
+ 	{
+-	  tftp_cnt++;
+-
+ 	  if (sockaddr_isequal(&peer, &transfer->peer))
+ 	    {
+ 	      if (ntohs(*((unsigned short *)packet)) == OP_RRQ)
+ 		{
+ 		  /* Handle repeated RRQ or abandoned transfer from same host and port 
+-		     by unlinking and reusing the struct transfer. */
++		     by abandoning old transfer. */
+ 		  *up = transfer->next;
++		  free_transfer(transfer);
+ 		  break;
+ 		}
+ 	      else
+@@ -268,12 +267,14 @@
+ 		  return;
+ 		}
+ 	    }
++
++	  tftp_cnt++;
+ 	}
+       
+       /* Enforce simultaneous transfer limit. In non-single-port mode
+ 	 this is done by not listening on the server socket when
+ 	 too many transfers are in progress. */
+-      if (!transfer && tftp_cnt >= daemon->tftp_max)
++      if (tftp_cnt >= daemon->tftp_max)
+ 	return;
+     }
+   
+@@ -302,12 +303,9 @@
+ #endif
+     }
+ 
+-  /* May reuse struct transfer from abandoned transfer in single port mode. */
+-  if (!transfer && !(transfer = whine_malloc(sizeof(struct tftp_transfer))))
++  if (!(transfer = whine_malloc(sizeof(struct tftp_transfer))))
+     return;
+ 
+-  memset(transfer, 0, sizeof(struct tftp_transfer));
+-	 
+   if (option_bool(OPT_SINGLE_PORT))
+     transfer->sockfd = listen->tftpfd;
+   else if ((transfer->sockfd = socket(family, SOCK_DGRAM, 0)) == -1)
+@@ -547,10 +545,17 @@
+   /* trick to ban moving out of the subtree */
+   if (prefix)
+     {
+-      char *suspect = strstr(namebuff, "/..");
++      char *suspect = namebuff;
++
++      /* Every occurrence has to be checked: a harmless leading match
++         such as "/..data" otherwise hides a later "/../" from here. */
++      while ((suspect = strstr(suspect, "/..")))
++        {
++          if (suspect[3] == '/' || suspect[3] == 0)
++            goto perm;
+ 
+-      if (suspect && (suspect[3] == '/' || suspect[3] == 0))
+-        goto perm;
++          suspect += 3;
++        }
+     }
+   
+   if ((fd = open(namebuff, O_RDONLY)) == -1)
+@@ -838,6 +843,12 @@
+       close(transfer->file->fd);
+       free(transfer->file);
+     }
++
++  /* freeing this transfer and then allocating a new one
++     may result in the same memory, but the contents of
++     the transfer is no longer valid to cache. */
++  if (daemon->srv_save == transfer)
++    daemon->srv_save = NULL;
+   
+   free(transfer);
+ }
+@@ -857,7 +868,7 @@
+   return ret;
+ }
+ 
+-/* If we don't do anything, don't write the the input/ouptut
++/* If we don't do anything, don't write the input/output
+    buffer. This allows us to pass in safe read-only strings constants. */
+ static void sanitise(char *buf)
+ {
+diff -ruN a/trust-anchors.conf b/trust-anchors.conf
+--- a/trust-anchors.conf	2026-06-04 05:47:22.000000000 -0600
++++ b/trust-anchors.conf	2026-12-16 13:54:10.000000000 -0700
+@@ -1,9 +1,8 @@
+-# The root DNSSEC trust anchor, valid as at 18/07/2024
++# The root DNSSEC trust anchor, valid as at 11/11/2026
+ 
+ # Note that this is a DS record (i.e. a hash of the root Zone Signing Key) 
+ # It was downloaded from https://data.iana.org/root-anchors/root-anchors.xml
+ 
+-trust-anchor=.,20326,8,2,E06D44B80B8F1D39A95C0B0D7C65D08458E880409BBC683457104237C7F8EC8D
+ trust-anchor=.,38696,8,2,683D2D0ACB8C9B712A1948B27F741219298D0A450D612C483AF444A4C0FB2B16
+ 
+ 
+diff -ruN a/VERSION b/VERSION
+--- a/VERSION	2026-06-04 05:47:22.000000000 -0600
++++ b/VERSION	2026-12-24 08:08:55.007574020 -0700
+@@ -1 +1 @@
+- (HEAD -> master, tag: v2.93)
++ (HEAD -> master, tag: v2.93-457b402)
