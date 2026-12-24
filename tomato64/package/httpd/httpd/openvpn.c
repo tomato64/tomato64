@@ -337,7 +337,7 @@ void wo_ovpn_genkey(char *url)
 #ifdef TCONFIG_OPENVPN
 	char buffer[128];
 	char *modeStr, *serverStr;
-	int server, dhtype, is_ecdh;
+	int server, is_ecdh;
 
 	memset(buffer, 0, sizeof(buffer));
 	strlcpy(buffer, webcgi_safeget("_mode", ""), sizeof(buffer));
@@ -371,10 +371,6 @@ void wo_ovpn_genkey(char *url)
 	server = atoi(serverStr);
 
 	memset(buffer, 0, sizeof(buffer));
-	strlcpy(buffer, webcgi_safeget("_dhtype", "0"), sizeof(buffer));
-	dhtype = atoi(buffer);
-
-	memset(buffer, 0, sizeof(buffer));
 	strlcpy(buffer, webcgi_safeget("_ecdh", "0"), sizeof(buffer));
 	is_ecdh = atoi(buffer);
 
@@ -398,9 +394,33 @@ void wo_ovpn_genkey(char *url)
 #ifdef TCONFIG_KEYGEN
 	}
 	else if (!strcmp(modeStr, "dh")) { /* Diffie-Hellman */
-		snprintf(buffer, sizeof(buffer), "openssl dhparam -out /tmp/dh.pem %s >/dev/null 2>&1 && cat /tmp/dh.pem && rm /tmp/dh.pem", (dhtype == 1 ? "2048" : "1024"));
-		syslog(LOG_WARNING, buffer);
-		web_pipecmd(buffer, WOF_NONE);
+		/* RFC 7919 public parameters, not private keys. Reproduce with
+		 * openssl genpkey -genparam -algorithm DH -pkeyopt group:ffdhe2048
+		 * (or ffdhe3072). Keep older OpenSSL builds independent of that CLI.
+		 */
+		static const char ffdhe2048[] =
+			"-----BEGIN DH PARAMETERS-----\n"
+			"MIIBCAKCAQEA//////////+t+FRYortKmq/cViAnPTzx2LnFg84tNpWp4TZBFGQz\n"
+			"+8yTnc4kmz75fS/jY2MMddj2gbICrsRhetPfHtXV/WVhJDP1H18GbtCFY2VVPe0a\n"
+			"87VXE15/V8k1mE8McODmi3fipona8+/och3xWKE2rec1MKzKT0g6eXq8CrGCsyT7\n"
+			"YdEIqUuyyOP7uWrat2DX9GgdT0Kj3jlN9K5W7edjcrsZCwenyO4KbXCeAvzhzffi\n"
+			"7MA0BM0oNC9hkXL+nOmFg/+OTxIy7vKBg8P+OxtMb61zO7X8vC7CIAXFjvGDfRaD\n"
+			"ssbzSibBsu/6iGtCOGEoXJf//////////wIBAg==\n"
+			"-----END DH PARAMETERS-----\n";
+		static const char ffdhe3072[] =
+			"-----BEGIN DH PARAMETERS-----\n"
+			"MIIBiAKCAYEA//////////+t+FRYortKmq/cViAnPTzx2LnFg84tNpWp4TZBFGQz\n"
+			"+8yTnc4kmz75fS/jY2MMddj2gbICrsRhetPfHtXV/WVhJDP1H18GbtCFY2VVPe0a\n"
+			"87VXE15/V8k1mE8McODmi3fipona8+/och3xWKE2rec1MKzKT0g6eXq8CrGCsyT7\n"
+			"YdEIqUuyyOP7uWrat2DX9GgdT0Kj3jlN9K5W7edjcrsZCwenyO4KbXCeAvzhzffi\n"
+			"7MA0BM0oNC9hkXL+nOmFg/+OTxIy7vKBg8P+OxtMb61zO7X8vC7CIAXFjvGDfRaD\n"
+			"ssbzSibBsu/6iGtCOGEfz9zeNVs7ZRkDW7w09N75nAI4YbRvydbmyQd62R0mkff3\n"
+			"7lmMsPrBhtkcrv4TCYUTknC0EwyTvEN5RPT9RFLi103TZPLiHnH1S/9croKrnJ32\n"
+			"nuhtK8UiNjoNq8Uhl5sN6todv5pC1cRITgq80Gv6U93vPBsg7j/VnXwl5B0rZsYu\n"
+			"N///////////AgEC\n"
+			"-----END DH PARAMETERS-----\n";
+
+		web_puts(!strcmp(webcgi_safeget("_dhtype", "0"), "1") ? ffdhe3072 : ffdhe2048);
 	}
 	else {
 		prepareCAGeneration(server, is_ecdh);

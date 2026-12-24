@@ -413,24 +413,30 @@ function updateStaticKey(num) {
 
 /* KEYGEN-BEGIN */
 function generateDHParams(num) {
-	if (keyGenRequest)
+	var field = E('_f_vpns'+num+'_dh');
+	var larger = E('_f_vpns'+num+'_dhtype').checked;
+
+	if (keyGenRequest || field.disabled || (field.value && !confirm('Replace the current DH parameters with FFDHE'+(larger ? '3072' : '2048')+'?')))
 		return;
 
-	if (confirm('WARNING: DH Parameters generation can take a long time.\nIf it freezes, refresh the page and try again.\n\nDo you want to proceed?')) {
-		changed = 1;
-		disableKeyButtons(num, true);
-		elem.display(E('vpns'+num+'_dh_progress_div'), true);
-		keyGenRequest = new XmlHttp();
-
-		keyGenRequest.onCompleted = function(text, xml) {
-			E('_f_vpns'+num+'_dh').value = text;
-			keyGenRequest = null;
-			elem.display(E('vpns'+num+'_dh_progress_div'), false);
-			disableKeyButtons(num, false);
+	function finish(text) {
+		keyGenRequest = null;
+		disableKeyButtons(num, false);
+		if (!text || !/^-----BEGIN DH PARAMETERS-----\r?\n[A-Za-z0-9+\/=\r\n]+\r?\n-----END DH PARAMETERS-----\s*$/.test(text)) {
+			alert('Failed to load DH parameters.');
+			return;
 		}
-		keyGenRequest.onError = function(ex) { keyGenRequest = null; }
-		keyGenRequest.post('vpngenkey.cgi', '_mode=dh&_dhtype='+(E('_f_vpns'+num+'_dhtype').checked ? '1' : '0'));
+		if (!field.disabled) {
+			field.value = text;
+			changed = 1;
+		}
 	}
+
+	disableKeyButtons(num, true);
+	keyGenRequest = new XmlHttp();
+	keyGenRequest.onCompleted = finish;
+	keyGenRequest.onError = function() { finish(''); }
+	keyGenRequest.post('vpngenkey.cgi', '_mode=dh&_dhtype='+(larger ? '1' : '0'));
 }
 
 function generateKeys(num) {
@@ -1085,10 +1091,10 @@ function init() {
 				null,
 				{ title: 'Diffie-Hellman parameters', name: 'f_'+t+'_dh', type: 'textarea', value: nvram[t+'_dh']
 /* KEYGEN-BEGIN */
-					, prefix: '<div id="'+t+'_dh_progress_div" style="display:none"><p class="keyhelp">Please wait - generating DH parameters...<img src="spin.svg" alt=""><\/p><\/div>' },
+				},
 				{ title: '', multi: [
-					{ custom: '<input type="button" value="Generate DH Params" onclick="generateDHParams('+(i + 1)+')" id="_vpn_dhgen_'+t+'_button">', suffix: '&nbsp; &nbsp;' },
-					{ name: 'f_'+t+'_dhtype', type: 'checkbox', value: 0, suffix: '&nbsp; <small>use 2048 instead of 1024 bytes. Warning! It may take a very long time!<\/small>' } ] }
+					{ custom: '<input type="button" value="Load DH Params" onclick="generateDHParams('+(i + 1)+')" id="_vpn_dhgen_'+t+'_button">', suffix: '&nbsp; &nbsp;' },
+					{ name: 'f_'+t+'_dhtype', type: 'checkbox', value: 0, suffix: '&nbsp; <small>Use 3072 instead of 2048 bits (RFC 7919)<\/small>' } ] }
 			]);
 			createFieldTable('', [
 				null,
