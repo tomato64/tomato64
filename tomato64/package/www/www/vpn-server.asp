@@ -700,9 +700,6 @@ function verifyFields(focused, quiet) {
 			E('_vpn_dhgen_'+t+'_button').disabled = 0;
 			E('_f_'+t+'_dhtype').disabled = 0;
 		}
-/* TOMATO64-BEGIN */
-		E('_f_'+t+'_dhtype').checked = 1;
-/* TOMATO64-END */
 /* KEYGEN-END */
 
 		var keyHelp = E(t+'-keyhelp');
