@@ -141,7 +141,11 @@ for TRX in $BINARIES_DIR/bcm*.trx; do
 	# Clean per-device name, e.g. netgear-r7000.trx. One generic artifact per
 	# device, used for BOTH first-time install and in-system upgrade (no
 	# confusing bcmXXXX- DTB prefix, no "-update" - it is not upgrade-only).
-	DEVICE_IMAGE="$BINARIES_DIR/${DEVICE_NAME}.trx"
+	if grep -q "^BR2_PACKAGE_B43_NEXT=y$" "$CONFIG_DIR/.config" 2>/dev/null; then
+		DEVICE_IMAGE="$BINARIES_DIR/B43next-${DEVICE_NAME}.trx"
+	else
+		DEVICE_IMAGE="$BINARIES_DIR/${DEVICE_NAME}.trx"
+	fi
 	rm -f "$DEVICE_IMAGE"
 	mv "$TRX" "$DEVICE_IMAGE"
 

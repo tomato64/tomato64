@@ -241,7 +241,10 @@ function upgrade() {
 
 	// Add BCM53XX devices to the devices object (bcm53xxDevices is defined at
 	// module scope above so the firmware-hint text can share it)
+	var b43Unsupported = { 'asus-rt-ac87u':1, 'asus-rt-ac3100':1, 'asus-rt-ac5300':1, 'asus-rt-ac88u':1, 'dlink-dir-885l':1, 'dlink-dir-890l':1, 'linksys-panamera':1, 'netgear-r8500':1, 'phicomm-k3':1 };
 	for (var bcmModel in bcm53xxDevices) {
+		if (!b43Unsupported[bcm53xxDevices[bcmModel]])
+			bcm53xxDevices[bcmModel] = 'B43next-' + bcm53xxDevices[bcmModel];
 		var slug = bcm53xxDevices[bcmModel];
 		var esc = function(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
 		var short = slug.replace(/^[^-]+-/, '');
