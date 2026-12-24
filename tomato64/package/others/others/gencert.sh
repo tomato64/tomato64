@@ -46,6 +46,9 @@ KEYNAME="key.pem"
 CERTNAME="cert.pem"
 OPENSSLCNF="/etc/openssl.config.$PID"
 
+set -ef
+umask 077
+trap 'rm -f "$KEYNAME.$PID" "$CERTNAME.$PID" "server.pem.$PID" "$OPENSSLCNF" "$PIDFILE"' EXIT
 cd /etc
 
 cp -L /etc/ssl/openssl.cnf "$OPENSSLCNF"
@@ -89,31 +92,26 @@ I=$(($I + 1))
 	I=$(($I + 1))
 }
 
-[ "$LANHOSTNAME" != "" -a "$ROUTERNAME" != "$LANHOSTNAME" ] && {
+# lan_hostname normally inherits wan_hostname, which defaults to "unknown".
+[ -n "$LANHOSTNAME" ] && [ "$LANHOSTNAME" != "unknown" ] && [ "$ROUTERNAME" != "$LANHOSTNAME" ] && {
 	echo "DNS.$I = $LANHOSTNAME" >> "$OPENSSLCNF"
 	I=$(($I + 1))
 }
+
+# Generate the EC key and self-signed certificate together.
+RANDFILE=/dev/urandom $OPENSSL req -batch -new -x509 -nodes -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+	-keyout "$KEYNAME.$PID" -out "$CERTNAME.$PID" -days 3653 -sha256 -set_serial "$1" -config "$OPENSSLCNF"
+
+# server.pem for WebDAV SSL
+cat "$KEYNAME.$PID" "$CERTNAME.$PID" > "server.pem.$PID"
+chmod 640 "$KEYNAME.$PID"
+chmod 644 "$CERTNAME.$PID"
+mv "$KEYNAME.$PID" "$KEYNAME"
+mv "$CERTNAME.$PID" "$CERTNAME"
+mv "server.pem.$PID" server.pem
 
 [ "$(date +%s)" -gt 946684800 ] && {
 	NS https_crt_timeset=1
 } || {
 	NS https_crt_timeset=0
 }
-
-# create the key and certificate request
-$OPENSSL req -new -out /tmp/cert.csr.$PID -keyout /tmp/privkey.pem.$PID -newkey rsa:2048 -passout pass:password -config $OPENSSLCNF
-$OPENSSL ecparam -out $KEYNAME.$PID -name prime256v1 -genkey
-$OPENSSL req -new -key $KEYNAME.$PID -out /tmp/cert.csr.$PID -config $OPENSSLCNF
-
-# import the self-certificate
-RANDFILE=/dev/urandom $OPENSSL req -x509 -new -nodes -in /tmp/cert.csr.$PID -key $KEYNAME.$PID -days 3653 -sha256 -out $CERTNAME.$PID -set_serial $1 -config $OPENSSLCNF
-
-# server.pem for WebDav SSL
-cat $KEYNAME.$PID $CERTNAME.$PID > server.pem
-
-mv $KEYNAME.$PID $KEYNAME
-mv $CERTNAME.$PID $CERTNAME
-
-chmod 640 $KEYNAME
-
-rm -f /tmp/cert.csr.$PID /tmp/privkey.pem.$PID $OPENSSLCNF $PIDFILE
