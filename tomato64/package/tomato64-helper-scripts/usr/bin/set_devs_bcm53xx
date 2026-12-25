@@ -11,6 +11,24 @@ set -x
 # never autoloads the driver: load it by name, as the other targets do.
 modprobe mt7921u 2>/dev/null || true
 
+# Load b43-next and bind Broadcom PCI Wi-Fi cards to bcma-next/ssb-next before wlconfig
+if [ -f "/lib/modules/$(uname -r)/wifi/b43-next.ko" ]; then
+	modprobe b43-next 2>/dev/null || true
+	for dev in /sys/bus/pci/devices/*; do
+		[ -f "$dev/vendor" ] || continue
+		[ "$(cat "$dev/vendor" 2>/dev/null)" = "0x14e4" ] || continue
+		bdf=$(basename "$dev")
+		for drv in bcma-next-pci-bridge ssb-next-pci-bridge; do
+			[ -d "/sys/bus/pci/drivers/$drv" ] || continue
+			[ -e "$dev/driver" ] && [ "$(basename "$(readlink "$dev/driver")")" = "$drv" ] && break
+			echo "$drv" > "$dev/driver_override" 2>/dev/null || true
+			[ -e "$dev/driver" ] && echo "$bdf" > "$dev/driver/unbind" 2>/dev/null || true
+			echo "$bdf" > /sys/bus/pci/drivers_probe 2>/dev/null || true
+			[ -e "$dev/driver" ] && [ "$(basename "$(readlink "$dev/driver")")" = "$drv" ] && break
+		done
+	done
+fi
+
 # BCM53XX devices use DSA (Distributed Switch Architecture)
 # The kernel creates: eth0 (gmac0), eth1 (gmac1), eth2 (gmac2),
 #                     wan, lan1-lan4 (switch ports)

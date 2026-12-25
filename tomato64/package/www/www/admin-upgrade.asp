@@ -43,6 +43,7 @@ var bcm53xxDevices = {
 	'Buffalo WZR-1750DHP (BCM4708)': 'buffalo-wzr-1750dhp',
 	'Linksys EA6300 V1': 'linksys-ea6300-v1',
 	'Linksys EA6500 V2': 'linksys-ea6500-v2',
+	'Linksys EA6900': 'linksys-ea6900',
 	'Netgear R6250 V1 (BCM4708)': 'netgear-r6250',
 	'Netgear R6300 V2 (BCM4708)': 'netgear-r6300-v2',
 	'Netgear R6400': 'netgear-r6400',
@@ -53,6 +54,7 @@ var bcm53xxDevices = {
 	'Asus RT-AC87U': 'asus-rt-ac87u',
 	'Buffalo WXR-1900DHP': 'buffalo-wxr-1900dhp',
 	'Linksys EA9200': 'linksys-ea9200',
+	'Netgear R6900': 'netgear-r6900',
 	'Netgear R7000': 'netgear-r7000',
 	'Netgear R7900': 'netgear-r7900',
 	'Netgear R8000': 'netgear-r8000',
@@ -239,7 +241,10 @@ function upgrade() {
 
 	// Add BCM53XX devices to the devices object (bcm53xxDevices is defined at
 	// module scope above so the firmware-hint text can share it)
+	var b43Unsupported = { 'asus-rt-ac87u':1, 'asus-rt-ac3100':1, 'asus-rt-ac5300':1, 'asus-rt-ac88u':1, 'dlink-dir-885l':1, 'dlink-dir-890l':1, 'linksys-panamera':1, 'netgear-r8500':1, 'phicomm-k3':1 };
 	for (var bcmModel in bcm53xxDevices) {
+		if (!b43Unsupported[bcm53xxDevices[bcmModel]])
+			bcm53xxDevices[bcmModel] = 'B43next-' + bcm53xxDevices[bcmModel];
 		var slug = bcm53xxDevices[bcmModel];
 		var esc = function(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
 		var short = slug.replace(/^[^-]+-/, '');
