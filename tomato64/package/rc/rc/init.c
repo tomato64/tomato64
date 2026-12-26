@@ -10944,6 +10944,7 @@ static void sysinit(void)
 	eval("set_devs_be14000");
 #endif /* TOMATO64_BE14000 */
 #ifdef TOMATO64_BCM53XX
+	bcm53xx_load_b43(); /* built-in radios, if b43-next is selected; before any USB WiFi */
 	eval("set_devs_bcm53xx");
 #endif /* TOMATO64_BCM53XX */
 	eval("set_devs");

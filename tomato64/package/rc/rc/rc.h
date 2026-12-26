@@ -466,6 +466,7 @@ extern void remove_storage_main(int shutdn);
 /* bcm53xx_board.c */
 #ifdef TOMATO64_BCM53XX
 extern int bcm53xx_board_dhd(void);
+extern void bcm53xx_load_b43(void);
 extern void bcm53xx_load_wl(void);
 extern void bcm53xx_unload_wl(void);
 extern void bcm53xx_board_defaults(void);

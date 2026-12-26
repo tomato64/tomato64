@@ -1,0 +1,16 @@
+config BR2_PACKAGE_B43_NEXT
+	bool "b43-next"
+	depends on BR2_PACKAGE_PLATFORM_BCM53XX
+	select BR2_PACKAGE_MAC80211
+	help
+	  Out-of-tree b43 with AC-PHY support: an open mac80211 driver for
+	  the BCM4360/BCM4352 radios of Northstar (BCM4708/4709) routers
+	  such as the Netgear R7000, and for the BCM4331 and BCM43217 that
+	  some of them pair with one.
+
+	  Does not drive the BCM43602 (R8000, R7900) or BCM4366 radios.
+
+	  Claims the same PCI devices as broadcom-wl's wl.ko: both can be
+	  installed, but whichever is loaded first gets the radios.
+
+	  https://github.com/aleferri/b43-next

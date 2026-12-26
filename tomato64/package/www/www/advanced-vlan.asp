@@ -1323,6 +1323,18 @@ REMOVE-END */
 		if ((bridge >= 0) && (bridge <= MAX_BRIDGE_ID))
 			fom[lanPrefix(bridge)+'_ifnames'].value += ' '+wl_ifaces[i][0];
 	}
+/* BCM53XX-BEGIN */
+	/* no wl radio right now (b43-next has them): keep their bridges for when wl is back */
+	if (wl_ifaces.length == 0) {
+		for (i = 0; i <= MAX_BRIDGE_ID; ++i) {
+			var wlifs = (nvram[lanPrefix(i)+'_ifnames'] || '').split(' ');
+			for (var j = 0; j < wlifs.length; ++j) {
+				if (/^wl\d/.test(wlifs[j]))
+					fom[lanPrefix(i)+'_ifnames'].value += ' '+wlifs[j];
+			}
+		}
+	}
+/* BCM53XX-END */
 /* REMOVE-BEGIN
 	var lif = (nvram['lan_ifnames'] || '').split(' ');
 	for (var j = 0; j < lif.length; ++j) {

@@ -148,6 +148,12 @@ void asp_jsdefaults(int argc, char **argv)
 	           OVPN_CLIENT_COUNT, OVPN_SERVER_COUNT, WG_INTERFACE_COUNT
 	           );
 
+#ifdef TOMATO64_BCM53XX
+	/* b43-next runs the built-in radios (set at boot, bcm53xx_load_b43()): navi() hides the wl pages */
+	if (nvram_get_int("wifi_phy_count_expected") > 0)
+		web_puts("B43_NEXT = 1;\n");
+#endif /* TOMATO64_BCM53XX */
+
 	web_puts(xifs_once());
 }
 

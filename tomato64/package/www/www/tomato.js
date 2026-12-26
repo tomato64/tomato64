@@ -2024,6 +2024,9 @@ function decodeData(text, required, optional) {
 		if (!/^[a-zA-Z_]\w*$/.test(name)) invalidReply();
 		if ((required+' ').indexOf(':'+name+' ') < 0 && !(optional && optional.test(name))) {
 			/* asp_nvram() and isup.jsx also emit the build constants */
+/* BCM53XX-BEGIN */
+			if (name != 'B43_NEXT')
+/* BCM53XX-END */
 			if (required.indexOf('o:nvram') < 0 || !/^(MAX_BRIDGE_ID|MAX_VLAN_ID|MAXWAN_NUM|MAX_PORT_ID|OVPN_CLIENT_COUNT|OVPN_SERVER_COUNT|WG_INTERFACE_COUNT|xifs)$/.test(name)) invalidReply();
 		}
 		if (token == '.') {
@@ -2951,6 +2954,16 @@ function navi() {
 /* TOMATO64-END */
 		['Logout',			'javascript:logout()']
 	];
+/* BCM53XX-BEGIN */
+	/* pages that only configure wl.ko; the router sets B43_NEXT when b43-next is running */
+	if (typeof(B43_NEXT) != 'undefined') {
+		var wlOnly = { basic: ['wfilter.asp'], advanced: ['wlanvifs.asp', 'wireless.asp'] };
+		menu.forEach(function(m) {
+			if (m && m.length > 2 && wlOnly[m[1]])
+				m[3] = m[3].filter(function(e) { return wlOnly[m[1]].indexOf(e[1]) < 0; });
+		});
+	}
+/* BCM53XX-END */
 	var name, base;
 	var a, b, c, i, j;
 	var buf = [];

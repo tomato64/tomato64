@@ -112,6 +112,8 @@ define OPENWRT_WIFI_INSTALL_TARGET_CMDS
 		IRQ_MAP=irq-affinity-r6s.map; \
 	elif [ "$(BR2_PACKAGE_PLATFORM_R5S)" = "y" ]; then \
 		IRQ_MAP=irq-affinity-r5s.map; \
+	elif [ "$(BR2_PACKAGE_PLATFORM_BCM53XX)" = "y" ]; then \
+		IRQ_MAP=irq-affinity-bcm53xx.map; \
 	fi; \
 	if [ -n "$$IRQ_MAP" ]; then \
 		$(INSTALL) -d $(TARGET_DIR)/usr/libexec/platform; \

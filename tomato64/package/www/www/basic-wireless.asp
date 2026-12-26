@@ -520,8 +520,9 @@ function displayChannels(device) {
 		}
 	}
 
-	/* pass 2: keep 'auto' plus only channels valid as a primary at this width */
-	channels.push(['auto', 'auto']);
+	/* pass 2: keep 'auto' (if the driver can choose) plus only channels valid as a primary at this width */
+	if (wireless['phy'+device+'_no_acs'] != 1 || !raw.length)
+		channels.push(['auto', 'auto']);
 	for (var i = 0; i < raw.length; i++) {
 		if (channelValidForWidth(raw[i], width, selectedBand, avail))
 			channels.push([raw[i].num, raw[i].label]);
@@ -590,6 +591,12 @@ function refreshModes(device) {
 	e = E('_wifi_'+t+'_mode');
 	buf = '';
 	val = (!mode_loaded[device] || (e.value + '' == '')) ? eval('nvram["wifi_'+t+'_mode"]') : e.value;
+
+	// mode not supported on this radio/band (e.g. AX saved by another adapter): use the newest one that is
+	for (i = 0; i < m.length; ++i)
+		if (m[i][0] == val) break;
+	if (m.length && i == m.length)
+		val = m[m.length - 1][0];
 
 	for (i = 0; i < m.length; ++i)
 		buf += '<option value="' + m[i][0] + '"' + ((m[i][0] == val) ? ' selected="selected"' : '') + '>' + m[i][1] + '<\/option>';
@@ -690,9 +697,9 @@ function verifyFields(focused, quiet) {
 				E('_f_wifi_'+devices[k][0]+'_vht2g').checked = focused.checked;
 		}
 
-		// hide width when enabling legacy mode for 2G devices
+		// hide width when there is none to choose (legacy mode)
 		b = E('_wifi_'+t+'_width');
-		if ((E('_wifi_'+t+'_band').value == '2g') && (E('_wifi_'+t+'_mode').value == 'legacy')) {
+		if (b.options.length == 0) {
 			b.disabled = 1;
 			PR(b).style.display = 'none';
 		} else {

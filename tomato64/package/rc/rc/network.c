@@ -146,6 +146,14 @@ void wlconf_pre(void)
 		nvram_set(wl_nvname("probresp_sw", unit, 0), smart_conn ? "1" : "0"); /* turn On with wireless band steering otherwise Off */
 #endif
 
+#ifdef TOMATO64_BCM53XX
+		/* not a wl radio right now (b43-next has it): keep its wl settings */
+		if (wl_probe(word)) {
+			unit++;
+			continue;
+		}
+#endif /* TOMATO64_BCM53XX */
+
 		/* for TxBeamforming: get corerev for TxBF check */
 		wl_ioctl(word, WLC_GET_REVINFO, &rev, sizeof(rev));
 		snprintf(buf, sizeof(buf), "%d", rev.corerev);

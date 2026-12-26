@@ -22,7 +22,7 @@
 //	<% nvram("t_features,wait_time,wan_speed,jumbo_frame_enable,jumbo_frame_size,ctf_disable,bcmnat_disable,porthealth_cfg"); %>
 /* TOMATO64-REMOVE-END */
 /* TOMATO64-BEGIN */
-//	<% nvram("t_features,wait_time,wan_speed,jumbo_frame_enable,jumbo_frame_size,ctf_disable,bcmnat_disable,zram_enable,zram_size,zram_priority,zram_comp_algo,cpu_governor"); %>
+//	<% nvram("t_features,wait_time,wan_speed,jumbo_frame_enable,jumbo_frame_size,ctf_disable,bcmnat_disable,zram_enable,zram_size,zram_priority,zram_comp_algo,cpu_governor,bcm53xx_wifi,t_model_name"); %>
 //	<% cpufreq(); %>
 /* TOMATO64-END */
 
@@ -148,6 +148,9 @@ function save() {
 	    (fom.zram_size.value != nvram.zram_size) ||
 	    (fom.zram_priority.value != nvram.zram_priority) ||
 	    (fom.zram_comp_algo.value != nvram.zram_comp_algo)
+/* BCM53XX-BEGIN */
+	    || (fom.bcm53xx_wifi && fom.bcm53xx_wifi.value != nvram.bcm53xx_wifi)
+/* BCM53XX-END */
 	    ) {
 /* TOMATO64-END */
 		if (confirm("Router must be rebooted to apply changed settings. Reboot now? (and commit changes to NVRAM)")) {
@@ -289,6 +292,28 @@ function save() {
 	</div>
 
 </div>
+<!-- TOMATO64-END -->
+
+<!-- TOMATO64-BEGIN -->
+<!-- BCM53XX-BEGIN -->
+<script>
+/* the R8000/R7900 radios only work with dhd.ko: nothing to choose */
+if (!/R8000|R7900/.test(nvram.t_model_name)) {
+	W('<div class="section-title">Wireless Driver<\/div>');
+	W('<div class="section">');
+	createFieldTable('', [
+		{ title: 'Built-in Radios', name: 'bcm53xx_wifi', type: 'select',
+			options: [['wl','Broadcom wl (default)'],['b43','b43-next (open source, experimental)']],
+			value: nvram.bcm53xx_wifi }
+	]);
+	W('<div class="note-spacer"><small>Takes effect after a reboot. Each driver has its own wireless settings:' +
+	  '<br><b>Broadcom wl<\/b> - set up in <a href="basic-network.asp">Basic: Network<\/a> and <a href="advanced-wireless.asp">Advanced: Wireless<\/a>.' +
+	  '<br><b>b43-next<\/b> - set up in <a href="basic-wireless.asp">Basic: Wireless<\/a>.' +
+	  '<\/small><\/div>');
+	W('<\/div>');
+}
+</script>
+<!-- BCM53XX-END -->
 <!-- TOMATO64-END -->
 
 <!-- TOMATO64-BEGIN -->

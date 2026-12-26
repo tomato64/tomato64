@@ -7,8 +7,8 @@
 #
 # irq-affinity.map holds one "<ifname> <hex cpu mask>" per line, e.g.
 # "eth0 10" pins every IRQ of eth0 to CPU4. The name "sdio" stands for the
-# host controller IRQ of any SDIO card (e.g. SDIO WiFi). It is installed
-# per platform.
+# host controller IRQ of any SDIO card (e.g. SDIO WiFi), "b43-next" for the
+# PCI radios that driver runs. It is installed per platform.
 #
 # Pin mode is run by the packet-steering wrapper (net hotplug events and
 # every start_firewall), because NIC drivers only request their IRQs when
@@ -51,6 +51,16 @@ sdio_irqs() {
 	done
 }
 
+# IRQs of the PCI radios bound to b43-next, from the PCI device: irqbalance
+# asks about them before the driver requests (and names) them.
+b43_irqs() {
+	local dev
+
+	for dev in /sys/bus/pci/drivers/bcma-next-pci-bridge/*:*; do
+		[ -e "$dev/irq" ] && cat "$dev/irq"
+	done
+}
+
 # Requested IRQs of <ifname>: the MSI vectors of a PCI NIC, plus any IRQ
 # named <ifname> or <ifname>-<n> (r8169 / r8125 / stmmac naming).
 dev_irqs() {
@@ -58,6 +68,10 @@ dev_irqs() {
 
 	if [ "$dev" = "sdio" ]; then
 		sdio_irqs
+		return
+	fi
+	if [ "$dev" = "b43-next" ]; then
+		b43_irqs
 		return
 	fi
 

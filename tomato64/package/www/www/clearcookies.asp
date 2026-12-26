@@ -15,6 +15,11 @@
 <link rel="stylesheet" type="text/css" href="tomato.css?r=@GIT_HASH@">
 <% css(); %>
 <script src="tomato.js?r=@GIT_HASH@"></script>
+<!-- BCM53XX-BEGIN -->
+<script>
+//	<% jsdefaults(); %>
+</script>
+<!-- BCM53XX-END -->
 </head>
 
 <body>

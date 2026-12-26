@@ -1,0 +1,195 @@
+b43-next: register airtime once per interrupt, not per frame
+
+Since the airtime fairness change (b43-next #167) one of two busy radios gets
+almost nothing: on an R7000 with both downloading, 2.4 GHz falls from about 90
+to 9 Mbit/s. Each registration takes a _bh lock, whose unlock runs the pending
+softirqs in the interrupt thread. Add the airtime up and register it once.
+
+By egc112, from https://github.com/aleferri/b43-next/issues/175 (still open there;
+drop this once the pinned revision has a fix).
+
+--- a/b43-next/ampdu.c
++++ b/b43-next/ampdu.c
+@@ -540,8 +540,9 @@ void b43_ampdu_txstatus(struct b43_wldev *dev,
+ 		air.status.rates[0].count = 1;
+ 		air.status.rates[1].idx = -1;
+ 		airtime = ieee80211_calc_tx_airtime(wl->hw, &air, bytes);
+-		if (airtime)
+-			ieee80211_sta_register_airtime(sta, tid, airtime, 0);
++		if (airtime && bsta->vif)
++			b43_airtime_add(wl, sta->addr, bsta->vif->addr, tid,
++					airtime, 0);
+ 	}
+ 	if (!skb_queue_empty(&retry)) {
+ 		while ((skb = __skb_dequeue(&retry)))
+--- a/b43-next/b43.h
++++ b/b43-next/b43.h
+@@ -1309,6 +1309,18 @@ struct b43_wl {
+ 	struct sk_buff_head rx_queue;
+ 	/* Sent frames whose TX status b43_rx_deliver() reports, likewise. */
+ 	struct sk_buff_head txstatus_queue;
++	/*
++	 * Airtime added up per station and TID, for b43_rx_deliver() to
++	 * register (b43_airtime_add()).
++	 */
++	spinlock_t airtime_lock;
++	unsigned int nr_airtime;
++	struct b43_airtime {
++		u8 sta[ETH_ALEN];
++		u8 vif[ETH_ALEN];
++		u8 tid;
++		u32 tx, rx;
++	} airtime[8];
+ 
+ 	/* Flag that implement the queues stopping. */
+ 	bool tx_queue_stopped[B43_QOS_QUEUE_NUM];
+--- a/b43-next/main.c
++++ b/b43-next/main.c
+@@ -2918,10 +2918,12 @@ static void b43_rx_deliver(struct b43_wl *wl)
+ 	LIST_HEAD(list);
+ 
+ 	if (skb_queue_empty(&wl->rx_queue) &&
+-	    skb_queue_empty(&wl->txstatus_queue))
++	    skb_queue_empty(&wl->txstatus_queue) &&
++	    !READ_ONCE(wl->nr_airtime))
+ 		return;
+ 
+ 	local_bh_disable();
++	b43_airtime_flush(wl);
+ 	rcu_read_lock();
+ 	while ((skb = skb_dequeue(&wl->rx_queue)))
+ 		ieee80211_rx_list(wl->hw, NULL, skb, &list);
+@@ -8869,6 +8871,7 @@ static struct b43_wl *b43_wireless_init(struct b43_bus_dev *dev)
+ 		skb_queue_head_init(&wl->mbss_bc[queue_num]);
+ 	skb_queue_head_init(&wl->rx_queue);
+ 	skb_queue_head_init(&wl->txstatus_queue);
++	spin_lock_init(&wl->airtime_lock);
+ 
+ 	snprintf(chip_name, ARRAY_SIZE(chip_name),
+ 		 (dev->chip_id > 0x9999) ? "%d" : "%04X", dev->chip_id);
+--- a/b43-next/xmit.c
++++ b/b43-next/xmit.c
+@@ -2116,6 +2116,67 @@ void b43_rx_amsdu_free(struct b43_wldev *dev)
+ 	dev->rx_amsdu = NULL;
+ }
+ 
++static void b43_airtime_register(struct b43_wl *wl,
++				 const struct b43_airtime *a)
++{
++	struct ieee80211_sta *sta;
++
++	rcu_read_lock();
++	sta = ieee80211_find_sta_by_ifaddr(wl->hw, a->sta, a->vif);
++	if (sta)
++		ieee80211_sta_register_airtime(sta, a->tid, a->tx, a->rx);
++	rcu_read_unlock();
++}
++
++/*
++ * ieee80211_sta_register_airtime() takes a _bh lock, and in the interrupt
++ * thread each unlock runs the pending softirqs. Done for every frame, a radio
++ * that shares its CPU with a busy Ethernet interface gets almost nothing done
++ * (BCM4360, both radios downloading: 9 instead of about 100 Mbit/s). So add
++ * the airtime up and register it once, in b43_rx_deliver().
++ */
++void b43_airtime_add(struct b43_wl *wl, const u8 *addr, const u8 *vif_addr,
++		     u8 tid, u32 tx, u32 rx)
++{
++	struct b43_airtime *a, one = { .tid = tid, .tx = tx, .rx = rx };
++	unsigned int i;
++
++	scoped_guard(spinlock, &wl->airtime_lock) {
++		for (i = 0; i < wl->nr_airtime; i++) {
++			a = &wl->airtime[i];
++			if (a->tid == tid && ether_addr_equal(a->sta, addr) &&
++			    ether_addr_equal(a->vif, vif_addr)) {
++				a->tx += tx;
++				a->rx += rx;
++				return;
++			}
++		}
++		ether_addr_copy(one.sta, addr);
++		ether_addr_copy(one.vif, vif_addr);
++		if (i < ARRAY_SIZE(wl->airtime)) {
++			wl->airtime[i] = one;
++			wl->nr_airtime++;
++			return;
++		}
++	}
++	b43_airtime_register(wl, &one);
++}
++
++/* Called with the bottom halves off. */
++void b43_airtime_flush(struct b43_wl *wl)
++{
++	struct b43_airtime airtime[ARRAY_SIZE(wl->airtime)];
++	unsigned int i, n;
++
++	scoped_guard(spinlock, &wl->airtime_lock) {
++		n = wl->nr_airtime;
++		memcpy(airtime, wl->airtime, n * sizeof(airtime[0]));
++		wl->nr_airtime = 0;
++	}
++	for (i = 0; i < n; i++)
++		b43_airtime_register(wl, &airtime[i]);
++}
++
+ /*
+  * Charge the sender of a data frame we received with its airtime, for
+  * mac80211's airtime fairness: a station's upload is mostly airtime the AP
+@@ -2130,7 +2191,6 @@ static void b43_rx_charge_airtime(struct b43_wldev *dev,
+ {
+ 	struct ieee80211_hdr *hdr = (void *)skb->data;
+ 	struct ieee80211_hw *hw = dev->wl->hw;
+-	struct ieee80211_sta *sta;
+ 	unsigned int len = skb->len;
+ 	bool more = false;
+ 	u32 airtime;
+@@ -2159,11 +2219,7 @@ static void b43_rx_charge_airtime(struct b43_wldev *dev,
+ 	if (ieee80211_is_data_qos(hdr->frame_control))
+ 		tid = ieee80211_get_tid(hdr);
+ 
+-	rcu_read_lock();
+-	sta = ieee80211_find_sta_by_ifaddr(hw, hdr->addr2, hdr->addr1);
+-	if (sta)
+-		ieee80211_sta_register_airtime(sta, tid, 0, airtime);
+-	rcu_read_unlock();
++	b43_airtime_add(dev->wl, hdr->addr2, hdr->addr1, tid, 0, airtime);
+ }
+ 
+ void b43_rx(struct b43_wldev *dev, struct sk_buff *skb, const void *_rxhdr)
+@@ -2632,7 +2688,6 @@ void b43_tx_charge_airtime(struct b43_wl *wl, struct sk_buff *skb,
+ {
+ 	static const u8 ac_tid[IEEE80211_NUM_ACS] = { 6, 4, 0, 1 };
+ 	const struct ieee80211_hdr *hdr = (const void *)skb->data;
+-	struct ieee80211_sta *sta;
+ 	u32 airtime;
+ 
+ 	if (is_multicast_ether_addr(hdr->addr1))
+@@ -2645,13 +2700,9 @@ void b43_tx_charge_airtime(struct b43_wl *wl, struct sk_buff *skb,
+ 	if (!airtime)
+ 		return;
+ 
+-	rcu_read_lock();
+-	sta = ieee80211_find_sta_by_ifaddr(wl->hw, hdr->addr1, hdr->addr2);
+-	if (sta)
+-		ieee80211_sta_register_airtime(sta,
++	b43_airtime_add(wl, hdr->addr1, hdr->addr2,
+ 			ac_tid[skb_get_queue_mapping(skb) % IEEE80211_NUM_ACS],
+ 			airtime, 0);
+-	rcu_read_unlock();
+ }
+ 
+ /* Fill out the mac80211 TXstatus report based on the b43-specific
+--- a/b43-next/xmit.h
++++ b/b43-next/xmit.h
+@@ -485,6 +485,9 @@ void b43_txstatus_drain_fw4(struct b43_wldev *dev);
+ void b43_txstatus_drain_ac(struct b43_wldev *dev);
+ void b43_handle_txstatus(struct b43_wldev *dev,
+ 			 const struct b43_txstatus *status);
++void b43_airtime_add(struct b43_wl *wl, const u8 *addr, const u8 *vif_addr,
++		     u8 tid, u32 tx, u32 rx);
++void b43_airtime_flush(struct b43_wl *wl);
+ void b43_tx_charge_airtime(struct b43_wl *wl, struct sk_buff *skb,
+ 			   struct ieee80211_tx_info *info, bool ppdu);
+ bool b43_fill_txstatus_report(struct b43_wldev *dev,

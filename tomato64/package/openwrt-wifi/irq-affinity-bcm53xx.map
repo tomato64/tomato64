@@ -1,0 +1,4 @@
+# BCM4708/4709: two Cortex-A9 cores. Keeps the b43-next radios on CPU0, so
+# that packet-steering-bcm53xx can hand their network stack work to CPU1.
+# No effect with wl.ko, whose IRQs stay with irqbalance.
+b43-next 1	# built-in radios -> CPU0

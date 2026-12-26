@@ -10,10 +10,15 @@
  *   - the Netgear R8000 and R7900 have three BCM43602 full-dongle radios,
  *     which FreshTomato drives with Broadcom's DHD, and run broadcom-wl's
  *     dhd.ko.
+ *
+ * On the wl.ko boards the user can pick the open b43-next driver instead
+ * (bcm53xx_wifi=b43, Advanced > Miscellaneous). It is a mac80211 driver: its
+ * radios are phyN, run by the OpenWrt WiFi stack like a USB dongle's.
  */
 
 #include "rc.h"
 
+#include <dirent.h>
 #include <fcntl.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
@@ -152,6 +157,64 @@ static void dhd_name_by_unit(void)
 	}
 }
 
+/* Read a hex sysfs attribute of PCI device <dev>, 0 on error. */
+static unsigned int pci_attr(const char *dev, const char *attr)
+{
+	char path[128], buf[16];
+
+	snprintf(path, sizeof(path), "/sys/bus/pci/devices/%s/%s", dev, attr);
+	if (f_read_string(path, buf, sizeof(buf)) <= 0)
+		return 0;
+	return strtoul(buf, NULL, 16);
+}
+
+/* How many Broadcom WiFi PCI devices have a driver bound? */
+static int bound_radios(void)
+{
+	char path[128];
+	struct dirent *de;
+	DIR *dir;
+	int n = 0;
+
+	if (!(dir = opendir("/sys/bus/pci/devices")))
+		return 0;
+	while ((de = readdir(dir))) {
+		if (de->d_name[0] == '.')
+			continue;
+		if (pci_attr(de->d_name, "vendor") != 0x14e4 || (pci_attr(de->d_name, "class") >> 8) != 0x0280)
+			continue;
+		snprintf(path, sizeof(path), "/sys/bus/pci/devices/%s/driver", de->d_name);
+		if (access(path, F_OK) == 0)
+			n++;
+	}
+	closedir(dir);
+	return n;
+}
+
+/*
+ * Load b43-next if the user selected it. Called once at boot, before load_wl():
+ * wl.ko and b43-next want the same PCI devices and the first one loaded keeps
+ * them, so changing driver takes a reboot.
+ *
+ * The PCI devices are bound when modprobe returns, but the PHYs only appear
+ * once their firmware is loaded; wifi_phy_count_expected makes start_wifi.sh
+ * wait for them.
+ */
+void bcm53xx_load_b43(void)
+{
+	char buf[8];
+	int radios = 0;
+
+	if (nvram_match("bcm53xx_wifi", "b43") && !bcm53xx_board_dhd()) {
+		modprobe("b43-next");
+		radios = bound_radios();
+		if (!radios)
+			syslog(LOG_ERR, "b43-next found no radio it can drive, using wl.ko");
+	}
+	snprintf(buf, sizeof(buf), "%d", radios);
+	nvram_set("wifi_phy_count_expected", buf);
+}
+
 /*
  * The WiFi driver module for this board, and its arguments.
  *
@@ -174,8 +237,12 @@ void bcm53xx_load_wl(void)
 		}
 		if (modprobe("dhd", "iface_name=wl", "instance_base=0") == 0)
 			dhd_name_by_unit();
-	} else
+	} else {
+		/* b43-next has the radios (or, on a later LAN start, wl.ko) */
+		if (access("/sys/module/b43_next", F_OK) == 0 && bound_radios())
+			return;
 		modprobe("wl", "intf_name=wl%d");
+	}
 }
 
 void bcm53xx_unload_wl(void)
@@ -183,6 +250,28 @@ void bcm53xx_unload_wl(void)
 	/* Neither driver is unloaded: wl.ko as upstream does by default
 	 * (unloading it can cause problems on some routers, see unload_wl()),
 	 * dhd.ko as FreshTomato's DHDAP builds do. */
+}
+
+/*
+ * R7000: wl1 is the 5 GHz radio, but wl_defaults() has just given it the
+ * generic wl_channel, 6. wl.ko refuses that (Bad Channel) and falls back to
+ * channel 36 at 20 MHz. A 2.4 GHz channel is never a user's choice here, so
+ * it is what marks the defaults as not applied yet; 0 is auto and is kept.
+ * Values are FreshTomato's, from set_ac_wifi_channel_defaults().
+ */
+static void r7000_5g_defaults(void)
+{
+	int channel = nvram_get_int("wl1_channel");
+
+	if (channel < 1 || channel > 14)
+		return;
+
+	nvram_set("wl1_bw_cap", "7");
+	nvram_set("wl1_chanspec", "36/80");
+	nvram_set("wl1_channel", "36");
+	nvram_set("wl1_nbw", "80");
+	nvram_set("wl1_nbw_cap", "3");
+	nvram_set("wl1_nctrlsb", "lower");
 }
 
 /*
@@ -200,6 +289,9 @@ void bcm53xx_unload_wl(void)
  */
 void bcm53xx_board_defaults(void)
 {
+	if (dt_compatible("netgear,r7000"))
+		r7000_5g_defaults();
+
 	if (!bcm53xx_board_dhd())
 		return;
 	if (nvram_match("t_fix1", "R8000"))

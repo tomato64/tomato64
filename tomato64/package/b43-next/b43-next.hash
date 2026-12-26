@@ -1,0 +1,7 @@
+# Locally calculated
+sha256  7d5da8c44d3fb71160d3d97de77928a5f82430b3afb57fdfff0d13806770e509  b43-next-78c3cfd772bb98bcb0a1053033d48cdf7ea93115.tar.gz
+# Same as OpenWrt's (package/kernel/mac80211/broadcom.mk, openwrt/openwrt#26717)
+sha256  a07c3b6b277833c7dbe61daa511f908cd66c5e2763eb7a0859abc36cd9335c2d  broadcom-wl-6.30.163.46.tar.bz2
+
+# Hash for license file
+sha256  77dc7854b1bdc02d96ab5e531e1023482c94dc4a24d28637e2d3d26554b33346  LICENSE

@@ -373,11 +373,11 @@ struct nvram_tuple bsd_defaults[] = {
 #define WIFI_DEFAULT_MODE	"ax"
 #endif
 
-/* WiFi per-PHY defaults (parameterized for band/width differences) */
-#define WIFI_DEF_PHY_BLOCK(p, band, width) \
+/* WiFi per-PHY defaults (parameterized for band/mode/channel/width differences) */
+#define WIFI_DEF_PHY_BLOCK(p, band, mode, channel, width) \
 	{"wifi_phy" #p "_band",		band			}, \
-	{"wifi_phy" #p "_mode",		WIFI_DEFAULT_MODE	}, \
-	{"wifi_phy" #p "_channel",	"auto"			}, \
+	{"wifi_phy" #p "_mode",		mode			}, \
+	{"wifi_phy" #p "_channel",	channel			}, \
 	{"wifi_phy" #p "_width",	width			}, \
 	{"wifi_phy" #p "_brates",	""			}, \
 	{"wifi_phy" #p "_cell_density",	"0"			}, \
@@ -2222,6 +2222,7 @@ struct nvram_tuple router_defaults[] = {
 	{ "wl0_ifname",			"wl0"				},
 	{ "wl1_ifname",			"wl1"				},
 	{ "wl0_nband",			"2"				},	/* 2.4 GHz */
+	{ "bcm53xx_wifi",		"wl"				},	/* driver for the built-in radios: wl (wl.ko) or b43 (b43-next); needs reboot */
 #endif /* TOMATO64_BCM53XX */
 	{ "lan_ifnames_vlan",		"vlan1"				},
 
@@ -2313,7 +2314,7 @@ struct nvram_tuple router_defaults[] = {
 #elif defined(TOMATO64_R76S)
 	{"wifi_phy_count_expected",	"0"				},	/* R76S: optional RTL8822CS WiFi module (not expected by default) */
 #elif defined(TOMATO64_BCM53XX)
-	{"wifi_phy_count_expected",	"0"				},	/* BCM53XX: wl driver, not mac80211 - no ieee80211 PHYs */
+	{"wifi_phy_count_expected",	"0"				},	/* BCM53XX: none with wl; bcm53xx_load_b43() sets it at boot */
 #elif defined(TOMATO64_X86_64)
 	{"wifi_phy_count_expected",	"0"				},	/* x86_64: optional WiFi (add-in cards) */
 #elif defined(TOMATO64_ARMSR)
@@ -2323,10 +2324,14 @@ struct nvram_tuple router_defaults[] = {
 #endif
 
 	/* PHY0: 2.4GHz band */
-	WIFI_DEF_PHY_BLOCK(0, "2g", "20")
+#ifndef TOMATO64_BCM53XX
+	WIFI_DEF_PHY_BLOCK(0, "2g", WIFI_DEFAULT_MODE, "auto", "20")
+#else
+	WIFI_DEF_PHY_BLOCK(0, "2g", "n", "6", "20")
+#endif /* TOMATO64_BCM53XX */
 
 	/* phy0iface0: special defaults (enabled on certain devices, Tomato64 SSID set) */
-#if defined(TOMATO64_MT6000) || defined(TOMATO64_MT3600BE) || defined(TOMATO64_BE12PRO) || defined(TOMATO64_BE14000) || defined(TOMATO64_BPIR3) || defined(TOMATO64_BPIR3MINI)
+#if defined(TOMATO64_MT6000) || defined(TOMATO64_MT3600BE) || defined(TOMATO64_BE12PRO) || defined(TOMATO64_BE14000) || defined(TOMATO64_BPIR3) || defined(TOMATO64_BPIR3MINI) || defined(TOMATO64_BCM53XX)
 	{"wifi_phy0iface0_enable",	"1"				},
 #else
 	{"wifi_phy0iface0_enable",	"0"				},
@@ -2377,16 +2382,20 @@ struct nvram_tuple router_defaults[] = {
 
 	/* PHY1: 5GHz band, all 16 ifaces generic */
 #if WIFI_PHY_COUNT >= 2
-	WIFI_DEF_PHY_BLOCK(1, "5g", "80")
+#ifndef TOMATO64_BCM53XX
+	WIFI_DEF_PHY_BLOCK(1, "5g", WIFI_DEFAULT_MODE, "auto", "80")
+#else
+	WIFI_DEF_PHY_BLOCK(1, "5g", "ac", "36", "80")
+#endif /* TOMATO64_BCM53XX */
 	WIFI_DEF_PHY_IFACES(1)
 #endif
 
 	/* PHY2: 5GHz band, all 16 ifaces generic (6GHz on tri-band MT7996) */
 #if WIFI_PHY_COUNT >= 3
 #ifndef TOMATO64_BE14000
-	WIFI_DEF_PHY_BLOCK(2, "5g", "80")
+	WIFI_DEF_PHY_BLOCK(2, "5g", WIFI_DEFAULT_MODE, "auto", "80")
 #else
-	WIFI_DEF_PHY_BLOCK(2, "6g", "160")
+	WIFI_DEF_PHY_BLOCK(2, "6g", WIFI_DEFAULT_MODE, "auto", "160")
 #endif /* TOMATO64_BE14000 */
 	WIFI_DEF_PHY_IFACES(2)
 #endif

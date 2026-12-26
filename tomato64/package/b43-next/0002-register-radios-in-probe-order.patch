@@ -1,0 +1,57 @@
+b43-next: register the radios in probe order
+
+Each radio loads its firmware and registers with mac80211 from its own work
+item on the shared workqueue, so with two radios the order can differ from one
+boot to the next. Tomato64 numbers radios (radio0, radio1 and their settings)
+in registration order, so the 2.4 GHz settings could end up on the 5 GHz radio.
+Load them one at a time, in the order they were probed.
+
+--- a/b43-next/main.c
++++ b/b43-next/main.c
+@@ -3035,6 +3035,20 @@ static int b43_one_core_attach(struct b43_bus_dev *dev, struct b43_wl *wl);
+ static void b43_one_core_detach(struct b43_bus_dev *dev);
+ static int b43_rng_init(struct b43_wl *wl);
+ 
++/* Ordered: radios register with mac80211 in the order they were probed. */
++static struct workqueue_struct *b43_fw_wq;
++
++static int b43_fw_wq_init(void)
++{
++	b43_fw_wq = alloc_ordered_workqueue("b43_fw", 0);
++	return b43_fw_wq ? 0 : -ENOMEM;
++}
++
++static void b43_fw_wq_exit(void)
++{
++	destroy_workqueue(b43_fw_wq);
++}
++
+ static void b43_request_firmware(struct work_struct *work)
+ {
+ 	struct b43_wl *wl = container_of(work,
+@@ -8906,7 +8920,7 @@ static int b43_bcma_probe(struct bcmn_device *core)
+ 
+ 	/* setup and start work to load firmware */
+ 	INIT_WORK(&wl->firmware_load, b43_request_firmware);
+-	schedule_work(&wl->firmware_load);
++	queue_work(b43_fw_wq, &wl->firmware_load);
+ 
+ 	return 0;
+ }
+@@ -8979,7 +8993,7 @@ int b43_ssb_probe(struct ssbn_device *sdev, const struct ssbn_device_id *id)
+ 
+ 	/* setup and start work to load firmware */
+ 	INIT_WORK(&wl->firmware_load, b43_request_firmware);
+-	schedule_work(&wl->firmware_load);
++	queue_work(b43_fw_wq, &wl->firmware_load);
+ 
+ 	return 0;
+ }
+@@ -9091,6 +9105,7 @@ static const struct b43_init_step {
+ 	int (*init)(void);
+ 	void (*exit)(void);
+ } b43_init_steps[] = {
++	{ b43_fw_wq_init, b43_fw_wq_exit },
+ #ifndef CONFIG_B43_NEXT_KERNEL_BUS
+ #ifdef CONFIG_B43_NEXT_SSB
+ 	{ ssbn_modinit, ssbn_modexit },
