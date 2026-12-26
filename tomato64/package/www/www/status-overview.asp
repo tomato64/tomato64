@@ -1058,13 +1058,15 @@ function init() {
 		if (nvram['lan'+j+'_ifname'].length > 0) {
 			var l2Only = (nvram['lan'+j+'_ipaddr'] == '0.0.0.0');
 			if (!l2Only && (nvram['lan'+j+'_proto'] == 'dhcp')) {
-				if ((!fixIP(nvram.dhcpd_startip)) || (!fixIP(nvram.dhcpd_endip))) {
+				var dhcpStart = fixIP(nvram['dhcpd'+j+'_startip']);
+				var dhcpEnd = fixIP(nvram['dhcpd'+j+'_endip']);
+				if (!dhcpStart || !dhcpEnd) {
 					var x = nvram['lan'+j+'_ipaddr'].split('.').splice(0, 3).join('.')+'.';
-					nvram['dhcpd'+j+'_startip'] = x + 2;
-					nvram['dhcpd'+j+'_endip'] = x + 50;
+					dhcpStart = x + 2;
+					dhcpEnd = x + 50;
 				}
 				s += ((s.length > 0) && (s.charAt(s.length - 1) != ' ')) ? '<br>' : '';
-				s += '<b>br'+i+'<\/b> (LAN'+i+') - '+nvram['dhcpd'+j+'_startip']+' - '+nvram['dhcpd'+j+'_endip'];
+				s += '<b>br'+i+'<\/b> (LAN'+i+') - '+dhcpStart+' - '+dhcpEnd;
 			}
 			else {
 				s += ((s.length > 0) && (s.charAt(s.length - 1) != ' ')) ? '<br>' : '';
