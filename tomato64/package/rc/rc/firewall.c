@@ -1550,6 +1550,9 @@ static void filter_input(void)
 		if (strcmp(lanface[i], "") != 0)
 			ipt_write("-A INPUT -i %s -j ACCEPT\n", lanface[i]);
 	}
+#ifdef TOMATO64
+	wifi_bridge_input(ipt_write);
+#endif /* TOMATO64 */
 
 #ifdef TCONFIG_IPV6
 	n = get_ipv6_service();
@@ -1938,6 +1941,9 @@ static void filter_forward(void)
 		if (strncmp(nvram_safe_get(lanN_ifname), "br", 2) == 0)
 			ip46t_write(ipv6_enabled, "-A FORWARD -i %s -j %s\n", nvram_safe_get(lanN_ifname), chain_out_accept);
 	}
+#ifdef TOMATO64
+	wifi_bridge_forward(ipt_write);
+#endif /* TOMATO64 */
 
 #ifdef TCONFIG_IPV6
 	/* IPv6 forward LAN->WAN accept */

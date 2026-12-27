@@ -265,6 +265,8 @@ extern void do_static_routes(int add);
 extern void start_wifi(void);
 extern void stop_wifi(void);
 extern void reload_wifi(void);
+extern void wifi_bridge_forward(_tf_ipt_write table_writer);
+extern void wifi_bridge_input(_tf_ipt_write table_writer);
 #endif /* TOMATO64 */
 #if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
 extern int radio_main(int argc, char *argv[]);
