@@ -54,23 +54,24 @@
 <script>
 
 //	<% nvram('wl_ssid,wl_security_mode,wl_closed,wl_passphrase,wl_wpa_psk,wl_radio,wl_net_mode,wl_bss_enabled'); %>
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
 //      <% wlinfo(); %>
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 
 var cprefix = 'tools_qr';
 var tabs = []
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
 /* wl_ifaces index of each tab: only access points get one, so the two no longer line up */
 var tabUidx = [];
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 /* BCM53XX-BEGIN */
 var authMap = {'disabled':'nopass','wep':'WEP','wpa_personal':'WPA','wpa_enterprise':'WPA','wpa2_personal':'WPA','wpa2_enterprise':'WPA','wpaX_personal':'WPA','wpaX_enterprise':'WPA'};
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
 /* Must match with /usr/bin/wlinfo */
-var authMap = {'none (Open Network)':'nopass','OWE (Open Network)':'nopass','WPA':'WPA','WPA/WPA2':'WPA','WPA2':'WPA','WPA2/WPA3':'WPA','WPA3':'WPA'};
-/* BCM53XX-NO-END */
+if (mac80211)
+	var authMap = {'none (Open Network)':'nopass','OWE (Open Network)':'nopass','WPA':'WPA','WPA/WPA2':'WPA','WPA2':'WPA','WPA2/WPA3':'WPA','WPA3':'WPA'};
+/* TOMATO64-END */
 
 function getNvramWifiParameter(wifiInterface, paramName) {
 	return nvram[wifiInterface+'_'+paramName];
@@ -111,19 +112,21 @@ for (var uidx = 0; uidx < wl_ifaces.length; ++uidx) {
 	var tabName = 'wl'+wl_unit(uidx)+(sunit >= 0 ? ('.'+sunit) : '');
 	var displayName = getNvramWifiParameter(tabName, 'ssid')+' - '+wl_display_ifname(uidx);
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
-	/* a client, bridge or mesh interface has no network of its own to hand out */
-	if (wl_ifaces[uidx][8] != 'ap')
-		continue;
+/* TOMATO64-BEGIN */
+	if (mac80211) {
+		/* a client, bridge or mesh interface has no network of its own to hand out */
+		if (wl_ifaces[uidx][8] != 'ap')
+			continue;
 
-	/* an MLO access point has a row per link, but it is one network */
-	if ((wl_ifaces[uidx].length > 10) && (wl_ifaces[uidx][10] != wl_ifaces[uidx][2]))
-		continue;
+		/* an MLO access point has a row per link, but it is one network */
+		if ((wl_ifaces[uidx].length > 10) && (wl_ifaces[uidx][10] != wl_ifaces[uidx][2]))
+			continue;
 
-	var tabName = wl_ifaces[uidx][0];
-	var displayName = wl_ifaces[uidx][4]+' - '+wl_display_ifname(uidx);
-	tabUidx.push(uidx);
-/* BCM53XX-NO-END */
+		var tabName = wl_ifaces[uidx][0];
+		var displayName = wl_ifaces[uidx][4]+' - '+wl_display_ifname(uidx);
+		tabUidx.push(uidx);
+	}
+/* TOMATO64-END */
 
 	tabs.push([tabName, displayName]);
 }
@@ -134,6 +137,7 @@ function tabSelect(name) {
 	for (var i = 0; i < tabs.length; ++i) {
 		if (name == tabs[i][0] ) {
 /* BCM53XX-BEGIN */
+			if (!mac80211) {
 			var ssid = getNvramWifiParameter(name, 'ssid') || '';
 
 			if (!wifiInterfaceEnabled(name, i)) {
@@ -154,15 +158,18 @@ function tabSelect(name) {
 			var pw = '';
 			if (hasPassword)
 				pw = getNvramWifiParameter(name, (enc === 'WEP') ? 'passphrase' : 'wpa_psk') || '';
+			}
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
-			var ssid = wl_ifaces[tabUidx[i]][4];
-			var enc = authMap[wl_info[tabUidx[i]][1]];
-			var hidden = (wl_info[tabUidx[i]][5] == '0' ) ? 'true' : 'false';
-			/* wlinfo prints the saved key even for open and OWE networks */
-			var hasPassword = (enc === 'WPA');
-			var pw = hasPassword ? (wl_info[tabUidx[i]][6] || '') : '';
-/* BCM53XX-NO-END */
+/* TOMATO64-BEGIN */
+			if (mac80211) {
+				var ssid = wl_ifaces[tabUidx[i]][4];
+				var enc = authMap[wl_info[tabUidx[i]][1]];
+				var hidden = (wl_info[tabUidx[i]][5] == '0' ) ? 'true' : 'false';
+				/* wlinfo prints the saved key even for open and OWE networks */
+				var hasPassword = (enc === 'WPA');
+				var pw = hasPassword ? (wl_info[tabUidx[i]][6] || '') : '';
+			}
+/* TOMATO64-END */
 
 			E('wifi-network-ssid').textContent = ssid;
 			E('wifi-network-password').textContent = pw;
@@ -199,17 +206,26 @@ function init() {
 /* BCM53XX-BEGIN */
 	var openedTab = cookie.get('qr-tab') || 'wl0';
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
-	var openedTab = cookie.get('qr-tab') || (tabs.length ? tabs[0][0] : '');
-/* BCM53XX-NO-END */
+/* TOMATO64-BEGIN */
+	if (mac80211)
+		var openedTab = cookie.get('qr-tab') || (tabs.length ? tabs[0][0] : '');
+/* TOMATO64-END */
 
 	if (tabSelectParamter.length > 0 && tabSelectParamter.includes('wl'))
 /* BCM53XX-BEGIN */
+		if (!mac80211)
 		openedTab = 'wl'+tabSelectParamter[1];
+		else
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
 		openedTab = tabSelectParamter[1];
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
+
+/* BCM53XX-BEGIN */
+	/* a tab remembered from before the wireless driver was changed */
+	if (tabs.length && !tabs.some(function(t) { return t[0] == openedTab; }))
+		openedTab = tabs[0][0];
+/* BCM53XX-END */
 
 	tabSelect(openedTab);
 }

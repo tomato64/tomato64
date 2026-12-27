@@ -917,7 +917,7 @@ next_info:
 	return 1;
 }
 
-#if defined(TOMATO64) && !defined(TOMATO64_BCM53XX)
+#ifdef TOMATO64
 #define WLSCAN_MAX_SEEN	256	/* upper bound on the BSSes we de-duplicate across radios */
 
 struct wlscan_ctx {
@@ -1053,40 +1053,10 @@ static int print_wlscan(struct wlscan_ctx *ctx)
 
 	return scanned;
 }
-#endif /* TOMATO64 && !TOMATO64_BCM53XX */
 
-/* returns: ['bssid','ssid',channel,capabilities,rssi,noise,[rates,]],  or  [null,'error message'] */
-void asp_wlscan(int argc, char **argv)
+/* wlscandata, plus wlscanmsg when a radio refused to scan */
+static void print_wlscan_mac80211(void)
 {
-#if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
-	scan_list_t rp;
-
-	memset(&rp, 0, sizeof(rp));
-	rp.comma = ' ';
-	rp.unit_filter = (argc > 0) ? atoi(argv[0]) : (-1);
-
-	web_puts("\nwlscandata = [");
-
-	/* scan */
-	if (foreach_wif(0, &rp, start_scan) == 0) {
-		web_puts("[null,'Unable to start scan.']];\n");
-		return;
-	}
-
-#ifdef TCONFIG_RTNPLUS /* RT-N+ */
-	sleep(3); /* dual-/tri-band router - scan result for 5 GHz survey after ~3 sec available - we need to wait... */
-#else
-	sleep(1); /* only 2,4 GHz - scan result after ~1 sec available */
-#endif
-
-	/* get results */
-	if (foreach_wif(0, &rp, get_scan_results) == 0) {
-		web_puts("[null,'Unable to obtain scan results.']];\n");
-		return;
-	}
-
-	web_puts("];\n");
-#else /* TOMATO64 && !TOMATO64_BCM53XX */
 	struct wlscan_ctx ctx;
 
 	memset(&ctx, 0, sizeof(ctx));
@@ -1118,6 +1088,49 @@ void asp_wlscan(int argc, char **argv)
 		           ctx.refused, (ctx.nrefused > 1) ? "s" : "");
 
 	web_puts("';\n");
+}
+#endif /* TOMATO64 */
+
+/* returns: ['bssid','ssid',channel,capabilities,rssi,noise,[rates,]],  or  [null,'error message'] */
+void asp_wlscan(int argc, char **argv)
+{
+#if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
+	scan_list_t rp;
+
+#ifdef TOMATO64_BCM53XX
+	if (wlhelper_b43_next()) {
+		print_wlscan_mac80211();
+		return;
+	}
+#endif /* TOMATO64_BCM53XX */
+
+	memset(&rp, 0, sizeof(rp));
+	rp.comma = ' ';
+	rp.unit_filter = (argc > 0) ? atoi(argv[0]) : (-1);
+
+	web_puts("\nwlscandata = [");
+
+	/* scan */
+	if (foreach_wif(0, &rp, start_scan) == 0) {
+		web_puts("[null,'Unable to start scan.']];\n");
+		return;
+	}
+
+#ifdef TCONFIG_RTNPLUS /* RT-N+ */
+	sleep(3); /* dual-/tri-band router - scan result for 5 GHz survey after ~3 sec available - we need to wait... */
+#else
+	sleep(1); /* only 2,4 GHz - scan result after ~1 sec available */
+#endif
+
+	/* get results */
+	if (foreach_wif(0, &rp, get_scan_results) == 0) {
+		web_puts("[null,'Unable to obtain scan results.']];\n");
+		return;
+	}
+
+	web_puts("];\n");
+#else /* TOMATO64 && !TOMATO64_BCM53XX */
+	print_wlscan_mac80211();
 #endif /* !TOMATO64 || TOMATO64_BCM53XX */
 }
 
@@ -1180,7 +1193,9 @@ static int print_wlnoise(int idx, int unit, int subunit, void *param)
 
 	return 0;
 }
-#else /* TOMATO64 && !TOMATO64_BCM53XX */
+#endif /* !TOMATO64 || TOMATO64_BCM53XX */
+
+#ifdef TOMATO64
 /* Callback for print_wlnoise */
 static int print_wlnoise_callback(const struct wlhelper_wif *w, void *user_data)
 {
@@ -1199,7 +1214,7 @@ static int print_wlnoise_callback(const struct wlhelper_wif *w, void *user_data)
 	return 0; /* Continue iteration */
 }
 
-static void print_wlnoise(void)
+static void print_wlnoise_mac80211(void)
 {
 	int first_entry = 0;
 
@@ -1208,15 +1223,20 @@ static void print_wlnoise(void)
 	                            print_wlnoise_callback,
 	                            &first_entry);
 }
-#endif /* !TOMATO64 || TOMATO64_BCM53XX */
+#endif /* TOMATO64 */
 
 void asp_wlnoise(int argc, char **argv)
 {
 	web_puts("\nwlnoise = [");
+#ifdef TOMATO64_BCM53XX
+	if (wlhelper_b43_next())
+		print_wlnoise_mac80211();
+	else
+#endif /* TOMATO64_BCM53XX */
 #if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
 	foreach_wif(0, NULL, print_wlnoise);
 #else /* TOMATO64 && !TOMATO64_BCM53XX */
-	print_wlnoise();
+	print_wlnoise_mac80211();
 #endif /* !TOMATO64 || TOMATO64_BCM53XX */
 	web_puts(" ];\n");
 }
@@ -1350,7 +1370,9 @@ static int print_wlstats(int idx, int unit, int subunit, void *param)
 
 	return 0;
 }
-#else /* TOMATO64 && !TOMATO64_BCM53XX */
+#endif /* !TOMATO64 || TOMATO64_BCM53XX */
+
+#ifdef TOMATO64
 /*
  * Name the configured security of one of our own APs
  *
@@ -1459,7 +1481,7 @@ static int print_wlstats_callback(const struct wlhelper_wif *w, void *user_data)
 	return 0; /* Continue iteration */
 }
 
-static void print_wlstats(void)
+static void print_wlstats_mac80211(void)
 {
 	int first_entry = 0;
 
@@ -1468,17 +1490,22 @@ static void print_wlstats(void)
 	                            print_wlstats_callback,
 	                            &first_entry);
 }
-#endif /* !TOMATO64 || TOMATO64_BCM53XX */
+#endif /* TOMATO64 */
 
 void asp_wlstats(int argc, char **argv)
 {
 	int include_vifs = (argc > 0) ? atoi(argv[0]) : 0;
 
 	web_puts("\nwlstats = [");
+#ifdef TOMATO64_BCM53XX
+	if (wlhelper_b43_next())
+		print_wlstats_mac80211();
+	else
+#endif /* TOMATO64_BCM53XX */
 #if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
 	foreach_wif(include_vifs, NULL, print_wlstats);
 #else /* TOMATO64 && !TOMATO64_BCM53XX */
-	print_wlstats();
+	print_wlstats_mac80211();
 #endif /* !TOMATO64 || TOMATO64_BCM53XX */
 	web_puts("];\n");
 }
@@ -1762,7 +1789,9 @@ static int print_wlbands(int idx, int unit, int subunit, void *param)
 
 	return 0;
 }
-#else /* TOMATO64 && !TOMATO64_BCM53XX */
+#endif /* !TOMATO64 || TOMATO64_BCM53XX */
+
+#ifdef TOMATO64
 /* Callback for print_wlbands */
 static int print_wlbands_callback(const struct wlhelper_wif *w, void *user_data)
 {
@@ -1795,7 +1824,7 @@ static int print_wlbands_callback(const struct wlhelper_wif *w, void *user_data)
 	return 0; /* Continue iteration */
 }
 
-static void print_wlbands(void)
+static void print_wlbands_mac80211(void)
 {
 	int first_entry = 0;
 
@@ -1804,7 +1833,7 @@ static void print_wlbands(void)
 	                            print_wlbands_callback,
 	                            &first_entry);
 }
-#endif /* !TOMATO64 || TOMATO64_BCM53XX */
+#endif /* TOMATO64 */
 
 #ifdef TOMATO64
 /* Callback for print_wlinfo */
@@ -1906,10 +1935,15 @@ void asp_wlbands(int argc, char **argv)
 	int include_vifs = (argc > 0) ? atoi(argv[0]) : 0;
 
 	web_puts("\nwl_bands = [");
+#ifdef TOMATO64_BCM53XX
+	if (wlhelper_b43_next())
+		print_wlbands_mac80211();
+	else
+#endif /* TOMATO64_BCM53XX */
 #if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
 	foreach_wif(include_vifs, NULL, print_wlbands);
 #else /* TOMATO64 && !TOMATO64_BCM53XX */
-	print_wlbands();
+	print_wlbands_mac80211();
 #endif /* !TOMATO64 || TOMATO64_BCM53XX */
 	web_puts(" ];\n");
 }
@@ -1977,7 +2011,9 @@ static int print_wif(int idx, int unit, int subunit, void *param)
 
 	return 0;
 }
-#else /* TOMATO64 && !TOMATO64_BCM53XX */
+#endif /* !TOMATO64 || TOMATO64_BCM53XX */
+
+#ifdef TOMATO64
 /* Callback for print_wif */
 static int print_wif_callback(const struct wlhelper_wif *w, void *user_data)
 {
@@ -2031,7 +2067,7 @@ static int print_wif_callback(const struct wlhelper_wif *w, void *user_data)
 	return 0; /* Continue iteration */
 }
 
-static void print_wif(void)
+static void print_wif_mac80211(void)
 {
 	int first_entry = 0;
 
@@ -2040,17 +2076,22 @@ static void print_wif(void)
 	                            print_wif_callback,
 	                            &first_entry);
 }
-#endif /* !TOMATO64 || TOMATO64_BCM53XX */
+#endif /* TOMATO64 */
 
 void asp_wlifaces(int argc, char **argv)
 {
 	int include_vifs = (argc > 0) ? atoi(argv[0]) : 0;
 
 	web_puts("\nwl_ifaces = [");
+#ifdef TOMATO64_BCM53XX
+	if (wlhelper_b43_next())
+		print_wif_mac80211();
+	else
+#endif /* TOMATO64_BCM53XX */
 #if !defined(TOMATO64) || defined(TOMATO64_BCM53XX)
 	foreach_wif(include_vifs, NULL, print_wif);
 #else /* TOMATO64 && !TOMATO64_BCM53XX */
-	print_wif();
+	print_wif_mac80211();
 #endif /* !TOMATO64 || TOMATO64_BCM53XX */
 	web_puts("];\n");
 }

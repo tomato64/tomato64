@@ -46,10 +46,22 @@ function refresh_sta_list() {
 		}
 	}
 /* RTAC-NO-END */
+	/* Clients set up on Basic: Wireless, on a b43-next radio or a USB adapter */
+	nvram.wifi_sta_list.split(' ').forEach(function(ifname) {
+		if (ifname != '')
+			sta_list[staidx++] = [ifname, ifname];
+	});
 	/* And finally - Add Option "Disabled" */
 	sta_list[staidx] = [];
 	sta_list[staidx][0] = '';
 	sta_list[staidx][1] = 'Disabled';
+
+	/* A client of the driver used before is not in the list: show it as disabled, not as the first option */
+	for (u = 1; u <= MAXWAN_NUM; ++u) {
+		var name = 'wan'+((u > 1) ? u : '')+'_sta';
+		if (!sta_list.some(function(o) { return o[0] == nvram[name]; }))
+			nvram[name] = '';
+	}
 }
 /* BCM53XX-END */
 /* BCM53XX-NO-BEGIN */
@@ -605,6 +617,10 @@ function verifyFields(focused, quiet) {
 		if (nvram.wifi_sta_list.length > 0) {
 /* BCM53XX-NO-END */
 			vis['_wan'+u+'_sta'] = 1;
+/* BCM53XX-BEGIN */
+			if (mac80211 && nvram.wifi_sta_list == '')
+				vis['_wan'+u+'_sta'] = 0;
+/* BCM53XX-END */
 /* BCM53XX-NO-BEGIN */
 		} else {
 			vis['_wan'+u+'_sta'] = 0;
@@ -1539,6 +1555,8 @@ REMOVE-END */
 		if (sta_wl != '') {
 			wmode = E('_f_'+sta_wl+'_mode');
 /* BCM53XX-BEGIN */
+			if (!wmode) /* not a wl radio */
+				continue;
 			wmode.value = 'sta';
 			wmode.options[0].disabled = 1;
 			wmode.options[1].disabled = 1;

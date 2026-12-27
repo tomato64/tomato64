@@ -785,6 +785,24 @@ static int is_wifi_client(char* mac)
 }
 #endif /* TOMATO64 */
 
+#ifdef TOMATO64_BCM53XX
+/*
+ * Is this MAC associated to this wl.ko radio? iw does not know wl.ko's clients.
+ * The request is built for each radio: the driver may overwrite it, even on error.
+ */
+static int is_wl_client(int idx, int unit, int subunit, void *param)
+{
+	char buf[WLC_IOCTL_SMLEN];
+
+	memset(buf, 0, sizeof(buf));
+	strlcpy(buf, "sta_info", sizeof(buf)); /* sta_info0<mac> */
+	if (!ether_atoe((char *)param, (unsigned char *)buf + 9))
+		return 0;
+
+	return (wl_ioctl(nvram_safe_get(wl_nvname("ifname", unit, subunit)), WLC_GET_VAR, buf, sizeof(buf)) == 0);
+}
+#endif /* TOMATO64_BCM53XX */
+
 static int check_wlaccess(void)
 {
 	char mac[32];
@@ -798,6 +816,8 @@ static int check_wlaccess(void)
 			strlcpy((char *)&sti, "sta_info", sizeof(sti)); /* sta_info0<mac> */
 			ether_atoe(mac, (unsigned char *)&sti + 9);
 			if (foreach_wif(1, &sti, check_wif)) {
+#elif defined(TOMATO64_BCM53XX)
+			if (foreach_wif(1, mac, is_wl_client) || is_wifi_client(mac)) {
 #else
 			if (is_wifi_client(mac)) {
 #endif /* TOMATO64 */

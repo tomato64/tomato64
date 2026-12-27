@@ -10,6 +10,17 @@
 //	<% wlbands(1); %>
 //	<% nvram("wl_nband"); %>
 
+/* BCM53XX-BEGIN */
+/* 1: wl_ifaces and friends describe b43-next's mac80211 radios, 0: wl.ko's */
+var mac80211 = (typeof(B43_NEXT) != 'undefined');
+/* These pages only know wl.ko's radios, so with b43-next there are none to show */
+if (mac80211 && /^(basic-network|basic-wfilter|advanced-(mac|vlan|wireless|wlanvifs))\.asp$/.test(myName()))
+	wl_ifaces = [];
+/* BCM53XX-END */
+/* BCM53XX-NO-BEGIN */
+var mac80211 = true;
+/* BCM53XX-NO-END */
+
 function wl_fface(uidx) {
 	return wl_ifaces[uidx][1];
 }
@@ -53,6 +64,8 @@ function wl_radio(uidx) {
 
 /* BCM53XX-BEGIN */
 function wl_display_ifname(uidx) {
+	if (mac80211)
+		return wl_display_ifname_mac80211(uidx);
 	return wl_ifaces[uidx][0]+(wl_sunit(uidx) < 0 ?
 	       ' (wl'+wl_fface(uidx)+')' : '')+((wl_bands[uidx].length == 1) ?
 	       ((wl_bands[uidx][0] == '1') ? ' / 5 GHz' : ' / 2.4 GHz') : ((nvram['wl'+wl_unit(uidx)+'_nband'] == 1) ?
@@ -62,6 +75,12 @@ function wl_display_ifname(uidx) {
 
 /* BCM53XX-NO-BEGIN */
 function wl_display_ifname(uidx) {
+	return wl_display_ifname_mac80211(uidx);
+}
+/* BCM53XX-NO-END */
+
+/* TOMATO64-BEGIN */
+function wl_display_ifname_mac80211(uidx) {
 	let result = wl_ifaces[uidx][0];
 
 	if (wl_sunit(uidx) == 0) {
@@ -86,4 +105,4 @@ function wl_display_ifname(uidx) {
 
 	return result;
 }
-/* BCM53XX-NO-END */
+/* TOMATO64-END */

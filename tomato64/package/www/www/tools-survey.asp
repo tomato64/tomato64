@@ -19,21 +19,29 @@
 <script>
 
 //	<% nvram("wl_radio,wl_nband,wl_mode,wl_closed,wl_ifname,web_css,web_adv_scripts"); %>
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
 //	<% wlifaces(); %>
 //	<% wlstats(); %>
 //	<% wlbands(); %>
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 
+
+/* BCM53XX-BEGIN */
+/* 1: b43-next runs the radios, 0: wl.ko does */
+var mac80211 = (typeof(B43_NEXT) != 'undefined');
+/* BCM53XX-END */
+/* BCM53XX-NO-BEGIN */
+var mac80211 = true;
+/* BCM53XX-NO-END */
 
 var cprefix = 'tools_wlsurvey';
 var div24 = 21; /* 2.4GHz horizontal divisions */
 var div5 = 39; /* 5GHz horizontal divisions */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
 var div6 = 61; /* 6GHz horizontal divisions */
 var min6 = -4; /* 6GHz leftmost channel number, channels run 1..233 spaced 4 apart */
 var max6 = 240; /* 6GHz rightmost channel number */
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 var vdiv = 9; /* vertical divisions */
 var vsize = 200; /* absolute canvas height */
 var hsize = 756; /* absolute canvas width */
@@ -142,6 +150,9 @@ function parseWlScanResults(text) {
 }
 
 function fetchShellScanResults() {
+	if (mac80211) /* update.cgi?exec=wlscan has it all */
+		return Promise.resolve([]);
+
 	var ifnames = [];
 	if ((Number(wl0.radio.value) === 1) && wl0.ifname.value)
 		ifnames.push(wl0.ifname.value);
@@ -218,7 +229,7 @@ if ((parseInt(nvram.wl0_nband) === 1) && wl1.ifname.value) {
 	wl1 = temp;
 }
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
 /*
  * There is no wl0_* nvram on the OpenWrt stack, so build the three radio slots
  * the rest of this page expects out of wl_ifaces + wlstats. Both are produced
@@ -321,10 +332,12 @@ function wlRadioSlot(band) {
 	return r;
 }
 
-var wl0 = wlRadioSlot('2.4');
-var wl1 = wlRadioSlot('5');
-var wl2 = wlRadioSlot('6');
-/* BCM53XX-NO-END */
+if (mac80211) {
+	var wl0 = wlRadioSlot('2.4');
+	var wl1 = wlRadioSlot('5');
+	var wl2 = wlRadioSlot('6');
+}
+/* TOMATO64-END */
 
 /* BCM53XX-NO-BEGIN */
 /* The radio slots are filled once, server side, by wlRadioSlot(). */
@@ -334,6 +347,9 @@ function refreshInternalWiFi() {
 /* BCM53XX-NO-END */
 /* BCM53XX-BEGIN */
 function refreshInternalWiFi() {
+	if (mac80211)
+		return Promise.resolve();
+
 	function fetch(ifname, enabled, assign, label) {
 		if (!enabled || !ifname) {
 			assign('');
@@ -414,19 +430,23 @@ function redraw() {
 	clearCanvas('ellipses5');
 	drawBoard('ellipses2');
 	drawBoard('ellipses5');
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
+	if (mac80211) {
 	clearCanvas('ellipses6');
 	drawBoard('ellipses6');
-/* BCM53XX-NO-END */
+	}
+/* TOMATO64-END */
 }
 
 function drawBaseCoordinates() {
 	var max2 = div24 - 2;
 	drawCoordinates('ellipses2', -2, max2, 1, 13, div24, 1);
 	drawCoordinates('ellipses5', 28, 184, 36, 180, div5, 4);
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
+	if (mac80211) {
 	drawCoordinates('ellipses6', min6, max6, 1, 233, div6, 4);
-/* BCM53XX-NO-END */
+	}
+/* TOMATO64-END */
 }
 
 function setLoadingOverlay(id, show) {
@@ -443,10 +463,13 @@ function updateLoadingOverlays() {
 	var show2 = ellipses2Div && (ellipses2Div.style.display !== 'none');
 	var show5 = ellipses5Div && (ellipses5Div.style.display !== 'none');
 /* BCM53XX-BEGIN */
+	if (!mac80211) {
 	setLoadingOverlay('2', show2 && !scanReady);
 	setLoadingOverlay('5', show5 && !scanReady);
+	}
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
+	if (mac80211) {
 	/*
 	 * Keep spinning until either results land or the note goes up, so the
 	 * settling window reads as "still trying" rather than as an empty chart
@@ -458,7 +481,8 @@ function updateLoadingOverlays() {
 	setLoadingOverlay('2', show2 && pending);
 	setLoadingOverlay('5', show5 && pending);
 	setLoadingOverlay('6', ellipses6Div && (ellipses6Div.style.display !== 'none') && pending);
-/* BCM53XX-NO-END */
+	}
+/* TOMATO64-END */
 }
 
 function updateFreqFilterOptions(setDefault) {
@@ -467,6 +491,7 @@ function updateFreqFilterOptions(setDefault) {
 		return;
 
 /* BCM53XX-BEGIN */
+	if (!mac80211) {
 	var has24 = (Number(wl0.radio.value) === 1);
 	var has5 = ((Number(wl1.radio.value) === 1) || (Number(wl2.radio.value) === 1));
 	var filterDiv = sel.closest('td');
@@ -479,8 +504,10 @@ function updateFreqFilterOptions(setDefault) {
 		if (filterDiv) filterDiv.style.display = 'none';
 		if (setDefault) sel.value = has5 ? '5' : '2.4';
 	}
+	}
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
+	if (mac80211) {
 	var bands = wlBandsPresent();
 	var filterDiv = sel.closest('td');
 
@@ -498,10 +525,11 @@ function updateFreqFilterOptions(setDefault) {
 		if (filterDiv) filterDiv.style.display = 'none';
 		if (setDefault) sel.value = bands.length ? bands[0] : '0';
 	}
-/* BCM53XX-NO-END */
+	}
+/* TOMATO64-END */
 }
 
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
 /* Bands this router has an enabled radio on, in chart order */
 function wlBandsPresent() {
 	var bands = [];
@@ -526,7 +554,7 @@ function showChartsFor(filter) {
 		div.style.display = (wanted && (bands.indexOf(charts[i][0]) >= 0)) ? 'block' : 'none';
 	}
 }
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 
 function recolor() {
 	colors = colors.sort(() => Math.random() - 0.5);
@@ -548,11 +576,14 @@ function doit() {
 	sg.resort();
 	drawNoise('ellipses2', fillstyle);
 	drawNoise('ellipses5', fillstyle);
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
+	if (mac80211) {
 	drawNoise('ellipses6', fillstyle);
-/* BCM53XX-NO-END */
+	}
+/* TOMATO64-END */
 
 /* BCM53XX-BEGIN */
+	if (!mac80211) {
 	var ellipses2Div = E('tomato-chart2');
 	var ellipses5Div = E('tomato-chart5');
 	var has24 = (Number(wl0.radio.value) === 1);
@@ -570,10 +601,13 @@ function doit() {
 		ellipses2Div.style.display = has24 ? 'block' : 'none';
 		ellipses5Div.style.display = has5 ? 'block' : 'none';
 	}
+	}
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
+	if (mac80211) {
 	showChartsFor(filter);
-/* BCM53XX-NO-END */
+	}
+/* TOMATO64-END */
 
 	updateLoadingOverlays();
 }
@@ -622,7 +656,7 @@ var colors = [
 	'#556B2F'  /* DarkOliveGreen */
 ];
 var wlscandata = [];
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
 var wlscanmsg = ''; /* set by exec=wlscan when a radio could not be surveyed */
 
 var wlscanmsgSeen = 0; /* consecutive responses carrying this same message */
@@ -686,7 +720,7 @@ function showScanNote() {
 	elem.setInnerHTML(e, msg ? '<b>Note:<\/b> '+msg : '');
 	e.style.display = msg ? 'block' : 'none';
 }
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 var scanReady = false;
 var entries = [];
 var dayOfWeek = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -712,9 +746,9 @@ function renderNoData() {
 
 ref.refresh = function(text) {
 	var prevScan = wlscandata;
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
 	var prevMsg = wlscanmsg;
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 	try {
 /* TOMATO64-REMOVE-BEGIN */
 		wlscandata = decodeArray(text, 'wlscandata');
@@ -731,11 +765,11 @@ ref.refresh = function(text) {
 		console.error('Invalid wlscan response:', ex);
 		wlscandata = prevScan;
 	}
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
 	/* Only a real response counts: the fast poll re-renders with an empty body */
 	if (text)
 		noteScanResponse(prevMsg);
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 
 	var isError = (wlscandata && (wlscandata.length == 1) && (!wlscandata[0][0]));
 	var hasData = (wlscandata && wlscandata.length && !isError);
@@ -761,9 +795,10 @@ ref.refresh = function(text) {
 	var hasBand5 = wlHasBand('5');
 	var needsFallback = (enabled24 && !hasBand24) || (enabled5 && !hasBand5);
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
-	var needsFallback = false;
-/* BCM53XX-NO-END */
+/* TOMATO64-BEGIN */
+	if (mac80211)
+		var needsFallback = false;
+/* TOMATO64-END */
 
 	var scanP = Promise.resolve();
 	if (needsFallback || (!scanReady && (!wlscandata || (wlscandata.length === 0)))) {
@@ -796,6 +831,7 @@ function drawNoise(board, style) {
 	var sz = svgSize(svg);
 
 /* BCM53XX-BEGIN */
+	if (!mac80211) {
 	if ((Number(wl0.radio.value) === 1) && (board == 'ellipses2') && res0a && (wl0.noise != null)) {
 		noise = ((-wl0.noise - 10) * (sz.h / 100) * (10 / vdiv));
 		noiseV = Number(wl0.noise);
@@ -808,15 +844,18 @@ function drawNoise(board, style) {
 		noise = ((-wl2.noise - 10) * (sz.h / 100) * (10 / vdiv));
 		noiseV = Number(wl2.noise);
 	}
+	}
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
+	if (mac80211) {
 	var wl = (board == 'ellipses2') ? wl0 : (board == 'ellipses5') ? wl1 : wl2;
 
 	if ((Number(wl.radio.value) === 1) && (wl.noise != null)) {
 		noise = ((-wl.noise - 10) * (sz.h / 100) * (10 / vdiv));
 		noiseV = Number(wl.noise);
 	}
-/* BCM53XX-NO-END */
+	}
+/* TOMATO64-END */
 
 	if (!noise)
 		return;
@@ -844,25 +883,25 @@ function drawNoise(board, style) {
 	})).appendChild(document.createTextNode('noise '+noiseV));
 }
 
-/* BCM53XX-BEGIN */
+/* TOMATO64-REMOVE-BEGIN */
 function drawEllipse(c = -100, m = 20, q, col, ssid, noise, style, sshow) {
-/* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-REMOVE-END */
+/* TOMATO64-BEGIN */
 /*
  * 6 GHz channel numbers (1..233) overlap both the 2.4 and the 5 GHz ranges, so
  * the canvas has to be picked from the band rather than from the channel.
  */
 function drawEllipse(c = -100, m = 20, q, col, ssid, noise, style, sshow, band) {
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 	var mf, cf, rf;
 	var svg;
 	var sz;
-/* BCM53XX-BEGIN */
+/* TOMATO64-REMOVE-BEGIN */
 	if (c < 35) {
-/* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-REMOVE-END */
+/* TOMATO64-BEGIN */
 	if (band == '2.4') {
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 		svg = E('ellipses2');
 		sz = svgSize(svg);
 		if (m == 20)
@@ -881,12 +920,12 @@ function drawEllipse(c = -100, m = 20, q, col, ssid, noise, style, sshow, band) 
 
 		rf = q * (sz.h / 100) * (10 / vdiv);
 	}
-/* BCM53XX-BEGIN */
+/* TOMATO64-REMOVE-BEGIN */
 	else if (c > 35) {
-/* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-REMOVE-END */
+/* TOMATO64-BEGIN */
 	else if (band == '5') {
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 		svg  = E('ellipses5');
 		sz = svgSize(svg);
 		m = parseInt(m, 10);
@@ -907,7 +946,7 @@ function drawEllipse(c = -100, m = 20, q, col, ssid, noise, style, sshow, band) 
 		cf = (sz.w / div5) + ((sz.w / div5) * (cc / 4));
 		rf = q * (sz.h / 100) * (10 / vdiv); /* adapt calculation for -10 to -100 only */
 	}
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
 	else if (band == '6') {
 		svg = E('ellipses6');
 		sz = svgSize(svg);
@@ -922,7 +961,7 @@ function drawEllipse(c = -100, m = 20, q, col, ssid, noise, style, sshow, band) 
 		cf = xStep6 * (c - min6);
 		rf = q * (sz.h / 100) * (10 / vdiv);
 	}
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 	if (!svg)
 		return;
 
@@ -975,16 +1014,20 @@ sg.populate = function(style, sshow, filter) {
 	if (!scanReady && (!wlscandata || (wlscandata.length === 0))) {
 		drawBaseCoordinates();
 /* BCM53XX-BEGIN */
+		if (!mac80211) {
 		setMsg('');
+		}
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
+		if (mac80211) {
 		/*
 		 * Every radio was refused, so there is nothing to plot and nothing
 		 * more coming. Say why, or the page just looks broken.
 		 */
 		setMsg('');
 		showScanNote();
-/* BCM53XX-NO-END */
+		}
+/* TOMATO64-END */
 		updateLoadingOverlays();
 		return;
 	}
@@ -1031,22 +1074,26 @@ sg.populate = function(style, sshow, filter) {
 			e.ssid = s[1];
 
 		e.control = s[3];
-/* BCM53XX-NO-BEGIN */
-		e.band = s[9];
-/* BCM53XX-NO-END */
+/* TOMATO64-BEGIN */
+		e.band = mac80211 ? s[9] : (((''+s[10]) < 35) ? '2.4' : (((''+s[10]) > 35) ? '5' : ''));
+/* TOMATO64-END */
 		e.channel = escapeHTML(''+s[10]);
 		e.channel = e.channel+'<br><small>'+escapeHTML(''+s[9])+' GHz<\/small><br><small>'+escapeHTML(''+s[4])+' MHz<\/small>';
 		e.rssi = s[2];
 /* BCM53XX-BEGIN */
+		if (!mac80211) {
 		if (s[9] == 2.4)
 			e.snr = Number(e.rssi) + Math.abs(wl0.noise);
 		else
 			e.snr = Number(e.rssi) + Math.abs(wl1.noise);
+		}
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
+		if (mac80211) {
 		var wlb = (s[9] == '2.4') ? wl0 : (s[9] == '6') ? wl2 : wl1;
 		e.snr = (wlb.noise != null) ? (Number(e.rssi) + Math.abs(wlb.noise)) : '';
-/* BCM53XX-NO-END */
+		}
+/* TOMATO64-END */
 		e.mhz = s[4];
 		e.cap = escapeHTML(''+s[7])+'<br>'+escapeHTML(''+s[8]);
 		e.rates = escapeHTML((''+s[6]).replace('11', ''));
@@ -1102,18 +1149,18 @@ sg.populate = function(style, sshow, filter) {
 			var density = (style / 100);
 
 		var colo;
-/* BCM53XX-BEGIN */
+/* TOMATO64-REMOVE-BEGIN */
 		if (lim2 <= ssidlimit && chan[0] < 35 && col2 <= colors.length - 1) {
-/* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-REMOVE-END */
+/* TOMATO64-BEGIN */
 		if (lim2 <= ssidlimit && e.band == '2.4' && col2 <= colors.length - 1) {
-/* BCM53XX-NO-END */
-/* BCM53XX-BEGIN */
+/* TOMATO64-END */
+/* TOMATO64-REMOVE-BEGIN */
 			if (e.bssid === wl0.bssid)
-/* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
-			if (isOurs(e.bssid))
-/* BCM53XX-NO-END */
+/* TOMATO64-REMOVE-END */
+/* TOMATO64-BEGIN */
+			if (mac80211 ? isOurs(e.bssid) : (e.bssid === wl0.bssid))
+/* TOMATO64-END */
 				colo = '#aaaaaa';
 			else {
 				colo = colors[col2];
@@ -1122,25 +1169,25 @@ sg.populate = function(style, sshow, filter) {
 			lim2++;
 			var decimalColor = hexToDecimal(colo);
 			e.col = '<div style="margin:0 auto;display:block;padding:0px;width:20px;height:40px;background-color:rgba('+decimalColor+','+density+');border:1px solid black;"><\/div>';
-/* BCM53XX-BEGIN */
+/* TOMATO64-REMOVE-BEGIN */
 			drawEllipse(chan[0], e.mhz, (100 + e.rssi), colo, e.ssid, 0, style, sshow);
-/* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-REMOVE-END */
+/* TOMATO64-BEGIN */
 			drawEllipse(chan[0], e.mhz, (100 + e.rssi), colo, e.ssid, 0, style, sshow, e.band);
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 		}
-/* BCM53XX-BEGIN */
+/* TOMATO64-REMOVE-BEGIN */
 		else if (lim5 <= ssidlimit && chan[0] > 35) {
-/* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-REMOVE-END */
+/* TOMATO64-BEGIN */
 		else if (lim5 <= ssidlimit && (e.band == '5' || e.band == '6')) {
-/* BCM53XX-NO-END */
-/* BCM53XX-BEGIN */
+/* TOMATO64-END */
+/* TOMATO64-REMOVE-BEGIN */
 			if ((e.bssid === wl1.bssid) || (e.bssid === wl2.bssid))
-/* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
-			if (isOurs(e.bssid))
-/* BCM53XX-NO-END */
+/* TOMATO64-REMOVE-END */
+/* TOMATO64-BEGIN */
+			if (mac80211 ? isOurs(e.bssid) : ((e.bssid === wl1.bssid) || (e.bssid === wl2.bssid)))
+/* TOMATO64-END */
 				colo = '#aaaaaa';
 			else {
 				colo = colors[col5];
@@ -1149,12 +1196,12 @@ sg.populate = function(style, sshow, filter) {
 			lim5++;
 			var decimalColor = hexToDecimal(colo);
 			e.col = '<div style="margin:0 auto;display:block;padding:0px;width:20px;height:40px;background-color:rgba('+decimalColor+','+density+');border:1px solid black;"><\/div>';
-/* BCM53XX-BEGIN */
+/* TOMATO64-REMOVE-BEGIN */
 			drawEllipse(chan[0], e.mhz, (100 + e.rssi), colo, e.ssid, 0, style, sshow);
-/* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-REMOVE-END */
+/* TOMATO64-BEGIN */
 			drawEllipse(chan[0], e.mhz, (100 + e.rssi), colo, e.ssid, 0, style, sshow, e.band);
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 		}
 		else {
 			e.col = '<div><\/div>';
@@ -1177,9 +1224,9 @@ sg.populate = function(style, sshow, filter) {
 	s += entries.length+' total.';
 	s += '<br><br><small>Last updated: '+(new Date()).toWHMS()+'<\/small>';
 	setMsg(s);
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
 	showScanNote();
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 
 	updateLoadingOverlays();
 }
@@ -1259,10 +1306,11 @@ function drawFT(show) {
 /* BCM53XX-BEGIN */
 		var freq = (Number(wl.band.value) === 1) ? '5' : '2.4';
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
 		/* nband cannot express 6 GHz, so take the band the slot was built for */
-		var freq = wl.freq;
-/* BCM53XX-NO-END */
+		if (mac80211)
+			var freq = wl.freq;
+/* TOMATO64-END */
 		if ((Number(wl.radio.value) !== 1) || !wl.bssid)
 			return;
 
@@ -1275,16 +1323,21 @@ function drawFT(show) {
 	}
 
 /* BCM53XX-BEGIN */
+	if (!mac80211) {
 	parseStatus(wl0, res0a);
 	parseStatus(wl1, res1a);
 	parseStatus(wl2, res2a);
+	}
 /* BCM53XX-END */
 /* BCM53XX-BEGIN */
+	if (!mac80211) {
 	pushInternal(wl0);
 	pushInternal(wl1);
 	pushInternal(wl2);
+	}
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
+	if (mac80211) {
 	/*
 	 * wl0/wl1/wl2 describe one radio each, but a radio can carry several
 	 * BSSIDs and cannot hear any of them, so walk every enabled AP interface.
@@ -1307,7 +1360,8 @@ function drawFT(show) {
 			                  wlBandOfMhz(st.mhz), (st.center ? st.center : st.channel), 0 ]);
 		}
 	}
-/* BCM53XX-NO-END */
+	}
+/* TOMATO64-END */
 }
 
 function drawCoordinates(a, b, c, d, e, f, g) {
@@ -1403,7 +1457,7 @@ function drawCoordinates(a, b, c, d, e, f, g) {
 			}
 		}
 	}
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
 	else if (a == 'ellipses6') {
 		/* 6 GHz channels are 1, 5, 9 ... 233; label every fourth one */
 		for (var x = 1; x <= 233; x += 16) {
@@ -1418,7 +1472,7 @@ function drawCoordinates(a, b, c, d, e, f, g) {
 			})).appendChild(document.createTextNode(x));
 		}
 	}
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 	/* draw y-axis */
 	for (var i = 0; i < 10; i++) {
 		var y = -10 * i;
@@ -1493,7 +1547,7 @@ function drawBoard(can) {
 		frag.appendChild(svgEl('rect', { x: (w / div5) * 37, y: 0, width: w, height: vsize, fill: shade }));
 		frag.appendChild(svgEl('rect', { x: (w / div5) * 29.3, y: 0, width: (w / div5) * 0.6, height: vsize, fill: shade }));
 	}
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
 	else if (can == 'ellipses6') {
 		for (var x = 0; x <= hsize; x += (w / div6)) {
 			frag.appendChild(svgEl('line', {
@@ -1510,7 +1564,7 @@ function drawBoard(can) {
 			}));
 		}
 	}
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 
 	svg.appendChild(frag);
 }
@@ -1551,6 +1605,7 @@ function init() {
 	updateFreqFilterOptions(true);
 
 /* BCM53XX-BEGIN */
+	if (!mac80211) {
 	var ellipses2Div = E('tomato-chart2');
 	var ellipses5Div = E('tomato-chart5');
 	if (Number(wl0.radio.value) === 1 && wl0.mode.value !== '')
@@ -1562,17 +1617,22 @@ function init() {
 		ellipses5Div.style.display = 'block';
 	else
 		ellipses5Div.style.display = 'none';
+	}
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
+	if (mac80211) {
 	showChartsFor(E('freq-filter').value);
-/* BCM53XX-NO-END */
+	}
+/* TOMATO64-END */
 /* ADVTHEMES-BEGIN */
 	if (nvram.web_adv_scripts == 1) {
 		resize_graph('2');
 		resize_graph('5');
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
+		if (mac80211) {
 		resize_graph('6');
-/* BCM53XX-NO-END */
+		}
+/* TOMATO64-END */
 	}
 /* ADVTHEMES-END */
 	sg.recolor();
@@ -1590,6 +1650,7 @@ function init() {
 	var fastPoll = setInterval(function() {
 		pollCount++;
 /* BCM53XX-BEGIN */
+		if (!mac80211) {
 		var has24 = (Number(wl0.radio.value) === 1);
 		var has5 = ((Number(wl1.radio.value) === 1) || (Number(wl2.radio.value) === 1));
 		var got24 = false, got5 = false;
@@ -1600,15 +1661,18 @@ function init() {
 		}
 
 		var ready = (!has24 || got24) && (!has5 || got5);
+		}
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
+		if (mac80211) {
 		var wanted = wlBandsPresent();
 		var ready = true;
 
 		for (var b = 0; b < wanted.length; b++)
 			if (!wlHasBand(wanted[b]))
 				ready = false;
-/* BCM53XX-NO-END */
+		}
+/* TOMATO64-END */
 		if (ready || pollCount > 10)
 			clearInterval(fastPoll);
 		else
@@ -1632,9 +1696,9 @@ function init() {
 
 <div class="section-title">Charts</div>
 <div class="section">
-<!-- BCM53XX-NO-BEGIN -->
+<!-- TOMATO64-BEGIN -->
 	<div class="note-warning" id="survey-note"></div>
-<!-- BCM53XX-NO-END -->
+<!-- TOMATO64-END -->
 	<div id="tomato-chart2">Channel Congestion: <b>2.4 GHz</b><br>
 		<script>
 			W('<div id="graph2" style="position:relative"><div id="loading2" style="position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;pointer-events:none">Loading... <img src="spin.svg" alt="" style="transform:scale(3);filter:opacity(0.2);padding-left: 20px"><\/div><svg id="ellipses2" width="'+hsize+'" height="'+vsize+'" viewBox="0 0 '+hsize+' '+vsize+'" xmlns="'+SVG_NS+'" style="border:0px"><\/svg><\/div>');
@@ -1647,23 +1711,30 @@ function init() {
 		</script>
 	</div>
 	<br>
-<!-- BCM53XX-NO-BEGIN -->
+<!-- BCM53XX-BEGIN -->
+	<div id="band6">
+<!-- BCM53XX-END -->
+<!-- TOMATO64-BEGIN -->
 	<div id="tomato-chart6">Channel Congestion: <b>6 GHz</b><br>
 		<script>
 			W('<div id="graph6" style="position:relative"><div id="loading6" style="position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;pointer-events:none">Loading... <img src="spin.svg" alt="" style="transform:scale(3);filter:opacity(0.2);padding-left: 20px;"><\/div><svg id="ellipses6" width="'+hsize+'" height="'+vsize+'" viewBox="0 0 '+hsize+' '+vsize+'" xmlns="'+SVG_NS+'" style="border:0px"><\/svg><\/div>');
 		</script>
 	</div>
 	<br>
-<!-- BCM53XX-NO-END -->
+<!-- TOMATO64-END -->
+<!-- BCM53XX-BEGIN -->
+	</div>
+	<script>if (!mac80211) elem.display('band6', 0);</script>
+<!-- BCM53XX-END -->
 	<div id="wl-controls">
 		<table style="border:none"><tr><td>
 			<label for="freq-filter">Display: </label>
 				<select id="freq-filter" onchange="doit();">
 					<option value="2.4">2.4 GHz</option>
 					<option value="5">5 GHz</option>
-<!-- BCM53XX-NO-BEGIN -->
+<!-- TOMATO64-BEGIN -->
 					<option value="6">6 GHz</option>
-<!-- BCM53XX-NO-END -->
+<!-- TOMATO64-END -->
 <!-- BCM53XX-BEGIN -->
 					<option value="0" selected>2.4 & 5 GHz</option>
 <!-- BCM53XX-END -->
@@ -1672,6 +1743,14 @@ function init() {
 <!-- BCM53XX-NO-END -->
 				</select>&nbsp;&nbsp;&nbsp;&nbsp;
 		</td><td>
+<!-- BCM53XX-BEGIN -->
+			<script>
+				if (mac80211)
+					E('freq-filter').options[3].text = 'All bands';
+				else
+					E('freq-filter').remove(2);
+			</script>
+<!-- BCM53XX-END -->
 			<label for="fill-style">Style: </label>
 				<select id="fill-style" onchange="doit();">
 					<option value="100">100%</option>
@@ -1729,22 +1808,39 @@ function init() {
 				W('<li><b>Warning:<\/b> Wireless connections to this router may be disrupted while using this tool.<br><\/li>');
 		</script>
 <!-- BCM53XX-END -->
+<!-- BCM53XX-BEGIN -->
+		<li id="note-warn"><b>Warning:</b> Wireless connections to this router may be disrupted while using this tool.</li>
+<!-- BCM53XX-END -->
 <!-- BCM53XX-NO-BEGIN -->
 		<li><b>Warning:</b> Wireless connections to this router may be disrupted while using this tool.</li>
 <!-- BCM53XX-NO-END -->
 <!-- BCM53XX-BEGIN -->
+		<div id="note-wl1">
 <!-- BCMARM-BEGIN -->
 		<li><b>Wireless Survey:</b> will not show any results with WL filter turned on in 'permit only' mode. </li>
 <!-- BCMARM-END -->
+		</div>
 <!-- BCM53XX-END -->
 		<li><b>Internal SSID:</b> a full page reload is needed if any of the internal SSID parameters (grey ellipse) ever change.</li>
 <!-- BCM53XX-BEGIN -->
+		<div id="note-wl2">
 		<li><b>Protocols:</b> 802.11ac based FT routers may not accurately detect 160, 240, or 320 MHz channel widths used by 802.11ax (WiFi 6) and 802.11be (WiFi 7) routers. Conversely, 802.11ax-based FT routers may misinterpret 240 or 320 MHz widths in 802.11be routers as 160 MHz. Consider these limitations when assessing network configurations for compatibility and performance.</li>
+		</div>
 <!-- BCM53XX-END -->
-<!-- BCM53XX-NO-BEGIN -->
+<!-- BCM53XX-BEGIN -->
+		<div id="note-mac80211">
+<!-- BCM53XX-END -->
+<!-- TOMATO64-BEGIN -->
 		<li><b>Scan duration:</b> a survey takes several seconds per radio and briefly interrupts traffic on it. Results are cached for a few seconds, so refreshing faster than that re-shows the previous scan.</li>
 		<li><b>6 GHz:</b> a 6 GHz radio can only find neighbours that advertise themselves on the preferred scanning channels or through a co-located 2.4/5 GHz AP, so this band normally reports far fewer networks than it can actually reach.</li>
-<!-- BCM53XX-NO-END -->
+<!-- TOMATO64-END -->
+<!-- BCM53XX-BEGIN -->
+		</div>
+		<script>
+			elem.display('note-warn', 'note-mac80211', mac80211);
+			elem.display('note-wl1', 'note-wl2', !mac80211);
+		</script>
+<!-- BCM53XX-END -->
 	</ul>
 </div>
 

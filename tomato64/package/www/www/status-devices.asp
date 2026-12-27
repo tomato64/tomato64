@@ -486,6 +486,11 @@ dg.populate = function() {
 			list_last.push([e.mac, e.ip]);
 
 		a = '';
+/* BCM53XX-BEGIN */
+		if (e.freq != '' && mac80211)
+			a = e.lan+e.wan+'('+e.ifname+')'+c;
+		else
+/* BCM53XX-END */
 		if (e.freq != '') /* WL */
 /* BCM53XX-BEGIN */
 			a = e.ifstatus+' '+(e.ifname.indexOf('.') == -1 ? e.ifname+' (wl'+e.unit+')' : '('+e.ifname+')')+c;
@@ -727,12 +732,12 @@ function addStatic(n) {
 function addWF(n) {
 	var e = list[n];
 	cookie.set('addmac', [e.mac, e.name.split(',')[0]].join(','), 1);
-/* BCM53XX-BEGIN */
+/* TOMATO64-BEGIN */
+	if (mac80211)
+		location.href = 'basic-wireless.asp';
+	else
+/* TOMATO64-END */
 	location.href = 'basic-wfilter.asp';
-/* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
-	location.href = 'basic-wireless.asp';
-/* BCM53XX-NO-END */
 }
 
 function addbwlimit(n) {
@@ -891,12 +896,12 @@ function init() {
 		var f = [];
 		for (var uidx = 0; uidx < wl_ifaces.length; ++uidx) {
 			var u = wl_unit(uidx);
-/* BCM53XX-BEGIN */
+/* TOMATO64-REMOVE-BEGIN */
 			if (nvram['wl'+u+'_radio'] == 1 && wl_sunit(uidx) < 0)
-/* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
-			if (wl_sunit(uidx) < 0)
-/* BCM53XX-NO-END */
+/* TOMATO64-REMOVE-END */
+/* TOMATO64-BEGIN */
+			if ((mac80211 || nvram['wl'+u+'_radio'] == 1) && wl_sunit(uidx) < 0)
+/* TOMATO64-END */
 					f.push( { title: '<span id="nf'+u+'" title="Noise Floor"><b>Noise<\/b> '+wl_display_ifname(uidx)+'&nbsp;<b>:<\/b><\/span>', prefix: '<span id="noiseimg_'+uidx+'"><\/span>&nbsp;<span id="noise'+uidx+'">', custom: wlnoise[uidx], suffix: '<\/span>&nbsp;<small>dBm<\/small>' } );
 		}
 		createFieldTable('', f);

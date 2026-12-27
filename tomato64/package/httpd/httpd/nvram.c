@@ -10,6 +10,9 @@
 
 
 #include "tomato.h"
+#ifdef TOMATO64_BCM53XX
+#include "wlhelper.h"
+#endif /* TOMATO64_BCM53XX */
 
 #include <bcmparams.h>
 
@@ -149,8 +152,8 @@ void asp_jsdefaults(int argc, char **argv)
 	           );
 
 #ifdef TOMATO64_BCM53XX
-	/* b43-next runs the built-in radios (set at boot, bcm53xx_load_b43()): navi() hides the wl pages */
-	if (nvram_get_int("wifi_phy_count_expected") > 0)
+	/* navi() hides the wl pages, the status pages read the mac80211 data */
+	if (wlhelper_b43_next())
 		web_puts("B43_NEXT = 1;\n");
 #endif /* TOMATO64_BCM53XX */
 

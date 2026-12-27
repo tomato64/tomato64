@@ -36,6 +36,15 @@ int wlhelper_get_noise_level(const char *ifname);
  */
 void wlhelper_get_ifname(int phy, int iface, char *ifname, size_t size);
 
+#ifdef TOMATO64_BCM53XX
+/*
+ * Which driver runs the built-in radios
+ *
+ * @return: 1 if b43-next (mac80211, everything in this file applies), 0 if wl.ko
+ */
+int wlhelper_b43_next(void);
+#endif /* TOMATO64_BCM53XX */
+
 /*
  * Count number of WiFi PHYs by checking nvram
  *

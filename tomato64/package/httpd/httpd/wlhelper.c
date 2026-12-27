@@ -146,6 +146,17 @@ void wlhelper_get_ifname(int phy, int iface, char *ifname, size_t size)
 	}
 }
 
+#ifdef TOMATO64_BCM53XX
+/*
+ * Are the built-in radios run by b43-next (mac80211) rather than wl.ko?
+ * bcm53xx_load_b43() sets the count at every boot, to 0 with wl.ko.
+ */
+int wlhelper_b43_next(void)
+{
+	return nvram_get_int("wifi_phy_count_expected") > 0;
+}
+#endif /* TOMATO64_BCM53XX */
+
 /*
  * Count number of WiFi PHYs by checking nvram
  */

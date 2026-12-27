@@ -514,6 +514,11 @@ int foreach_wif(int include_vifs, void *param,
 	int i, ret = 0;
 #ifdef TOMATO64
 	int pass, is_vif;
+
+	/* With b43-next there is no wl interface to find, and probing a missing one is slow: the
+	 * kernel runs modprobe for it. Set at boot by bcm53xx_load_b43(), 0 with wl.ko. */
+	if (nvram_get_int("wifi_phy_count_expected") > 0)
+		return 0;
 #endif /* TOMATO64 */
 
 	/* LAN interfaces */

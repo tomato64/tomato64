@@ -211,11 +211,13 @@ function formatStats(nvram, sysinfo, wlstats, stats) {
 			i = -i;
 
 /* BCM53XX-BEGIN */
+		if (!mac80211)
 		stats.channel.push('<a href="tools-survey.asp">'+((i) ? i+'' : 'Auto')+((wlstats[uidx].mhz) ? ' - '+(wlstats[uidx].mhz / 1000.0).toFixed(3)+' <small>GHz</small>' : '')+'</a>'+((a < 0) ? ' <small>(scanning...)</small>' : ''));
 /* BCM53XX-END */
-/* BCM53XX-NO-BEGIN */
+/* TOMATO64-BEGIN */
+		if (mac80211)
 		stats.channel.push(((i) ? i+'' : 'Auto')+((wlstats[uidx].mhz) ? ' - '+(wlstats[uidx].mhz / 1000.0).toFixed(3)+' <small>GHz</small>' : ''));
-/* BCM53XX-NO-END */
+/* TOMATO64-END */
 		stats.interference.push((wlstats[uidx].intf >= 0) ? ((wlstats[uidx].intf) ? 'Severe' : 'Acceptable') : '');
 
 		a = wlstats[uidx].nbw * 1;
@@ -272,12 +274,11 @@ function formatStats(nvram, sysinfo, wlstats, stats) {
 			}
 /* TOMATO64-REMOVE-END */
 /* TOMATO64-BEGIN */
-/* BCM53XX-NO-BEGIN */
 			/* a plain client interface is not attached to any bridge */
-			if (wl_info[uidx][4])
+			if (mac80211 && wl_info[uidx][4])
 				wlstats[uidx].ifstatus = wlstats[uidx].ifstatus+' (LAN'+wl_info[uidx][4].charAt(2)+')';
-/* BCM53XX-NO-END */
 /* BCM53XX-BEGIN */
+			if (!mac80211)
 			for (i = 0; i < xifs[0].length ; ++i) {
 				if ((' '+(nvram[xifs[0][i]+'_ifnames'] || '')+' ').indexOf(' '+wl_ifaces[uidx][0]+' ') >= 0) {
 					wlstats[uidx].ifstatus = wlstats[uidx].ifstatus+' ('+xifs[1][i]+')';
@@ -302,12 +303,10 @@ ref.refresh = function(text) {
 /* TOMATO64-BEGIN */
 		/* status-data.jsx also sends wl_info, which formatStats() reads by the same index as wlstats */
 		var data = decodeData(text, 'o:nvram o:nvstat o:sysinfo a:wlstats o:stats o:etherstates o:anonupdate', /^(etherwans|wl_info)$/);
-/* BCM53XX-NO-BEGIN */
-		if (data.wl_info) {
+		if (mac80211 && data.wl_info) {
 			if (!Array.isArray(data.wl_info) || data.wl_info.length < wl_ifaces.length) invalidReply();
 			wl_info = data.wl_info;
 		}
-/* BCM53XX-NO-END */
 /* TOMATO64-END */
 		if (data.wlstats.length < wl_ifaces.length) invalidReply();
 		checkWanDns(data.stats.dns);
@@ -387,6 +386,11 @@ function visibility() {
 		if (wl_sunit(uidx) < 0)
 			show_radio.push((nvram['wl'+wl_fface(uidx)+'_radio'] == '1'));
 	}
+/* BCM53XX-BEGIN */
+	/* wl.ko's settings are still in nvram, but the Enable/Disable buttons cannot drive b43-next */
+	if (mac80211)
+		show_radio = [];
+/* BCM53XX-END */
 }
 visibility();
 
@@ -791,6 +795,11 @@ function show() {
 			else
 				E('status-wifiwarn').style.display = 'none';
 
+/* BCM53XX-BEGIN */
+			/* that was about wl.ko's own, unused, settings */
+			if (mac80211)
+				E('status-wifiwarn').style.display = 'none';
+/* BCM53XX-END */
 			c('radio'+uidx, (wlstats[uidx].radio ? 'Enabled' : '<b>Disabled<\/b>'));
 
 			elem.display('b_wl'+uidx+'_enable', 'b_wl'+uidx+'_disable', show_radio[uidx]);
@@ -803,11 +812,13 @@ function show() {
 				c('nbw'+uidx, wlstats[uidx].nbw);
 
 /* BCM53XX-BEGIN */
+			if (!mac80211) {
 			c('rate'+uidx, wlstats[uidx].rate);
 			elem.display('rate'+uidx, (show_radio[uidx] && wlstats[uidx].rate));
 
 			c('interference'+uidx, stats.interference[uidx]);
 			elem.display('interference'+uidx, (wlstats[uidx].radio && stats.interference[uidx] != ''));
+			}
 /* BCM53XX-END */
 
 			if (wlstats[uidx].client) {
@@ -1145,43 +1156,59 @@ function init() {
 			wmode += ' + WDS';
 
 		createFieldTable('', [
-/* BCM53XX-NO-BEGIN */
+/* BCM53XX-BEGIN */
+			...(mac80211 ? [
+/* BCM53XX-END */
 			{ title: 'MAC Address', text: wl_ifaces[uidx][5] },
 			{ title: 'Wireless Mode', text: wl_info[uidx][0] },
 			{ title: 'Wireless Network Mode', text: wl_info[uidx][2], ignore: (wl_sunit(uidx) >= 0) },
-/* BCM53XX-NO-END */
 /* BCM53XX-BEGIN */
+			] : [
 			{ title: 'MAC Address', text: nvram['wl'+u+'_hwaddr'] },
 			{ title: 'Wireless Mode', text: wmode },
 			{ title: 'Wireless Network Mode', text: bgmo[nvram['wl'+u+'_net_mode']], ignore: (wl_sunit(uidx) >= 0) },
+			]),
 /* BCM53XX-END */
 			{ title: 'Interface Status', rid: 'ifstatus'+uidx, text: wlstats[uidx].ifstatus },
 			{ title: 'Radio', rid: 'radio'+uidx, text: (wlstats[uidx].radio == 0) ? '<b>Disabled<\/b>' : 'Enabled', ignore: (wl_sunit(uidx) >= 0) },
-/* BCM53XX-NO-BEGIN */
+/* BCM53XX-BEGIN */
+			...(mac80211 ? [
+/* BCM53XX-END */
 			{ title: 'SSID', text: wl_ifaces[uidx][4] },
 			{ title: 'Broadcast', text: (wl_info[uidx][5] == 1) ? 'Enabled' : '<b>Disabled<\/b>', ignore: (wl_info[uidx][0] != 'Access Point') },
 			{ title: 'Security', text: wl_info[uidx][1] },
-/* BCM53XX-NO-END */
 /* BCM53XX-BEGIN */
+			] : [
 			{ title: 'SSID', text: nvram['wl'+u+'_ssid'] },
 			{ title: 'Broadcast', text: (nvram['wl'+u+'_closed'] == 0) ? 'Enabled' : '<b>Disabled<\/b>', ignore: (nvram['wl'+u+'_mode'] != 'ap') },
 			{ title: 'Security', text: sec },
+			]),
 /* BCM53XX-END */
 			{ title: 'Control Channel', rid: 'channel'+uidx, text: stats.channel[uidx], ignore: (wl_sunit(uidx) >= 0) },
 /* RTNPLUS-BEGIN */
+/* BCM53XX-BEGIN */
+			/* b43-next does not report it */
+			...(mac80211 ? [] : [
+/* BCM53XX-END */
 			{ title: 'Control Sideband', rid: 'ctrlsb'+uidx, text: wlstats[uidx].ctrlsb, ignore: ((!nphy) || (wl_sunit(uidx) >= 0)) },
+/* BCM53XX-BEGIN */
+			]),
+/* BCM53XX-END */
 /* RTNPLUS-END */
-/* BCM53XX-NO-BEGIN */
+/* BCM53XX-BEGIN */
+			...(mac80211 ? [
+/* BCM53XX-END */
 			{ title: 'Channel Width', rid: 'nbw'+uidx, text: wl_info[uidx][3], ignore: (wl_sunit(uidx) >= 0) },
 			{ title: 'QR code', rid: 'qr-code'+uidx, text: '<a href="tools-qr.asp?wl='+wl_ifaces[uidx][0]+'"><span class="qriconsvg">&nbsp;<\/span><\/a>', ignore: (wl_ifaces[uidx][8] != 'ap') },
-/* BCM53XX-NO-END */
 /* BCM53XX-BEGIN */
+			] : [
 			{ title: 'Channel Width', rid: 'nbw'+uidx, text: wlstats[uidx].nbw, ignore: ((!nphy) || (wl_sunit(uidx) >= 0)) },
 			{ title: 'Interference Level', rid: 'interference'+uidx, text: stats.interference[uidx], ignore: (wl_sunit(uidx) >= 0) },
 			{ title: 'Rate', rid: 'rate'+uidx, text: wlstats[uidx].rate, ignore: (wl_sunit(uidx) >= 0) },
 /* QRCODE-BEGIN */
 			{ title: 'QR code', rid: 'qr-code'+uidx, text: '<a href="tools-qr.asp?wl='+wl_unit(uidx)+(wl_sunit(uidx) >= 0 ? '.'+wl_sunit(uidx) : '')+'"><span class="qriconsvg">&nbsp;<\/span><\/a>' },
 /* QRCODE-END */
+			]),
 /* BCM53XX-END */
 			{ title: 'RSSI', rid: 'rssi'+uidx, text: wlstats[uidx].rssi || '', ignore: ((!wlstats[uidx].client) || (wl_sunit(uidx) >= 0)) },
 			{ title: 'Noise', rid: 'noise'+uidx, text: wlstats[uidx].noise || '', ignore: ((!wlstats[uidx].client) || (wl_sunit(uidx) >= 0)) },
