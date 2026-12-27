@@ -275,12 +275,23 @@ manage_relayd() {
 			# If interface is enabled and in bridge mode
 			if [ $(NG "wifi_phy${i}iface${j}_enable") -eq 1 ] && [ "$(NG "wifi_phy${i}iface${j}_mode")" == "bridge" ];
 			then
+				# -L makes the router itself reachable from the main network, so it has to be
+				# the address of the LAN being bridged (br0 = lan_ipaddr, br1 = lan1_ipaddr...)
+				lan="$(NG wifi_phy${i}iface${j}_network)"
+				lan_ip="$(NG lan$(echo "$lan" | sed 's/^br0*//')_ipaddr)"
+
+				# relayd checks every 30s that known hosts are still there. If the client has no
+				# address it asks as 1.1.1.1, which the main router ignores, and the gateway is
+				# dropped. A /32 adds no route.
+				ip -4 addr flush dev $(get_ifname ${i} ${j})
+				[ -n "$lan_ip" ] && [ "$lan_ip" != "0.0.0.0" ] && ip addr add "$lan_ip/32" dev $(get_ifname ${i} ${j})
+
 				start-stop-daemon -b -S -n $(get_ifname ${i} ${j}) -x \
 				/usr/sbin/relayd -- \
 				-B -D \
 				-I $(get_ifname ${i} ${j}) \
-				-I "$(NG wifi_phy${i}iface${j}_network)" \
-				$([ -n "$(NG wan_ipaddr)" ] && [ "$(NG wan_ipaddr)" != "0.0.0.0" ] && echo "-L $(NG wan_ipaddr)")
+				-I "$lan" \
+				$([ -n "$lan_ip" ] && [ "$lan_ip" != "0.0.0.0" ] && echo "-L $lan_ip")
 			fi
 		done
 	done
@@ -375,8 +386,10 @@ do
 			print_ifname_mesh ${i} ${j}
 		fi
 
-		# === Layer 3a: Shared by AP, bridge, and mesh — bridge to LAN ===
-		if [ "$iface_mode" == "ap" ] || [ "$iface_mode" == "bridge" ] || [ "$iface_mode" == "mesh" ]; then
+		# === Layer 3a: Shared by AP and mesh — bridge to LAN ===
+		# Not for bridge mode: a client can't join a bridge, so wifi-scripts refuses it
+		# with BRIDGE_NOT_ALLOWED. relayd links it to the LAN instead (manage_relayd).
+		if [ "$iface_mode" == "ap" ] || [ "$iface_mode" == "mesh" ]; then
 			uci set "wireless.phy${i}iface${j}.bridge=$(NG wifi_phy${i}iface${j}_network)"
 		fi
 
