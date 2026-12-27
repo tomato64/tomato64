@@ -1267,6 +1267,14 @@ void start_wan_done(char *wan_ifname, char *prefix)
 		}
 	} /* is_primary */
 
+#ifdef TOMATO64
+	/* httpd only listens on WAN addresses that are up when it starts, so a WAN that comes up after the primary one needs a restart too */
+	if (!is_primary && wanup && nvram_get_int("remote_management") && nvram_get_int("ntp_ready")) {
+		stop_httpd();
+		start_httpd();
+	}
+#endif /* TOMATO64 */
+
 	if ((wanup) || (proto == WP_DISABLED)) {
 		if (nvram_get_int("ntp_ready") && !first_ntp_sync) {
 			stop_ddns();
