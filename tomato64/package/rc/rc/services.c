@@ -1980,8 +1980,14 @@ void start_ntpd(void)
 
 	set_tz();
 
+#ifndef TOMATO64
 	if ((nvram_get_int("dnscrypt_proxy")) || (nvram_get_int("stubby_proxy")))
 		eval("ntp2ip");
+#else
+	/* an encrypted DNS backend may not resolve until the clock is set */
+	if (dns_backend_active() != DNS_BACKEND_NONE)
+		eval("ntp2ip");
+#endif /* TOMATO64 */
 
 	/* this is the nvram var defining how the server should be run / how often to sync */
 	ntp_updates_int = nvram_get_int("ntp_updates");
