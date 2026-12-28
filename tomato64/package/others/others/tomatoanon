@@ -137,7 +137,12 @@ ANON_NOTIFY=$(NG tomatoanon_notify)
 # TOMATO64-REMOVE-END
 # TOMATO64-BEGIN
 # TOMATO64-BCM53XX-BEGIN
-	DRIVER=$(wl ver | grep version | awk '{ print $7 }')
+	# b43-next has the radios (count set at boot by rc): report mac80211, as the other targets do
+	if [ "$(NG wifi_phy_count_expected)" -gt 0 ] 2>/dev/null; then
+		DRIVER="@MAC80211_VERSION@"
+	else
+		DRIVER=$(wl ver | grep version | awk '{ print $7 }')
+	fi
 # TOMATO64-BCM53XX-END
 # TOMATO64-MAC80211-BEGIN
 	# mac80211 backports version, substituted at build time from MAC80211_VERSION
