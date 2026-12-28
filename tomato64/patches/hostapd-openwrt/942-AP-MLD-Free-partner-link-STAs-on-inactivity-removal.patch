@@ -1,0 +1,133 @@
+From d7f37ee9ce0fa31fe644187d5e0ca0617d416de0 Mon Sep 17 00:00:00 2001
+From: Harshitha Prem <harshitha.prem@oss.qualcomm.com>
+Date: Tue, 8 Dec 2026 14:08:06 +0530
+Subject: [PATCH] AP MLD: Free partner link STAs on inactivity removal
+
+When checking inactivity for an ML STA, hostapd queries the minimum
+inactive time across all ML links. When the inactivity poll fails and
+the station reaches STA_REMOVE, ap_free_sta() is called only for the
+per-link sta_info whose timer fired. This removes the MLD peer from the
+kernel atomically but leaves partner link sta_info entries in hostapd
+alive until their own timers reach STA_REMOVE. Any nl80211 event or
+lookup on a partner link in that window finds a live sta_info backed by
+no kernel state.
+
+Introduce ap_free_assoc_sta() which frees all partner link sta_info
+entries via hostapd_handle_partner_links() before calling ap_free_sta()
+on the assoc link. For non-MLD and non-assoc-link paths the function
+falls through to ap_free_sta() unchanged. Replace both STA_REMOVE
+ap_free_sta() calls in ap_handle_timer() with ap_free_assoc_sta().
+
+Signed-off-by: Harshitha Prem <harshitha.prem@oss.qualcomm.com>
+[Backport: context adjusted for hostapd ca266cc24d87 and the ubus patch]
+---
+ src/ap/drv_callbacks.c |  8 --------
+ src/ap/sta_info.c      | 38 ++++++++++++++++++++++++++++++++++++--
+ src/ap/sta_info.h      |  2 ++
+ 3 files changed, 38 insertions(+), 10 deletions(-)
+
+diff --git a/src/ap/drv_callbacks.c b/src/ap/drv_callbacks.c
+index 9d30301..858ff03 100644
+--- a/src/ap/drv_callbacks.c
++++ b/src/ap/drv_callbacks.c
+@@ -1033,14 +1033,6 @@ static void hostapd_remove_sta(struct hostapd_data *hapd, struct sta_info *sta)
+ 
+ 
+ #ifdef CONFIG_IEEE80211BE
+-
+-static void ap_free_partner_sta(struct hostapd_data *hapd,
+-				struct sta_info *sta, void *ctx)
+-{
+-	ap_free_sta(hapd, sta);
+-}
+-
+-
+ void hostapd_notif_disassoc_mld(struct hostapd_data *hapd,
+ 				struct sta_info *sta, const u8 *addr)
+ {
+diff --git a/src/ap/sta_info.c b/src/ap/sta_info.c
+index f9e5e85..f1a1f97 100644
+--- a/src/ap/sta_info.c
++++ b/src/ap/sta_info.c
+@@ -507,6 +507,7 @@ void hostapd_free_stas(struct hostapd_data *hapd)
+ 
+ 
+ #ifdef CONFIG_IEEE80211BE
++
+ void hostapd_free_link_stas(struct hostapd_data *hapd)
+ {
+ 	struct sta_info *sta, *prev;
+@@ -524,9 +525,42 @@ void hostapd_free_link_stas(struct hostapd_data *hapd)
+ 		ap_free_sta(hapd, prev);
+ 	}
+ }
++
++
++void ap_free_partner_sta(struct hostapd_data *hapd,
++			 struct sta_info *sta, void *ctx)
++{
++	ap_free_sta(hapd, sta);
++}
++
+ #endif /* CONFIG_IEEE80211BE */
+ 
+ 
++static void ap_free_assoc_sta(struct hostapd_data *hapd, struct sta_info *sta)
++{
++#ifdef CONFIG_IEEE80211BE
++	if (ap_sta_is_mld(hapd, sta)) {
++		struct hostapd_data *assoc_hapd;
++		struct sta_info *assoc_sta;
++
++		assoc_sta = hostapd_handle_partner_links(hapd, sta, &assoc_hapd,
++							 ap_free_partner_sta,
++							 NULL);
++		if (!assoc_sta) {
++			wpa_printf(MSG_DEBUG,
++				   "Assoc link not found for STA " MACSTR,
++				   MAC2STR(sta->addr));
++			return;
++		}
++		ap_free_sta(assoc_hapd, assoc_sta);
++		return;
++	}
++#endif /* CONFIG_IEEE80211BE */
++
++	ap_free_sta(hapd, sta);
++}
++
++
+ /**
+  * ap_handle_timer - Per STA timer handler
+  * @eloop_ctx: struct hostapd_data *
+@@ -551,7 +585,7 @@ void ap_handle_timer(void *eloop_ctx, void *timeout_ctx)
+ 			       HOSTAPD_LEVEL_INFO, "deauthenticated due to "
+ 			       "local deauth request");
+ 		hostapd_ubus_notify(hapd, "local-deauth", sta->addr);
+-		ap_free_sta(hapd, sta);
++		ap_free_assoc_sta(hapd, sta);
+ 		return;
+ 	}
+ 
+@@ -709,7 +743,7 @@ skip_poll:
+ 			hapd, sta,
+ 			WLAN_REASON_PREV_AUTH_NOT_VALID);
+ 		hostapd_ubus_notify(hapd, "inactive-deauth", sta->addr);
+-		ap_free_sta(hapd, sta);
++		ap_free_assoc_sta(hapd, sta);
+ 		break;
+ 	}
+ }
+diff --git a/src/ap/sta_info.h b/src/ap/sta_info.h
+index f08cbcf..103101d 100644
+--- a/src/ap/sta_info.h
++++ b/src/ap/sta_info.h
+@@ -418,6 +418,8 @@ void ap_sta_set_mld(struct sta_info *sta, bool mld);
+ void ap_sta_free_sta_profile(struct mld_info *info);
+ 
+ void hostapd_free_link_stas(struct hostapd_data *hapd);
++void ap_free_partner_sta(struct hostapd_data *hapd,
++			 struct sta_info *sta, void *ctx);
+ void clear_wpa_sm_for_each_partner_link(struct hostapd_data *hapd,
+ 					struct sta_info *psta);
+ 

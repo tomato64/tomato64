@@ -1,0 +1,38 @@
+From 39e754636c1d8aaab41e9864bdb39832726bb29c Mon Sep 17 00:00:00 2001
+From: Felix Fietkau <nbd@nbd.name>
+Date: Tue, 17 Nov 2026 19:01:17 +0100
+Subject: [PATCH] wifi: mt76: mt7996: return a negative error for a firmware status
+
+mt7996_mcu_parse_response() returns the status of a UNI event as a
+positive value. Callers that test for a negative return take a firmware
+failure as success, and callers that pass the value on hand a positive
+error to mac80211 and nl80211, which leaves hostapd waiting for a
+further netlink reply.
+
+Return -EREMOTEIO for a non-zero firmware status.
+
+Fixes: 98686cd21624 ("wifi: mt76: mt7996: add driver for MediaTek Wi-Fi 7 (802.11be) devices")
+Link: https://patch.msgid.link/20261117180134.2940930-2-nbd@nbd.name
+Signed-off-by: Felix Fietkau <nbd@nbd.name>
+[Backport: context adjusted]
+---
+ mt7996/mcu.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/mt7996/mcu.c b/mt7996/mcu.c
+index bf15bb58..6bdf3dca 100644
+--- a/mt7996/mcu.c
++++ b/mt7996/mcu.c
+@@ -250,10 +250,11 @@ mt7996_mcu_parse_response(struct mt76_dev *mdev, int cmd,
+ 		    rxd->eid == MCU_UNI_EVENT_RESULT) {
+ 		skb_pull(skb, sizeof(*rxd));
+ 		event = (struct mt7996_mcu_uni_event *)skb->data;
+-		ret = le32_to_cpu(event->status);
+ 		/* skip invalid event */
+ 		if (mcu_cmd != le16_to_cpu(event->cid))
+ 			ret = -EAGAIN;
++		else if (le32_to_cpu(event->status))
++			ret = -EREMOTEIO;
+ 	} else {
+ 		skb_pull(skb, sizeof(struct mt7996_mcu_rxd));
+ 	}

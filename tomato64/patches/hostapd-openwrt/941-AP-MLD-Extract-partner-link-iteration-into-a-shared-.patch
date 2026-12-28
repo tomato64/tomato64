@@ -1,0 +1,226 @@
+From dc63929f785243729a6691477eec55508228300d Mon Sep 17 00:00:00 2001
+From: Harshitha Prem <harshitha.prem@oss.qualcomm.com>
+Date: Tue, 8 Dec 2026 14:08:05 +0530
+Subject: [PATCH] AP MLD: Extract partner link iteration into a shared helper
+
+Currently, hostapd_ml_handle_disconnect() and
+hostapd_notif_disassoc_mld() each contain an identical loop that walks
+all MLD partner links, matches the partner station by mld_assoc_link_id
+and AID, then takes a per-link action. This duplicates the traversal
+logic across two separate callers.
+
+Extract the common iteration into hostapd_handle_partner_links(), which
+accepts a callback for the per-link action and an opaque context
+pointer, and returns the association station. Add struct
+mld_disconnect_ctx to carry the management frame pointer and disconnect
+type for the disconnect path. Update hostapd_ml_handle_disconnect() to
+pass ap_disconnect_partner_sta() as the callback with this context, and
+hostapd_notif_disassoc_mld() to pass ap_free_partner_sta(). Both callers
+act on the returned association station directly after the helper
+returns.
+
+No behavior change.
+
+Signed-off-by: Harshitha Prem <harshitha.prem@oss.qualcomm.com>
+[Backport: context adjusted for hostapd ca266cc24d87]
+---
+ src/ap/drv_callbacks.c | 25 +++++++++-----------
+ src/ap/hostapd.c       | 36 +++++++++++++++++++++++++++++
+ src/ap/hostapd.h       |  8 +++++++
+ src/ap/ieee802_11.c    | 54 ++++++++++++++++++++------------------------
+ 4 files changed, 79 insertions(+), 44 deletions(-)
+
+diff --git a/src/ap/drv_callbacks.c b/src/ap/drv_callbacks.c
+index f35e892..9d30301 100644
+--- a/src/ap/drv_callbacks.c
++++ b/src/ap/drv_callbacks.c
+@@ -1033,11 +1033,19 @@ static void hostapd_remove_sta(struct hostapd_data *hapd, struct sta_info *sta)
+ 
+ 
+ #ifdef CONFIG_IEEE80211BE
++
++static void ap_free_partner_sta(struct hostapd_data *hapd,
++				struct sta_info *sta, void *ctx)
++{
++	ap_free_sta(hapd, sta);
++}
++
++
+ void hostapd_notif_disassoc_mld(struct hostapd_data *hapd,
+ 				struct sta_info *sta, const u8 *addr)
+ {
+ 	struct hostapd_data *tmp_hapd, *assoc_hapd;
+-	struct sta_info *assoc_sta, *tmp_sta;
++	struct sta_info *assoc_sta;
+ 
+ 	if (!sta) {
+ 		for_each_mld_link(tmp_hapd, hapd) {
+@@ -1062,7 +1070,8 @@ void hostapd_notif_disassoc_mld(struct hostapd_data *hapd,
+ 	if (!ap_sta_is_mld(hapd, sta))
+ 		return hostapd_remove_sta(hapd, sta);
+ 
+-	assoc_sta = hostapd_ml_get_assoc_sta(hapd, sta, &assoc_hapd);
++	assoc_sta = hostapd_handle_partner_links(hapd, sta, &assoc_hapd,
++						 ap_free_partner_sta, NULL);
+ 	if (!assoc_sta) {
+ 		wpa_printf(MSG_DEBUG,
+ 			   "Assoc link not found for STA " MACSTR,
+@@ -1070,18 +1079,6 @@ void hostapd_notif_disassoc_mld(struct hostapd_data *hapd,
+ 		return;
+ 	}
+ 
+-	for_each_mld_link(tmp_hapd, assoc_hapd) {
+-		if (tmp_hapd == assoc_hapd)
+-			continue;
+-
+-		if (!assoc_sta->mld_info.links[tmp_hapd->mld_link_id].valid)
+-			continue;
+-
+-		tmp_sta = ap_get_sta(tmp_hapd, assoc_sta->addr);
+-		if (tmp_sta)
+-			ap_free_sta(tmp_hapd, tmp_sta);
+-	}
+-
+ 	wpa_printf(MSG_DEBUG, "Remove sta %p in assoc_hapd %p", assoc_sta,
+ 		   assoc_hapd);
+ 	/* Remove STA in assoc link */
+diff --git a/src/ap/hostapd.c b/src/ap/hostapd.c
+index e7badb3..31dff33 100644
+--- a/src/ap/hostapd.c
++++ b/src/ap/hostapd.c
+@@ -5291,3 +5291,39 @@ u16 hostapd_get_punct_bitmap(struct hostapd_data *hapd)
+ 
+ 	return punct_bitmap;
+ }
++
++
++struct sta_info *
++hostapd_handle_partner_links(struct hostapd_data *hapd,
++			     struct sta_info *sta,
++			     struct hostapd_data **assoc_hapd,
++			     void (*cb)(struct hostapd_data *hapd,
++					struct sta_info *sta, void *ctx),
++			     void *ctx)
++{
++#ifdef CONFIG_IEEE80211BE
++	struct hostapd_data *tmp_hapd, *origin_hapd;
++	struct sta_info *assoc_sta, *tmp_sta;
++
++	assoc_sta = hostapd_ml_get_assoc_sta(hapd, sta, assoc_hapd);
++	if (!assoc_sta)
++		return NULL;
++
++	origin_hapd = *assoc_hapd;
++	for_each_mld_link(tmp_hapd, origin_hapd) {
++		if (tmp_hapd == *assoc_hapd)
++			continue;
++
++		if (!assoc_sta->mld_info.links[tmp_hapd->mld_link_id].valid)
++			continue;
++
++		tmp_sta = ap_get_sta(tmp_hapd, assoc_sta->addr);
++		if (tmp_sta && cb)
++			 cb(tmp_hapd, tmp_sta, ctx);
++	}
++
++	return assoc_sta;
++#else /* CONFIG_IEEE80211BE */
++	return NULL;
++#endif /* CONFIG_IEEE80211BE */
++}
+diff --git a/src/ap/hostapd.h b/src/ap/hostapd.h
+index a9a2ed6..7b3109d 100644
+--- a/src/ap/hostapd.h
++++ b/src/ap/hostapd.h
+@@ -934,4 +934,12 @@ static inline bool ap_pmf_enabled(struct hostapd_bss_config *conf)
+ 		conf->rsn_override_mfp_2 != NO_MGMT_FRAME_PROTECTION;
+ }
+ 
++struct sta_info *
++hostapd_handle_partner_links(struct hostapd_data *hapd,
++			     struct sta_info *sta,
++			     struct hostapd_data **assoc_hapd,
++			     void (*cb)(struct hostapd_data *hapd,
++					struct sta_info *sta, void *ctx),
++			     void *ctx);
++
+ #endif /* HOSTAPD_H */
+diff --git a/src/ap/ieee802_11.c b/src/ap/ieee802_11.c
+index 42f5e5b..eb56a95 100644
+--- a/src/ap/ieee802_11.c
++++ b/src/ap/ieee802_11.c
+@@ -6291,50 +6291,44 @@ static void hostapd_disassoc_sta(struct hostapd_data *hapd,
+ }
+ 
+ 
++#ifdef CONFIG_IEEE80211BE
++struct mld_disconnect_ctx {
++	const struct ieee80211_mgmt *mgmt;
++	bool disassoc;
++};
++
++static void ap_disconnect_partner_sta(struct hostapd_data *hapd,
++				      struct sta_info *sta, void *ctx)
++{
++	struct mld_disconnect_ctx *mld_ctx = ctx;
++
++	if (mld_ctx->disassoc)
++		hostapd_disassoc_sta(hapd, sta, mld_ctx->mgmt);
++	else
++		hostapd_deauth_sta(hapd, sta, mld_ctx->mgmt);
++}
++#endif /* CONFIG_IEEE80211BE */
++
++
+ static bool hostapd_ml_handle_disconnect(struct hostapd_data *hapd,
+ 					 struct sta_info *sta,
+ 					 const struct ieee80211_mgmt *mgmt,
+ 					 bool disassoc)
+ {
+ #ifdef CONFIG_IEEE80211BE
+-	struct hostapd_data *assoc_hapd, *tmp_hapd;
++	struct hostapd_data *assoc_hapd;
+ 	struct sta_info *assoc_sta;
+-	struct sta_info *tmp_sta;
++	struct mld_disconnect_ctx ctx = { .mgmt = mgmt, .disassoc = disassoc };
+ 
+ 	if (!hostapd_is_multiple_link_mld(hapd))
+ 		return false;
+ 
+-	/*
+-	 * Get the station on which the association was performed, as it holds
+-	 * the information about all the other links.
+-	 */
+-	assoc_sta = hostapd_ml_get_assoc_sta(hapd, sta, &assoc_hapd);
++	assoc_sta = hostapd_handle_partner_links(hapd, sta, &assoc_hapd,
++						 ap_disconnect_partner_sta,
++						 &ctx);
+ 	if (!assoc_sta)
+ 		return false;
+ 
+-	for_each_mld_link(tmp_hapd, assoc_hapd) {
+-		if (tmp_hapd == assoc_hapd)
+-			continue;
+-
+-		if (!assoc_sta->mld_info.links[tmp_hapd->mld_link_id].valid)
+-			continue;
+-
+-		for (tmp_sta = tmp_hapd->sta_list; tmp_sta;
+-		     tmp_sta = tmp_sta->next) {
+-			if (tmp_sta->mld_assoc_link_id !=
+-			    assoc_sta->mld_assoc_link_id ||
+-			    tmp_sta->aid != assoc_sta->aid)
+-				continue;
+-
+-			if (!disassoc)
+-				hostapd_deauth_sta(tmp_hapd, tmp_sta, mgmt);
+-			else
+-				hostapd_disassoc_sta(tmp_hapd, tmp_sta, mgmt);
+-			break;
+-		}
+-	}
+-
+-	/* Remove the station on which the association was performed. */
+ 	if (!disassoc)
+ 		hostapd_deauth_sta(assoc_hapd, assoc_sta, mgmt);
+ 	else

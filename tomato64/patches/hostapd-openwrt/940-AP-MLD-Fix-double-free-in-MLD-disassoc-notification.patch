@@ -1,0 +1,173 @@
+From 79607772ef6c72ce054499023169c1080e545163 Mon Sep 17 00:00:00 2001
+From: Harshitha Prem <harshitha.prem@oss.qualcomm.com>
+Date: Tue, 8 Dec 2026 14:08:03 +0530
+Subject: [PATCH] AP MLD: Fix double-free in MLD disassoc notification path
+
+When the inactivity timer expires for an ML STA, the assoc-link station
+is freed. A subsequent NOTIF_DISASSOC on the same hapd finds
+ap_get_sta() returning NULL, falls through to search partner links, and
+passes the original hapd into hostapd_ml_get_assoc_sta(). A false
+link-id match in that function returns the partner station, and
+hostapd_notif_disassoc_mld() frees it a second time.
+
+Consolidate station lookup and cleanup into hostapd_notif_disassoc_mld()
+so hapd and sta are always consistent. When sta is NULL, locate it on a
+partner link via for_each_mld_link(). Remove non-MLD stations found on
+partner links as legacy entries and return early to cover non-MLO STAs
+on a multi-link AP. Pass the hapd that owns the found station to
+hostapd_ml_get_assoc_sta() to eliminate the false link-id match. Match
+non-assoc link stations by mld_assoc_link_id and aid instead of MAC
+address to handle per-link MACs correctly. Free the station returned by
+hostapd_ml_get_assoc_sta() rather than the original function parameter.
+
+Signed-off-by: Harshitha Prem <harshitha.prem@oss.qualcomm.com>
+---
+ src/ap/drv_callbacks.c | 100 +++++++++++++++++++------------------------
+ src/ap/hostapd.h       |   2 +-
+ 2 files changed, 46 insertions(+), 56 deletions(-)
+
+diff --git a/src/ap/drv_callbacks.c b/src/ap/drv_callbacks.c
+index 80b6a20..f35e892 100644
+--- a/src/ap/drv_callbacks.c
++++ b/src/ap/drv_callbacks.c
+@@ -1033,31 +1033,59 @@ static void hostapd_remove_sta(struct hostapd_data *hapd, struct sta_info *sta)
+ 
+ 
+ #ifdef CONFIG_IEEE80211BE
+-void hostapd_notif_disassoc_mld(struct hostapd_data *assoc_hapd,
++void hostapd_notif_disassoc_mld(struct hostapd_data *hapd,
+ 				struct sta_info *sta, const u8 *addr)
+ {
+-	unsigned int i;
+-	struct hostapd_data *tmp_hapd;
+-	struct hapd_interfaces *interfaces = assoc_hapd->iface->interfaces;
++	struct hostapd_data *tmp_hapd, *assoc_hapd;
++	struct sta_info *assoc_sta, *tmp_sta;
+ 
+-	/* Remove STA entry in non-assoc links */
+-	for (i = 0; i < interfaces->count; i++) {
+-		struct sta_info *tmp_sta;
++	if (!sta) {
++		for_each_mld_link(tmp_hapd, hapd) {
++			if (tmp_hapd == hapd)
++				continue;
+ 
+-		tmp_hapd = interfaces->iface[i]->bss[0];
++			sta = ap_get_sta(tmp_hapd, addr);
++			if (sta) {
++				hapd = tmp_hapd;
++				break;
++			}
++		}
++	}
+ 
+-		if (!tmp_hapd->conf->mld_ap ||
+-		    assoc_hapd == tmp_hapd ||
+-		    !hostapd_is_ml_partner(assoc_hapd, tmp_hapd))
++	if (!sta) {
++		wpa_printf(MSG_DEBUG,
++			   "Disassociation notification for unknown STA "
++			   MACSTR, MAC2STR(addr));
++		return;
++	}
++
++	if (!ap_sta_is_mld(hapd, sta))
++		return hostapd_remove_sta(hapd, sta);
++
++	assoc_sta = hostapd_ml_get_assoc_sta(hapd, sta, &assoc_hapd);
++	if (!assoc_sta) {
++		wpa_printf(MSG_DEBUG,
++			   "Assoc link not found for STA " MACSTR,
++			   MAC2STR(addr));
++		return;
++	}
++
++	for_each_mld_link(tmp_hapd, assoc_hapd) {
++		if (tmp_hapd == assoc_hapd)
++			continue;
++
++		if (!assoc_sta->mld_info.links[tmp_hapd->mld_link_id].valid)
+ 			continue;
+ 
+-		tmp_sta = ap_get_sta(tmp_hapd, addr);
++		tmp_sta = ap_get_sta(tmp_hapd, assoc_sta->addr);
+ 		if (tmp_sta)
+ 			ap_free_sta(tmp_hapd, tmp_sta);
+ 	}
+ 
++	wpa_printf(MSG_DEBUG, "Remove sta %p in assoc_hapd %p", assoc_sta,
++		   assoc_hapd);
+ 	/* Remove STA in assoc link */
+-	hostapd_remove_sta(assoc_hapd, sta);
++	hostapd_remove_sta(assoc_hapd, assoc_sta);
+ }
+ #endif /* CONFIG_IEEE80211BE */
+ 
+@@ -1083,50 +1111,12 @@ void hostapd_notif_disassoc(struct hostapd_data *hapd, const u8 *addr)
+ 		       HOSTAPD_LEVEL_INFO, "disassociated");
+ 
+ 	sta = ap_get_sta(hapd, addr);
+-#ifdef CONFIG_IEEE80211BE
+-	if (hostapd_is_multiple_link_mld(hapd)) {
+-		struct hostapd_data *assoc_hapd;
+-		unsigned int i;
+ 
+-		if (!sta) {
+-			/* Find non-MLO cases from any of the affiliated AP
+-			 * links. */
+-			for (i = 0; i < hapd->iface->interfaces->count; ++i) {
+-				struct hostapd_iface *h =
+-					hapd->iface->interfaces->iface[i];
+-				struct hostapd_data *h_hapd = h->bss[0];
+-				struct hostapd_bss_config *hconf = h_hapd->conf;
+-
+-				if (!hconf->mld_ap ||
+-				    !hostapd_is_ml_partner(hapd, h_hapd))
+-					continue;
+-
+-				sta = ap_get_sta(h_hapd, addr);
+-				if (sta) {
+-					if (!sta->mld_info.mld_sta) {
+-						hapd = h_hapd;
+-						goto legacy;
+-					}
+-					break;
+-				}
+-			}
+-		} else if (!sta->mld_info.mld_sta) {
+-			goto legacy;
+-		}
+-		if (!sta) {
+-			wpa_printf(MSG_DEBUG,
+-			   "Disassociation notification for unknown STA "
+-			   MACSTR, MAC2STR(addr));
+-			return;
+-		}
+-		sta = hostapd_ml_get_assoc_sta(hapd, sta, &assoc_hapd);
+-		if (sta)
+-			hostapd_notif_disassoc_mld(assoc_hapd, sta, addr);
+-		return;
+-	}
+-
+-legacy:
++#ifdef CONFIG_IEEE80211BE
++	if (hostapd_is_multiple_link_mld(hapd))
++		return hostapd_notif_disassoc_mld(hapd, sta, addr);
+ #endif /* CONFIG_IEEE80211BE */
++
+ 	if (sta == NULL) {
+ 		wpa_printf(MSG_DEBUG,
+ 			   "Disassociation notification for unknown STA "
+diff --git a/src/ap/hostapd.h b/src/ap/hostapd.h
+index 099498f..a9a2ed6 100644
+--- a/src/ap/hostapd.h
++++ b/src/ap/hostapd.h
+@@ -853,7 +853,7 @@ int hostapd_notif_assoc(struct hostapd_data *hapd, const u8 *addr,
+ 			const u8 *req_ie, size_t req_ielen, const u8 *resp_ie,
+ 			size_t resp_ielen, const u8 *link_addr, int reassoc);
+ void hostapd_notif_disassoc(struct hostapd_data *hapd, const u8 *addr);
+-void hostapd_notif_disassoc_mld(struct hostapd_data *assoc_hapd,
++void hostapd_notif_disassoc_mld(struct hostapd_data *hapd,
+ 				struct sta_info *sta, const u8 *addr);
+ void hostapd_event_sta_low_ack(struct hostapd_data *hapd, const u8 *addr);
+ void hostapd_event_connect_failed_reason(struct hostapd_data *hapd,

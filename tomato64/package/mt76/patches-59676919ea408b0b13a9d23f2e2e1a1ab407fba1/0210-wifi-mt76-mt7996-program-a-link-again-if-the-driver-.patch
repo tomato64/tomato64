@@ -1,0 +1,49 @@
+From dec412a05ac40688a46ab871036b4fb87a7b8910 Mon Sep 17 00:00:00 2001
+From: Felix Fietkau <nbd@nbd.name>
+Date: Tue, 18 Aug 2026 12:58:21 +0000
+Subject: [PATCH] wifi: mt76: mt7996: program a link again if the driver holds
+ it
+
+The firmware needs the driver to remove active links from the BSSINFO table
+when it destroys the interface. A link therefore stays registered from its
+first chanctx assignment until the interface goes away. If the driver holds
+the link already, a second add does nothing.
+
+mac80211 gives a non-AP MLD a new address each time it sets a link up. A link
+that comes back after a failed attempt thus carries an address that the
+hardware does not know, on a BSS that the driver never programs again. The
+station then authenticates from an address that nothing answers. The failure
+repeats until the driver tears the interface down for good.
+
+Program the address and the BSS again. This is the pair that the initial add
+sets up. For a station it does what mt7996_mcu_mld_link_oper() does for an AP.
+
+Link: https://patch.msgid.link/20260818125825.395538-1-nbd@nbd.name
+Signed-off-by: Felix Fietkau <nbd@nbd.name>
+---
+ mt7996/main.c | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/mt7996/main.c b/mt7996/main.c
+index 1afb926c..5e8493aa 100644
+--- a/mt7996/main.c
++++ b/mt7996/main.c
+@@ -310,7 +310,14 @@ int mt7996_vif_link_add(struct mt76_phy *mphy, struct ieee80211_vif *vif,
+ 		if (vif->type == NL80211_IFTYPE_AP)
+ 			return mt7996_mcu_mld_link_oper(dev, link_conf, link,
+ 							true);
+-		return 0;
++
++		/* update the link address */
++		ret = mt7996_mcu_add_dev_info(phy, vif, link_conf, mlink, true);
++		if (ret)
++			return ret;
++
++		return mt7996_mcu_add_bss_info(phy, vif, link_conf, mlink,
++					       msta_link, true);
+ 	}
+ 
+ 	mlink->idx = __ffs64(~dev->mt76.vif_mask);
+-- 
+2.47.3
+

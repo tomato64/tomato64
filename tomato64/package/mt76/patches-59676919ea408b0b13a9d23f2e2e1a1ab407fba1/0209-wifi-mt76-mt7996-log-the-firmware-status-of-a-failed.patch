@@ -1,0 +1,51 @@
+From bc394ec4163e0364cd671dabcb57b55882fb61f3 Mon Sep 17 00:00:00 2001
+From: Felix Fietkau <nbd@nbd.name>
+Date: Mon, 23 Nov 2026 14:49:08 +0100
+Subject: [PATCH] wifi: mt76: log the firmware status of a failed MCU command
+
+mt7996 and the connac drivers turn a firmware status into an error
+without a log line. The kernel log thus does not show which command
+failed.
+
+Log the command, its sequence number and the status, rate limited. Do
+not log the WLAN failure status of the connac drivers. The firmware
+also returns it for the deactivation of an inactive BSS.
+
+Link: https://patch.msgid.link/20261123134920.154270-9-nbd@nbd.name
+Signed-off-by: Felix Fietkau <nbd@nbd.name>
+[Backport: mt7996 part only, the connac part needs b04a1bd9]
+---
+ mt7996/mcu.c | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/mt7996/mcu.c b/mt7996/mcu.c
+index 6bdf3dca..edb976fd 100644
+--- a/mt7996/mcu.c
++++ b/mt7996/mcu.c
+@@ -224,6 +224,7 @@ mt7996_mcu_parse_response(struct mt76_dev *mdev, int cmd,
+ 	struct mt7996_mcu_uni_event *event;
+ 	int mcu_cmd = FIELD_GET(__MCU_CMD_FIELD_ID, cmd);
+ 	int ret = 0;
++	u32 status;
+ 
+ 	if (!skb) {
+ 		dev_err(mdev->dev, "Message %08x (seq %d) timeout\n",
+@@ -250,11 +251,16 @@ mt7996_mcu_parse_response(struct mt76_dev *mdev, int cmd,
+ 		    rxd->eid == MCU_UNI_EVENT_RESULT) {
+ 		skb_pull(skb, sizeof(*rxd));
+ 		event = (struct mt7996_mcu_uni_event *)skb->data;
++		status = le32_to_cpu(event->status);
+ 		/* skip invalid event */
+-		if (mcu_cmd != le16_to_cpu(event->cid))
++		if (mcu_cmd != le16_to_cpu(event->cid)) {
+ 			ret = -EAGAIN;
+-		else if (le32_to_cpu(event->status))
++		} else if (status) {
++			dev_warn_ratelimited(mdev->dev,
++					     "Message %08x (seq %d) cid %04x failed: firmware status 0x%x\n",
++					     cmd, seq, mcu_cmd, status);
+ 			ret = -EREMOTEIO;
++		}
+ 	} else {
+ 		skb_pull(skb, sizeof(struct mt7996_mcu_rxd));
+ 	}

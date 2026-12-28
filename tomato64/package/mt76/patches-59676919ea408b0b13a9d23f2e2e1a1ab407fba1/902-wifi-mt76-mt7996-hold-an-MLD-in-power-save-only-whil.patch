@@ -1,0 +1,163 @@
+From: Felix Fietkau <nbd@nbd.name>
+Date: Sat, 12 Dec 2026 21:57:29 +0100
+Subject: [PATCH] wifi: mt76: mt7996: hold an MLD in power save only while all links doze
+
+mt7996 tracks the power save state of each link of an MLD, but the TXQs
+of the station run on its deflink wcid. While the deflink dozes and
+another link is awake, the whole station is held in power save,
+although the awake link could take its frames.
+
+Hold the station only while all its links doze, as the firmware does
+when it reports a PS enter for an MLD.
+
+[Tomato64: adapted from mt76 commit aeeb0d92. The original sets an
+in-flight limit on the deflink, which needs fa331f7c and 23311e68. Here
+each link keeps its own doze state, and MT_WCID_FLAG_PS on every link of
+the station is set only while all of them doze. Drop this patch once the
+mt76 pin contains aeeb0d92.]
+
+Fixes: 2d16caccd278 ("wifi: mt76: mt7996: handle UNI PS sync events")
+Link: https://patch.msgid.link/20261212205738.3482172-9-nbd@nbd.name
+---
+ mt7996/mac.c    | 52 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ mt7996/main.c   |  4 ++++
+ mt7996/mcu.c    |  4 ++--
+ mt7996/mt7996.h |  4 ++++
+ 4 files changed, 62 insertions(+), 2 deletions(-)
+
+diff --git a/mt7996/mac.c b/mt7996/mac.c
+index d2d5e1f..ada44f3 100644
+--- a/mt7996/mac.c
++++ b/mt7996/mac.c
+@@ -2429,6 +2429,58 @@ mt7996_mac_reset_sta_iter(void *data, struct ieee80211_sta *sta)
+ 		mt7996_mac_sta_remove_link(dev, sta, i, true);
+ }
+ 
++static void
++__mt7996_mac_sta_ps_update(struct mt7996_dev *dev, struct mt7996_sta *msta)
++{
++	struct mt7996_sta_link *msta_link;
++	unsigned int link_id;
++	bool dozing = false;
++
++	lockdep_assert_held(&dev->mt76.sta_poll_lock);
++
++	rcu_read_lock();
++	for (link_id = 0; link_id < ARRAY_SIZE(msta->link); link_id++) {
++		msta_link = rcu_dereference(msta->link[link_id]);
++		if (!msta_link)
++			continue;
++
++		dozing = msta_link->ps;
++		if (!dozing)
++			break;
++	}
++
++	/* The TXQs run on one link and frames can complete on another, so
++	 * all links carry the state of the whole station.
++	 */
++	for (link_id = 0; link_id < ARRAY_SIZE(msta->link); link_id++) {
++		msta_link = rcu_dereference(msta->link[link_id]);
++		if (msta_link)
++			mt76_sta_ps_transition(&dev->mt76, &msta_link->wcid,
++					       dozing);
++	}
++	rcu_read_unlock();
++}
++
++void mt7996_mac_sta_ps_update(struct mt7996_dev *dev, struct mt7996_sta *msta)
++{
++	spin_lock_bh(&dev->mt76.sta_poll_lock);
++	__mt7996_mac_sta_ps_update(dev, msta);
++	spin_unlock_bh(&dev->mt76.sta_poll_lock);
++}
++
++void mt7996_mac_sta_ps_set(struct mt7996_dev *dev, struct mt76_wcid *wcid,
++			   bool ps)
++{
++	struct mt7996_sta_link *msta_link;
++
++	msta_link = container_of(wcid, struct mt7996_sta_link, wcid);
++
++	spin_lock_bh(&dev->mt76.sta_poll_lock);
++	msta_link->ps = ps;
++	__mt7996_mac_sta_ps_update(dev, msta_link->sta);
++	spin_unlock_bh(&dev->mt76.sta_poll_lock);
++}
++
+ static void
+ mt7996_mac_reset_vif_iter(void *data, u8 *mac, struct ieee80211_vif *vif)
+ {
+diff --git a/mt7996/main.c b/mt7996/main.c
+index 5a34966..5cbfb16 100644
+--- a/mt7996/main.c
++++ b/mt7996/main.c
+@@ -1167,6 +1167,8 @@ mt7996_mac_sta_init_link(struct mt7996_dev *dev,
+ 	msta_link->wcid.link_id = link_id;
+ 	msta_link->wcid.link_valid = !!sta->valid_links;
+ 	msta_link->wcid.def_wcid = &msta->deflink.wcid;
++	msta_link->ps = false;
++	clear_bit(MT_WCID_FLAG_PS, &msta_link->wcid.flags);
+ 
+ 	if (link_sta->sta->tdls)
+ 		set_bit(MT_WCID_FLAG_TDLS_PEER, &msta_link->wcid.flags);
+@@ -1182,6 +1184,7 @@ mt7996_mac_sta_init_link(struct mt7996_dev *dev,
+ 
+ 	rcu_assign_pointer(dev->mt76.wcid[idx], &msta_link->wcid);
+ 	mt76_wcid_init(&msta_link->wcid, phy->mt76->band_idx);
++	mt7996_mac_sta_ps_update(dev, msta);
+ 
+ 	return 0;
+ }
+@@ -1243,6 +1246,7 @@ void mt7996_mac_sta_remove_link(struct mt7996_dev *dev,
+ 
+ 		rcu_assign_pointer(msta->link[link_id], NULL);
+ 		rcu_assign_pointer(dev->mt76.wcid[msta_link->wcid.idx], NULL);
++		mt7996_mac_sta_ps_update(dev, msta);
+ 		mt76_wcid_mask_clear(dev->mt76.wcid_mask, msta_link->wcid.idx);
+ 		if (msta_link != &msta->deflink)
+ 			kfree_rcu(msta_link, rcu_head);
+diff --git a/mt7996/mcu.c b/mt7996/mcu.c
+index dbf9980..f29c598 100644
+--- a/mt7996/mcu.c
++++ b/mt7996/mcu.c
+@@ -842,7 +842,7 @@ mt7996_mcu_ps_transition(struct mt7996_dev *dev, u16 wcid_idx, bool ps)
+ 	if (!wcid || !wcid_to_sta(wcid))
+ 		return;
+ 
+-	mt76_sta_ps_transition(&dev->mt76, wcid, ps);
++	mt7996_mac_sta_ps_set(dev, wcid, ps);
+ }
+ 
+ static void
+@@ -920,7 +920,7 @@ mt7996_mcu_rx_ps_sync(struct mt7996_dev *dev, struct sk_buff *skb)
+ 					continue;
+ 
+ 				ps = bitmap[i / 8] & BIT(i % 8);
+-				mt76_sta_ps_transition(&dev->mt76, wcid, ps);
++				mt7996_mac_sta_ps_set(dev, wcid, ps);
+ 			}
+ 			break;
+ 		}
+diff --git a/mt7996/mt7996.h b/mt7996/mt7996.h
+index 22e997a..f5a55e5 100644
+--- a/mt7996/mt7996.h
++++ b/mt7996/mt7996.h
+@@ -299,6 +299,7 @@ struct mt7996_sta_link {
+ 	struct ewma_avg_signal avg_ack_signal;
+ 
+ 	unsigned long changed;
++	bool ps; /* this link dozes, protected by sta_poll_lock */
+ 
+ 	struct mt76_connac_sta_key_conf bip;
+ 
+@@ -938,6 +939,9 @@ void mt7996_mac_work(struct work_struct *work);
+ void mt7996_mac_reset_work(struct work_struct *work);
+ void mt7996_mac_dump_work(struct work_struct *work);
+ void mt7996_mac_sta_rc_work(struct work_struct *work);
++void mt7996_mac_sta_ps_update(struct mt7996_dev *dev, struct mt7996_sta *msta);
++void mt7996_mac_sta_ps_set(struct mt7996_dev *dev, struct mt76_wcid *wcid,
++			   bool ps);
+ void mt7996_mac_update_stats(struct mt7996_phy *phy);
+ void mt7996_mac_twt_teardown_flow(struct mt7996_dev *dev,
+ 				  struct mt7996_vif_link *link,
