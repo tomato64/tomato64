@@ -253,13 +253,13 @@ void bcm53xx_unload_wl(void)
 }
 
 /*
- * R7000: wl1 is the 5 GHz radio, but wl_defaults() has just given it the
- * generic wl_channel, 6. wl.ko refuses that (Bad Channel) and falls back to
- * channel 36 at 20 MHz. A 2.4 GHz channel is never a user's choice here, so
+ * R7000 and R6400: wl1 is the 5 GHz radio, but wl_defaults() has just given
+ * it the generic wl_channel, 6. wl.ko refuses that (Bad Channel) and falls
+ * back to channel 36 at 20 MHz. A 2.4 GHz channel is never a user's choice here, so
  * it is what marks the defaults as not applied yet; 0 is auto and is kept.
  * Values are FreshTomato's, from set_ac_wifi_channel_defaults().
  */
-static void r7000_5g_defaults(void)
+static void wl1_5g_defaults(void)
 {
 	int channel = nvram_get_int("wl1_channel");
 
@@ -289,8 +289,13 @@ static void r7000_5g_defaults(void)
  */
 void bcm53xx_board_defaults(void)
 {
-	if (dt_compatible("netgear,r7000"))
-		r7000_5g_defaults();
+	if (dt_compatible("netgear,r7000") || dt_compatible("netgear,r6400"))
+		wl1_5g_defaults();
+
+	/* R6400: wl0 is a BCM4331, 802.11n only. As in FreshTomato, do not have
+	 * wlconf_pre() enable vhtmode on it. */
+	if (dt_compatible("netgear,r6400"))
+		nvram_set("wl0_vreqd", "0");
 
 	if (!bcm53xx_board_dhd())
 		return;

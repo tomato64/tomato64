@@ -14,7 +14,7 @@ the single CPU port for 802.1Q VLAN compatibility.
  	bcm47081-buffalo-wzr-600dhp2.dtb \
 --- /dev/null
 +++ b/arch/arm/boot/dts/broadcom/bcm4708-netgear-r6400.dts
-@@ -0,0 +1,162 @@
+@@ -0,0 +1,173 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
 +/*
 + * Broadcom BCM470X / BCM5301X ARM platform code.
@@ -56,7 +56,7 @@ the single CPU port for 802.1Q VLAN compatibility.
 +
 +		led-wan-amber {
 +			label = "bcm53xx:amber:wan";
-+			gpios = <&chipcommon 6 GPIO_ACTIVE_HIGH>;
++			gpios = <&chipcommon 6 GPIO_ACTIVE_LOW>;
 +		};
 +
 +		led-wan-white {
@@ -66,12 +66,12 @@ the single CPU port for 802.1Q VLAN compatibility.
 +
 +		led-2ghz {
 +			label = "bcm53xx:white:2ghz";
-+			gpios = <&chipcommon 8 GPIO_ACTIVE_LOW>;
++			gpios = <&chipcommon 9 GPIO_ACTIVE_LOW>;
 +		};
 +
 +		led-5ghz {
 +			label = "bcm53xx:white:5ghz";
-+			gpios = <&chipcommon 9 GPIO_ACTIVE_LOW>;
++			gpios = <&chipcommon 8 GPIO_ACTIVE_LOW>;
 +		};
 +
 +		led-wps {
@@ -101,19 +101,19 @@ the single CPU port for 802.1Q VLAN compatibility.
 +		button-wps {
 +			label = "WPS";
 +			linux,code = <KEY_WPS_BUTTON>;
-+			gpios = <&chipcommon 4 GPIO_ACTIVE_LOW>;
++			gpios = <&chipcommon 3 GPIO_ACTIVE_LOW>;
 +		};
 +
 +		button-rfkill {
 +			label = "WiFi";
 +			linux,code = <KEY_RFKILL>;
-+			gpios = <&chipcommon 5 GPIO_ACTIVE_LOW>;
++			gpios = <&chipcommon 4 GPIO_ACTIVE_LOW>;
 +		};
 +
 +		button-restart {
 +			label = "Reset";
 +			linux,code = <KEY_RESTART>;
-+			gpios = <&chipcommon 3 GPIO_ACTIVE_LOW>;
++			gpios = <&chipcommon 5 GPIO_ACTIVE_LOW>;
 +		};
 +	};
 +};
@@ -132,6 +132,17 @@ the single CPU port for 802.1Q VLAN compatibility.
 +
 +&srab {
 +	status = "okay";
++
++	/*
++	 * The Internet LED is lit by the WAN port LED output of the switch,
++	 * GPIO 6/7 only select amber or white. Program the switch LEDs as the
++	 * vendor firmware does: function 0 for the port LEDs (white at 1 Gbps),
++	 * function 1 for port 0 (WAN), which feeds the Internet LED.
++	 * From OpenWrt; needs 00011-net-dsa-b53-program-LED-registers.
++	 */
++	brcm,led-func0-ctl = <0x3000>;
++	brcm,led-func1-ctl = <0x78>;
++	brcm,led-func-map = <0x01>;
 +
 +	ports {
 +		port@0 {

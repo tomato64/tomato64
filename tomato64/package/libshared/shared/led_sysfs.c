@@ -777,14 +777,19 @@ static void led_setup_network(void)
 
 #else
 	/* Broadcom BCM53XX runtime LEDs (e.g. Netgear R6400) */
+
+	/* the radios are phyN with b43-next, wlN with wl.ko and dhd.ko */
+	int b43 = nvram_get_int("wifi_phy_count_expected") > 0;
+
 	if (led_exists("bcm53xx:white:2ghz"))
-		led_set_netdev("bcm53xx:white:2ghz", "wl0", 1, 1, 1);
+		led_set_netdev("bcm53xx:white:2ghz", b43 ? "phy0-ap0" : "wl0", 1, 1, 1);
 
 	if (led_exists("bcm53xx:white:5ghz"))
-		led_set_netdev("bcm53xx:white:5ghz", "wl1", 1, 1, 1);
+		led_set_netdev("bcm53xx:white:5ghz", b43 ? "phy1-ap0" : "wl1", 1, 1, 1);
 
+	/* set_devs_bcm53xx has renamed the DSA port "wan" to eth0 */
 	if (led_exists("bcm53xx:white:wan"))
-		led_set_netdev("bcm53xx:white:wan", "wan", 1, 1, 1);
+		led_set_netdev("bcm53xx:white:wan", "eth0", 1, 1, 1);
 
 	if (led_exists("bcm53xx:white:usb2")) {
 		led_set_trigger("bcm53xx:white:usb2", "usbport");
