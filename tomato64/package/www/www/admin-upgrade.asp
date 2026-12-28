@@ -46,6 +46,7 @@ var bcm53xxDevices = {
 	'Netgear R6250 V1 (BCM4708)': 'netgear-r6250',
 	'Netgear R6300 V2 (BCM4708)': 'netgear-r6300-v2',
 	'Netgear R6400': 'netgear-r6400',
+	'Netgear R6400v2': 'netgear-r6400-v2',
 	'Asus RT-N18U (BCM47081)': 'asus-rt-n18u',
 	'Buffalo WZR-600DHP2 (BCM47081)': 'buffalo-wzr-600dhp2',
 	'Buffalo WZR-900DHP (BCM47081)': 'buffalo-wzr-900dhp',
