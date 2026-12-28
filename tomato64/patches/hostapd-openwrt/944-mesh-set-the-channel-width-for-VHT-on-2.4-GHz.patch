@@ -1,0 +1,49 @@
+From: lancethepants <lancethepants@gmail.com>
+Date: Mon, 28 Dec 2026 12:00:00 -0700
+Subject: [PATCH] mesh: set the channel width for VHT on 2.4 GHz
+
+301-mesh-noscan.patch lets a mesh with noscan use VHT on 2.4 GHz, but
+ibss_mesh_setup_freq() only fills in bandwidth and center_freq1 for
+5/6 GHz. If the driver reports VHT on 2.4 GHz (mt76 vendor_vht_2g=1,
+256-QAM), nl80211_put_freq_params() then sees bandwidth 0 and returns
+-EINVAL, so the join request is never sent:
+
+  wpa_supplicant: mesh: mesh join error=-1
+
+The APs on the same radio are started with start_disabled=1 and wait for
+the mesh, so all of 2.4 GHz stays down.
+
+This surfaced with OpenWrt v25.12.7, whose wifi-scripts set noscan for
+sta/adhoc/mesh again (d71f610f42).
+
+Set the width and center frequency for 40 MHz and 20 MHz when VHT is
+enabled on 2.4 GHz. Nothing changes when it is not.
+
+TEMPORARY, Tomato64 only (not in OpenWrt 25.12): expected to be dropped
+when we move to the next major OpenWrt release branched from main.
+OpenWrt main 353f134daf ("hostapd: update to 2026-12-03") reworked 301 on
+top of hostap 1e07a2ade411 ("mesh: Enable HE40 channel width in 2.4 GHz
+mesh BSS") and sets the same values for 40 MHz with noscan.
+Before dropping it, check the 20 MHz case: as of 2026-12-28 main still
+leaves bandwidth at 0 for a 20 MHz mesh with VHT on 2.4 GHz. If that is
+still so, keep only that part.
+
+---
+--- a/wpa_supplicant/wpa_supplicant.c
++++ b/wpa_supplicant/wpa_supplicant.c
+@@ -3526,6 +3526,15 @@
+ 	freq->channel = channel;
+ 	if (mode->mode == HOSTAPD_MODE_IEEE80211G && ssid->noscan)
+ 		ibss_mesh_select_40mhz(wpa_s, ssid, mode, freq, obss_scan, is_6ghz, dfs_enabled);
++	/*
++	 * The width is only filled in for 5/6 GHz below, but with VHT enabled
++	 * nl80211_put_freq_params() needs it on 2.4 GHz too.
++	 */
++	if (mode->mode == HOSTAPD_MODE_IEEE80211G && freq->vht_enabled) {
++		freq->bandwidth = freq->sec_channel_offset ? 40 : 20;
++		freq->center_freq1 = freq->freq + freq->sec_channel_offset * 10;
++		freq->center_freq2 = 0;
++	}
+ 	/* Setup higher BW only for 5 and 6 GHz */
+ 	if (mode->mode == HOSTAPD_MODE_IEEE80211A) {
+ 		ibss_mesh_select_40mhz(wpa_s, ssid, mode, freq, obss_scan,
