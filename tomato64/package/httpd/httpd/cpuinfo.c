@@ -276,6 +276,25 @@ void get_cpuinfo(char *system_type, const size_t buf_system_type_sz, char *cpucl
 #endif /* TOMATO64_ARM64 */
 #ifdef TOMATO64_ARM
 	strlcpy(system_type, "Broadcom BCM47xx/53xx", buf_system_type_sz);
+	/* Name the actual SoC: the first "brcm,bcmNNNN" entry in the device tree's
+	 * NUL-separated compatible list (board first, then SoC, most specific first). */
+	{
+		FILE *cf = fopen("/proc/device-tree/compatible", "r");
+		if (cf) {
+			char compat[256];
+			size_t len = fread(compat, 1, sizeof(compat) - 1, cf);
+			char *p;
+
+			compat[len] = '\0';
+			for (p = compat; p < compat + len; p += strlen(p) + 1) {
+				if (strncmp(p, "brcm,bcm", 8) == 0) {
+					snprintf(system_type, buf_system_type_sz, "Broadcom BCM%s", p + 8);
+					break;
+				}
+			}
+			fclose(cf);
+		}
+	}
 	strlcpy(cpuclk, "1000", buf_cpuclk_sz);
 
 	FILE *f;
