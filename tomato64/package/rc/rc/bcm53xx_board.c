@@ -253,7 +253,7 @@ void bcm53xx_unload_wl(void)
 }
 
 /*
- * R7000, R6400, EA6900 and EA6500 v2: wl1 is the 5 GHz radio, but wl_defaults() has just given
+ * R7000, R6900, R6400, EA6900 and EA6500 v2: wl1 is the 5 GHz radio, but wl_defaults() has just given
  * it the generic wl_channel, 6. wl.ko refuses that (Bad Channel) and falls
  * back to channel 36 at 20 MHz. A 2.4 GHz channel is never a user's choice here, so
  * it is what marks the defaults as not applied yet; 0 is auto and is kept.
@@ -289,8 +289,8 @@ static void wl1_5g_defaults(void)
  */
 void bcm53xx_board_defaults(void)
 {
-	if (dt_compatible("netgear,r7000") || dt_compatible("netgear,r6400") || dt_compatible("linksys,ea6900") ||
-	    dt_compatible("linksys,ea6500-v2"))
+	if (dt_compatible("netgear,r7000") || dt_compatible("netgear,r6900") || dt_compatible("netgear,r6400") ||
+	    dt_compatible("linksys,ea6900") || dt_compatible("linksys,ea6500-v2"))
 		wl1_5g_defaults();
 
 	/* R6400 and EA6500 v2: wl0 is a BCM4331, 802.11n only. As in FreshTomato, do not have
