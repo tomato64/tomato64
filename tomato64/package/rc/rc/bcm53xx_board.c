@@ -299,6 +299,12 @@ void bcm53xx_board_defaults(void)
 
 	if (!bcm53xx_board_dhd())
 		return;
+
+	/* no band steering here: bsd is built for wl.ko's two radios. Every
+	 * boot, in case the setting came with another router's configuration. */
+	if (nvram_get_int("smart_connect_x"))
+		nvram_set("smart_connect_x", "0");
+
 	if (nvram_match("t_fix1", "R8000"))
 		return;
 

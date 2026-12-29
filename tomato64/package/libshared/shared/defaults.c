@@ -221,13 +221,22 @@ struct nvram_tuple bsd_defaults[] = {
 	{"bsd_bounce_detect",		"180 2 3600"			},
 	{"bsd_aclist_timeout",		"3"				},
 #else /* Dual-Band */
+#ifndef TOMATO64
 	{"bsd_ifnames",			"eth1 eth2"			},
+#else
+	{"bsd_ifnames",			"wl0 wl1"			},
+#endif /* TOMATO64 */
 	{"wl0_bsd_steering_policy",	"0 5 3 -52 0 110 0x22"		},	/* Steering Trigger Condition 2,4 GHz: RSSI greater than -52 OR PHYRATE (HIGH) greater than or equal to 110 Mbit/s */
 	{"wl1_bsd_steering_policy",	"80 5 3 -82 0 0 0x20"		},	/* Steering Trigger Condition 5 GHz: RSSI less than or equal to -82 OR bandwidth use exceeds 80 % */
 	{"wl0_bsd_sta_select_policy",	"10 -52 0 110 0 1 1 0 0 0 0x122"},
 	{"wl1_bsd_sta_select_policy",	"10 -82 0 0 0 1 1 0 0 0 0x20"	},
+#ifndef TOMATO64
 	{"wl0_bsd_if_select_policy",	"eth2"				},
 	{"wl1_bsd_if_select_policy",	"eth1"				},
+#else
+	{"wl0_bsd_if_select_policy",	"wl1"				},
+	{"wl1_bsd_if_select_policy",	"wl0"				},
+#endif /* TOMATO64 */
 	{"wl0_bsd_if_qualify_policy",	"0 0x0"				},	/* bandwidth utilization disabled ; all clients possible (0x0) */
 	{"wl1_bsd_if_qualify_policy",	"60 0x0"			},	/* bandwidth utilization is less than 60 % ; all clients possible (0x0) */
 	{"bsd_bounce_detect",		"180 2 3600"			},

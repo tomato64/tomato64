@@ -3799,6 +3799,12 @@ void start_bsd(void)
 	int ret;
 	int bsd_enable = nvram_get_int("smart_connect_x");
 
+#ifdef TOMATO64_BCM53XX
+	/* bsd only knows wl.ko's radios: not while b43-next has them */
+	if (nvram_get_int("wifi_phy_count_expected") > 0)
+		bsd_enable = 0;
+#endif /* TOMATO64_BCM53XX */
+
 	/* only if enabled */
 	if (bsd_enable) {
 		add_bsd_defaults(); /* add bsd nvram values only if feature is enabled! */

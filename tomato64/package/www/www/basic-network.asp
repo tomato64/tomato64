@@ -31,6 +31,13 @@ wl_ifaces=[];
 //	<% nvram("dhcp_lease,dhcpd_startip,dhcpd_endip,lan_dhcp,lan_gateway,lan_ipaddr,lan_netmask,lan_proto,lan_state,lan_desc,lan_invert,wl_security_mode,wl_wds_enable,wl_channel,wl_closed,wl_crypto,wl_key,wl_key1,wl_key2,wl_key3,wl_key4,wl_clap_hwaddr,wl_lazywds,wl_mode,wl_net_mode,wl_passphrase,wl_radio,wl_radius_ipaddr,wl_radius_port,wl_ssid,wl_wds,wl_wep_bit,wl_wpa_gtk_rekey,wl_wpa_psk,wl_radius_key,wl_auth,wl_hwaddr,t_features,wl_nbw_cap,wl_nctrlsb,wl_nband,wl_phytype,lan_ifname,lan_stp,cstats_enable,wan_proto,wan_weight,wan_modem_type,wan_modem_pin,wan_modem_dev,wan_modem_init,wan_modem_apn,wan_modem_speed,wan_modem_band,wan_modem_roam,wan_ppp_username,wan_ppp_passwd,wan_ppp_service,wan_l2tp_server_ip,wan_pptp_dhcp,wan_ipaddr,wan_netmask,wan_gateway,wan_pptp_server_ip,wan_ppp_custom,wan_ppp_demand,wan_ppp_idletime,wan_ppp_demand_dnsip,wan_ppp_redialperiod,wan_pppoe_lei,wan_pppoe_lef,wan_mtu_enable,wan_mtu,wan_ppp_mlppp,wan_modem_ipaddr,wan_sta,wan_dns,wan_dns_auto,wan_ifnameX,wan_ckmtd,wan_ck_pause,mwan_num,mwan_cktime,mwan_ckdst,mwan_tune_gc,wan_hilink_ip,wan_status_script,dnscrypt_proxy,dnscrypt_priority,stubby_proxy,stubby_priority,dhcp_moveip,smart_connect_x,wifi_sta_list,wan_ifnameX_vlan,ctrld_proxy,ctrld_priority"); %>
 /* TOMATO64-END */
 
+/* TOMATO64-BEGIN */
+/* BSD-BEGIN */
+/* bsd steers wl.ko's two radios: not b43-next's, and not the R8000/R7900 (dhd.ko) */
+var has_bsd = (typeof(B43_NEXT) == 'undefined') && !/R8000|R7900/.test('<% nv("t_model_name"); %>');
+/* BSD-END */
+/* TOMATO64-END */
+
 var sta_list = [];
 /* BCM53XX-BEGIN */
 function refresh_sta_list() {
@@ -1853,6 +1860,11 @@ function save() {
 	fom.lan_desc.value = fom.f_lan_desc.checked ? 1 : 0;
 	fom.lan_invert.value = fom.f_lan_invert.checked ? 1 : 0;
 /* BSD-BEGIN */
+/* TOMATO64-BEGIN */
+	if (!has_bsd) /* option not shown: keep the setting */
+		fom.smart_connect_x.value = (nvram.smart_connect_x == 1) ? 1 : 0;
+	else
+/* TOMATO64-END */
 	fom.smart_connect_x.value = fom.f_smart_connect_x.checked ? 1 : 0;
 /* BSD-END */
 
@@ -2289,6 +2301,9 @@ function init() {
 
 <!-- BSD-BEGIN -->
 
+<!-- TOMATO64-BEGIN -->
+<div id="wl-bsd-all">
+<!-- TOMATO64-END -->
 <div class="section-title" id="wl-bsd">Wireless Band Steering</div>
 <div class="section">
 <script>
@@ -2297,6 +2312,13 @@ function init() {
 	]);
 </script>
 </div>
+<!-- TOMATO64-BEGIN -->
+</div>
+<script>
+	if (!has_bsd)
+		elem.display('wl-bsd-all', false);
+</script>
+<!-- TOMATO64-END -->
 
 <!-- BSD-END -->
 

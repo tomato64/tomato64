@@ -207,7 +207,12 @@ export TCONFIG_BCMWL6A=y
 export TCONFIG_BCMSMP=n
 export TCONFIG_DPSTA=y
 export TCONFIG_GROCTRL=y
+# band steering for wl.ko's radios (bsd, from the broadcom-wl package)
+ifeq ($(BR2_PACKAGE_PLATFORM_BCM53XX),y)
+export TCONFIG_BCMBSD=y
+else
 export TCONFIG_BCMBSD=n
+endif
 export TCONFIG_OPENSSL11=y
 export TCONFIG_QRCODE=y
 export TCONFIG_KEYGEN=y

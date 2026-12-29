@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-BROADCOM_WL_VERSION = d5a5a83d452e2b2367125245c01ec8bc5132231f
+BROADCOM_WL_VERSION = de4f88e05ded309d51e8612949e90b27b5c24cf4
 BROADCOM_WL_SITE = https://github.com/tomato64/broadcom-wl.git
 BROADCOM_WL_SITE_METHOD = git
 BROADCOM_WL_DEPENDENCIES = linux libnvram libshared
@@ -33,6 +33,7 @@ define BROADCOM_WL_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/userspace/wlconf7/wlconf.sh $(TARGET_DIR)/usr/sbin/wlconf
 	$(INSTALL) -D -m 0755 $(@D)/userspace/eapd/eapd     $(TARGET_DIR)/usr/sbin/eapd
 	$(INSTALL) -D -m 0755 $(@D)/userspace/nas/nas       $(TARGET_DIR)/usr/sbin/nas
+	$(INSTALL) -D -m 0755 $(@D)/userspace/bsd/bsd       $(TARGET_DIR)/usr/sbin/bsd
 	$(INSTALL) -D -m 0755 $(@D)/userspace/wldiag/wldiag $(TARGET_DIR)/usr/sbin/wldiag
 	$(BROADCOM_WL_INSTALL_WL_TOOL)
 endef
