@@ -1,0 +1,63 @@
+ARM: dts: BCM5301X: EA6500 v2: use port 8 CPU and add power LED
+
+Switch Linksys EA6500 v2 to port 8 as sole CPU port for 802.1Q VLAN
+compatibility and add its white logo LED (GPIO 6 active-low, as in
+FreshTomato) and the USB 3.0 vcc-gpio (GPIO 10, as in Linux 7.2).
+--- a/arch/arm/boot/dts/broadcom/bcm4708-linksys-ea6500-v2.dts
++++ b/arch/arm/boot/dts/broadcom/bcm4708-linksys-ea6500-v2.dts
+@@ -23,6 +23,16 @@
+ 		      <0x88000000 0x08000000>;
+ 	};
+ 
++	leds {
++		compatible = "gpio-leds";
++
++		led-power {
++			label = "bcm53xx:white:power";
++			gpios = <&chipcommon 6 GPIO_ACTIVE_LOW>;
++			linux,default-trigger = "default-on";
++		};
++	};
++
+ 	gpio-keys {
+ 		compatible = "gpio-keys";
+ 
+@@ -38,6 +48,10 @@
+ 			gpios = <&chipcommon 11 GPIO_ACTIVE_LOW>;
+ 		};
+ 	};
++};
++
++&usb3 {
++	vcc-gpio = <&chipcommon 10 GPIO_ACTIVE_HIGH>;
+ };
+ 
+ &usb3_phy {
+@@ -69,15 +83,25 @@
+ 		};
+ 
+ 		port@5 {
+-			label = "cpu";
++			status = "disabled";
++
++			fixed-link {
++				speed = <1000>;
++				full-duplex;
++			};
+ 		};
+ 
+ 		port@7 {
+ 			status = "disabled";
++
++			fixed-link {
++				speed = <1000>;
++				full-duplex;
++			};
+ 		};
+ 
+ 		port@8 {
+-			status = "disabled";
++			label = "cpu";
+ 		};
+ 	};
+ };
