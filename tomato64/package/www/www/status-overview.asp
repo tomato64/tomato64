@@ -628,12 +628,22 @@ function get_wan(port) {
 
 function get_lan(port) {
 	var i, j, vlan, ifaces, index, lan='';
+/* TOMATO64-BONDING-BEGIN */
+	var bonds = Bonds.parse(nvram.bond_list);
+
+	if (Bonds.portBond(bonds, port) >= 0)
+		lan = 'bond'+Bonds.portBond(bonds, port)+'<br>';
+/* TOMATO64-BONDING-END */
 
 	for (i = 0; i <= MAX_BRIDGE_ID; i++) {
 		vlan='';
 		j = (i > 0) ? i: '';
 
 		ifaces = nvram['lan'+j+'_ifnames'].split(" ");
+/* TOMATO64-BONDING-BEGIN */
+		/* a bond stands in for its ports there */
+		ifaces = Bonds.expand(nvram['lan'+j+'_ifnames'], bonds).split(' ');
+/* TOMATO64-BONDING-END */
 
 		for (index = 0; index < ifaces.length; ++index) {
 			if(ifaces[index].includes('eth'+port)) {

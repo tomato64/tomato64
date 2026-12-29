@@ -3,7 +3,8 @@
  *
  * Advanced > Bonding: link aggregation over front-panel ports.
  *
- * Each record of bond_list becomes bondN, in record order. A bond is a port
+ * Each record of bond_list becomes bondN, in record order; an empty record is
+ * an unused number, so the bonds after it keep theirs. A bond is a port
  * like any other once it exists: the web UI writes bondN / bondN.VID into
  * lan*_ifnames and vlan*hwname in place of the members' ethN names, so
  * start_vlan() and start_lan() pick it up unchanged. All that happens here
@@ -202,8 +203,10 @@ void start_bonding(void)
 
 	p = buf;
 	while ((rec = strsep(&p, ">")) != NULL && unit < BOND_MAX) {
-		if (!*rec)
+		if (!*rec) {
+			unit++;
 			continue;
+		}
 		if (bond_parse(rec, &b))
 			bond_create(unit, &b);
 		else

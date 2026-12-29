@@ -3962,6 +3962,8 @@ var PortNames = {
 // -----------------------------------------------------------------------------
 // bond_list holds one record per bond (bond0, bond1, ...), records split by
 // '>', fields by '<':  ports<mode<hash<lacp_rate<miimon<min_links<primary
+// An empty record is a bond number that isn't used; it parses to a bond
+// without ports, so that the ones after it keep their number.
 //
 // A bond stands in for its members in every derived interface list (the
 // lan*_ifnames, wan*_ifnameX and vlan*hwname values the VLAN page writes):
@@ -3976,8 +3978,6 @@ var Bonds = {
 	parse: function(s) {
 		var out = [], recs = (s || '').split('>');
 		for (var i = 0; i < recs.length; ++i) {
-			if (recs[i] == '')
-				continue;
 			var f = recs[i].split('<'), ports = [], p = (f[0] || '').split(' ');
 			for (var j = 0; j < p.length; ++j)
 				if (p[j].match(/^\d+$/))
@@ -3986,14 +3986,21 @@ var Bonds = {
 			out.push({ ports: ports, mode: f[1] || '802.3ad', hash: f[2] || 'layer2+3', lacp: f[3] || 'fast',
 			           miimon: f[4] || '100', minlinks: f[5] || '0', primary: (f[6] || '') });
 		}
-		return out;
+		return this.trim(out);
+	},
+
+	/* drop the unused bond numbers at the end */
+	trim: function(bonds) {
+		while (bonds.length && !bonds[bonds.length - 1].ports.length)
+			bonds.pop();
+		return bonds;
 	},
 
 	format: function(bonds) {
 		var r = [];
 		for (var i = 0; i < bonds.length; ++i) {
 			var b = bonds[i];
-			r.push([b.ports.join(' '), b.mode, b.hash, b.lacp, b.miimon, b.minlinks, b.primary].join('<'));
+			r.push(b.ports.length ? [b.ports.join(' '), b.mode, b.hash, b.lacp, b.miimon, b.minlinks, b.primary].join('<') : '');
 		}
 		return r.join('>');
 	},

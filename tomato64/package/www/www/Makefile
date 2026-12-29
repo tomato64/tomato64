@@ -854,6 +854,7 @@ else
 	rm -f $(INSTALLDIR)/www/advanced-bonding.asp
 	sed -i $(INSTALLDIR)/www/tomato.js -e "/TOMATO64-BONDING-BEGIN/,/TOMATO64-BONDING-END/d"
 	sed -i $(INSTALLDIR)/www/advanced-vlan.asp -e "/TOMATO64-BONDING-BEGIN/,/TOMATO64-BONDING-END/d"
+	sed -i $(INSTALLDIR)/www/status-overview.asp -e "/TOMATO64-BONDING-BEGIN/,/TOMATO64-BONDING-END/d"
 endif
 
 # Wireless Ethernet Dispatch: only on MediaTek SoCs with the WED block and a WiFi

@@ -2427,7 +2427,8 @@ struct nvram_tuple router_defaults[] = {
 	 * records split by '>', fields by '<':
 	 *   ports<mode<hash<lacp_rate<miimon<min_links<primary
 	 * ports is a space-separated list of port ids (ethN); mode is 802.3ad,
-	 * balance-xor or active-backup; primary is a port id or empty.
+	 * balance-xor or active-backup; primary is a port id or empty. An empty
+	 * record is an unused bond number.
 	 */
 	{ "bond_list",			""				},
 	{ "bond_steering",		"0"				},	/* 1 = tune packet steering for software bonds */

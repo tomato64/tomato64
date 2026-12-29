@@ -125,14 +125,17 @@ function readBond(k) {
 	return b;
 }
 
+/* every bond by its number; one that is off has no ports */
 function readBonds() {
 	var out = [];
-	for (var k = 0; k < Bonds.MAX; ++k) {
-		var b = readBond(k);
-		if (b)
-			out.push(b);
-	}
-	return out;
+	for (var k = 0; k < Bonds.MAX; ++k)
+		out.push(readBond(k) || { ports: [] });
+	return Bonds.trim(out);
+}
+
+/* the saved bond k, or null if there is none */
+function savedBond(k) {
+	return (oldBonds[k] && oldBonds[k].ports.length) ? oldBonds[k] : null;
 }
 
 var HW_TITLE = 'Can be bonded in hardware (Static mode)';
@@ -245,8 +248,8 @@ function setView(view) {
 
 function fillPrimary(k, ports) {
 	var sel = E('_f_b'+k+'_primary'), cur = sel.value;
-	if (cur == '' && oldBonds[k])
-		cur = oldBonds[k].primary;
+	if (cur == '' && savedBond(k))
+		cur = savedBond(k).primary;
 	sel.options.length = 0;
 	sel.options[0] = new Option('None', '');
 	for (var i = 0; i < ports.length; ++i)
@@ -437,7 +440,7 @@ function showStatus() {
 	if (typeof bondstatus != 'undefined')
 		for (var i = 0; i < bondstatus.length; ++i) {
 			var m = bondstatus[i].name.match(/^bond(\d+)$/);
-			if (m && parseInt(m[1], 10) < oldBonds.length)
+			if (m && savedBond(parseInt(m[1], 10)))
 				shown.push(bondstatus[i]);
 		}
 	bondstatus = shown;
@@ -524,7 +527,7 @@ function init() {
 
 <script>
 for (var k = 0; k < Bonds.MAX; ++k) {
-	var b = oldBonds[k] || { ports: [], mode: '802.3ad', hash: 'layer3+4', lacp: 'fast', miimon: '100', minlinks: '0', primary: '' };
+	var b = savedBond(k) || { ports: [], mode: '802.3ad', hash: 'layer3+4', lacp: 'fast', miimon: '100', minlinks: '0', primary: '' };
 	var portFields = [], bondable = [].concat.apply([], groups).sort(portOrder);
 
 	for (var j = 0; j < bondable.length; ++j) {
@@ -536,7 +539,7 @@ for (var k = 0; k < Bonds.MAX; ++k) {
 
 	W('<div class="section-title">bond'+k+'<\/div><div class="section">');
 	createFieldTable('', [
-		{ title: 'Enable', name: 'f_b'+k+'_on', type: 'checkbox', value: !!oldBonds[k] },
+		{ title: 'Enable', name: 'f_b'+k+'_on', type: 'checkbox', value: !!savedBond(k) },
 		{ title: 'Ports', multi: portFields },
 		{ title: 'Mode', name: 'f_b'+k+'_mode', type: 'select', options: Bonds.MODES, value: b.mode },
 		{ title: 'Transmit hash policy', name: 'f_b'+k+'_hash', type: 'select', options: Bonds.HASHES, value: b.hash,
