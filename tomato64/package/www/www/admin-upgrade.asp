@@ -43,6 +43,7 @@ var bcm53xxDevices = {
 	'Buffalo WZR-1750DHP (BCM4708)': 'buffalo-wzr-1750dhp',
 	'Linksys EA6300 V1': 'linksys-ea6300-v1',
 	'Linksys EA6500 V2': 'linksys-ea6500-v2',
+	'Linksys EA6900': 'linksys-ea6900',
 	'Netgear R6250 V1 (BCM4708)': 'netgear-r6250',
 	'Netgear R6300 V2 (BCM4708)': 'netgear-r6300-v2',
 	'Netgear R6400': 'netgear-r6400',
