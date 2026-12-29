@@ -244,9 +244,11 @@ function upgrade() {
 		var slug = bcm53xxDevices[bcmModel];
 		var esc = function(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
 		var short = slug.replace(/^[^-]+-/, '');
-		var re = esc(slug);
+		// not followed by a hardware revision: netgear-r6400 must not match netgear-r6400-v2
+		var notRev = '(?!-?v\\d)';
+		var re = esc(slug) + notRev;
 		if (short.length >= 4)
-			re += '|\\b' + esc(short) + '\\b';
+			re += '|\\b' + esc(short) + '\\b' + notRev;
 		devices[bcmModel] = {
 			regex: new RegExp(re, 'i'),
 			name: bcmModel,
