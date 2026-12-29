@@ -4115,7 +4115,8 @@ var Bonds = {
 			for (var j = 0; j < b.ports.length; ++j)
 				names.push(PortNames.getHardwareLabel(b.ports[j]));
 			for (var j = 0; j < b.ports.length; ++j)
-				if ((' '+wanIfs.join(' ')+' ').match(new RegExp(' eth'+b.ports[j]+'(\\.\\d+)? ')))
+				/* a WAN VLAN with several ports is written unseparated (eth0.10eth1.10) */
+				if (wanIfs.join(' ').match(new RegExp('eth'+b.ports[j]+'(?!\\d)')))
 					return 'bond'+k+': '+names[j]+' carries a WAN; bonds are for LAN ports only.';
 			for (var i = 0; i <= MAX_VLAN_ID; ++i) {
 				var v = vlanPorts(i), first = this._vlanMembership(v, b.ports[0]);

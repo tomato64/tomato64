@@ -2459,6 +2459,14 @@ struct nvram_tuple router_defaults[] = {
 	{ "bond_portgroups",		"0,1,2"				},	/* separate NICs */
 	{ "bond_hwxor",			""				},
 #endif /* TOMATO64_R5S || TOMATO64_R6S */
+#if defined(TOMATO64_MT3600BE) || defined(TOMATO64_BPIR3MINI) || defined(TOMATO64_R76S)
+	{ "bond_portgroups",		"0,1"				},	/* separate MACs; port 0 has to leave the WAN first */
+	{ "bond_hwxor",			""				},
+#endif /* TOMATO64_MT3600BE || TOMATO64_BPIR3MINI || TOMATO64_R76S */
+#ifdef TOMATO64_RPI4
+	{ "bond_portgroups",		"0,1,2,3,4"			},	/* onboard NIC, USB NICs; absent ones are hidden (nics) */
+	{ "bond_hwxor",			""				},
+#endif /* TOMATO64_RPI4 */
 #endif /* TOMATO64_HAS_BONDING */
 	{ "tty_login",			"1"				},
 

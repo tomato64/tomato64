@@ -13,12 +13,52 @@
 <link rel="stylesheet" type="text/css" href="tomato.css?r=@GIT_HASH@">
 <% css(); %>
 <script src="tomato.js?r=@GIT_HASH@"></script>
+<style>
+/* keep the title level with the first line of the text, also when a note follows */
+#t_fom tr[id$="_fwd_row"] td { vertical-align: baseline; }
+
+/* port icons, always one row: every port gets an equal share of the width.
+ * Ports stay in the device's order. Bonds show as boxes or as lines */
+#bond-ports-section .bond0 { --bond-colour: #2a7de1; }
+#bond-ports-section .bond1 { --bond-colour: #d9730d; }
+#bond-ports-section .bond2 { --bond-colour: #1f9d6b; }
+#bond-ports-section .bond3 { --bond-colour: #b455c9; }
+#bond-ports { display: flex; flex-wrap: nowrap; text-align: center; }
+/* boxes: one in the bond's colour around each run of its ports; loose ports
+ * get the same box without the outline, so every icon sits on one line */
+#bond-ports .port-group { min-width: 0; margin: 0 1px; padding: 2px 0; border: 2px solid var(--bond-colour, transparent); border-radius: 6px; }
+#bond-ports .port-group-name { height: 16px; line-height: 16px; white-space: nowrap; font-weight: bold; }
+#bond-ports .port-group-row { display: flex; height: calc(100% - 16px); }
+/* lines: one above the ports for each bond, with a drop to each member */
+#bond-lines { position: relative; }
+#bond-lines svg { display: block; width: 100%; height: 100%; }
+#bond-lines path { stroke: var(--bond-colour); stroke-width: 2; fill: none; }
+#bond-lines span { position: absolute; font-size: 11px; line-height: 13px; font-weight: bold; white-space: nowrap; padding-left: 4px; }
+#bond-ports .port-drop { flex: 1 1 4px; min-height: 4px; width: 0; margin: 0 auto 2px; border-left: 2px solid var(--bond-colour, transparent); }
+#bond-ports .port { flex: 1 1 0; min-width: 0; padding: 0 1px; display: flex; flex-direction: column; justify-content: flex-end; overflow-wrap: anywhere; }
+#bond-ports img { display: block; margin: 3px auto; max-width: 100%; }
+#bond-ports .port-speed { height: 2.4em; line-height: 1.2; }
+#bond-ports .port-hw { height: 16px; line-height: 16px; font-weight: bold; cursor: help; }
+
+/* a bond's Ports row: one line, boxes equally far apart, each centred over
+ * its port's name (see alignPorts) */
+.bond-port-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); text-align: center; }
+.bond-port-row label { min-width: 0; overflow-wrap: anywhere; cursor: pointer; }
+.bond-port-row input { display: block; margin: 2px auto; }
+.bond-port-row small { display: inline-block; }
+
+/* hardware capable ports; a colour none of the bonds use. Mixed with the
+ * theme's text colour: darker on light themes, lighter on dark ones */
+.hw-capable { color: #086169; color: color-mix(in srgb, #0b8a96 70%, currentColor); font-weight: bold; }
+</style>
 
 <script>
 
-//	<% nvram("t_model_name,nics,bond_list,bond_steering,bond_portgroups,bond_hwxor,packet_steering,lan_ifnames,wan_ifnameX,vlan0ports,vlan1ports,vlan2ports,vlan3ports,vlan4ports,vlan5ports,vlan6ports,vlan7ports,vlan8ports,vlan9ports,vlan10ports,vlan11ports,vlan12ports,vlan13ports,vlan14ports,vlan15ports,vlan0hwname,vlan1hwname,vlan2hwname,vlan3hwname,vlan4hwname,vlan5hwname,vlan6hwname,vlan7hwname,vlan8hwname,vlan9hwname,vlan10hwname,vlan11hwname,vlan12hwname,vlan13hwname,vlan14hwname,vlan15hwname"); %>
+//	<% nvram("t_model_name,nics,bond_list,bond_steering,bond_portgroups,bond_hwxor,packet_steering,lan_invert,port0_label,port1_label,port2_label,port3_label,port4_label,port5_label,port6_label,port7_label,port8_label,port9_label,lan_ifnames,wan_ifnameX,vlan0ports,vlan1ports,vlan2ports,vlan3ports,vlan4ports,vlan5ports,vlan6ports,vlan7ports,vlan8ports,vlan9ports,vlan10ports,vlan11ports,vlan12ports,vlan13ports,vlan14ports,vlan15ports,vlan0hwname,vlan1hwname,vlan2hwname,vlan3hwname,vlan4hwname,vlan5hwname,vlan6hwname,vlan7hwname,vlan8hwname,vlan9hwname,vlan10hwname,vlan11hwname,vlan12hwname,vlan13hwname,vlan14hwname,vlan15hwname"); %>
 
 //	<% bondstatus(); %>
+
+//	<% etherstates(); %>
 
 var cprefix = 'advanced_bonding';
 
@@ -35,6 +75,24 @@ ref.refresh = function(text) {
 		bondstatus = [];
 	}
 	showStatus();
+	portReq.post('update.cgi', 'exec=etherstates');
+}
+
+/* link state for the port icons, fetched along with each status refresh */
+var portReq = new XmlHttp();
+portReq.onCompleted = function(text) {
+	try {
+		eval(text);
+	}
+	catch (ex) {
+		return;
+	}
+	showPorts();
+}
+
+/* sorts ports the way the Overview page shows them */
+function portOrder(a, b) {
+	return (nvram.lan_invert == '1') ? b - a : a - b;
 }
 
 function portLabel(p) {
@@ -77,6 +135,114 @@ function readBonds() {
 	return out;
 }
 
+var HW_TITLE = 'Can be bonded in hardware (Static mode)';
+
+/* the switch can forward a static bond of this port in hardware */
+function hwPort(p) {
+	return Bonds.hwOffload({ mode: 'balance-xor', ports: [p] });
+}
+
+function portCell(p, showHw) {
+	var labels = PortNames.getBothLabels(p), state = _ethstates(etherstates['port'+p]), h = '';
+
+	if (labels.custom)
+		h += '<small>'+escapeHTML(labels.custom)+'<\/small>';
+	return h+'<b>'+labels.hardware+'<\/b><img src="'+state[0]+'.gif" title="'+state[1]+'" alt=""><small class="port-speed">'+state[1].replace('Mbps ', 'Mbps<br>')+'<\/small>'+
+	       (showHw ? (hwPort(p) ? '<small class="port-hw hw-capable" title="'+HW_TITLE+'">HW<\/small>' : '<small class="port-hw" style="cursor:auto">&nbsp;<\/small>') : '');
+}
+
+/* bondOf maps a port to its bond; ports without one are missing from it */
+function drawBoxes(ports, bondOf, showHw) {
+	var t = [], i, j, k, n;
+
+	for (i = 0; i < ports.length; i = j) {
+		k = bondOf[ports[i]];
+		for (j = i + 1; k != null && j < ports.length && bondOf[ports[j]] == k; ++j)
+			;
+		t.push('<div class="port-group'+((k == null) ? '' : ' bond'+k)+'" style="flex:'+(j - i)+' 1 0;max-width:'+((j - i) * 110)+'px"><div class="port-group-name">'+((k == null) ? '' : 'bond'+k)+'<\/div><div class="port-group-row">');
+		for (n = i; n < j; ++n)
+			t.push('<div class="port">'+portCell(ports[n], showHw)+'<\/div>');
+		t.push('<\/div><\/div>');
+	}
+	elem.setInnerHTML('bond-lines', '');
+	E('bond-lines').style.height = E('bond-lines').style.maxWidth = E('bond-ports').style.maxWidth = '';
+	elem.setInnerHTML('bond-ports', t.join(''));
+}
+
+/* Each bond has a lane of its own. Drops run down through the lanes below;
+ * a name starts just right of a drop, so no drop crosses it. */
+function drawLines(ports, bondOf, showHw) {
+	var LANE = 18, n = ports.length, lanes = [], paths = [], names = [], t = [], i, k, l;
+
+	for (k = 0; k < Bonds.MAX; ++k)
+		if (ports.some(function(p) { return bondOf[p] == k; }))
+			lanes.push(k);
+
+	var height = lanes.length * LANE;
+	for (l = 0; l < lanes.length; ++l) {
+		var y = l * LANE + 15, d = '', first = -1, last = -1;
+		for (i = 0; i < n; ++i)
+			if (bondOf[ports[i]] == lanes[l]) {
+				if (first < 0)
+					first = i;
+				last = i;
+				d += 'M'+(i + 0.5)+' '+(y - 1)+'V'+height;
+			}
+		d += 'M'+(first + 0.5)+' '+y+'H'+(last + 0.5);
+		paths.push('<path class="bond'+lanes[l]+'" d="'+d+'" vector-effect="non-scaling-stroke"><\/path>');
+		names.push('<span style="left:'+((first + 0.5) * 100 / n)+'%;top:'+(l * LANE)+'px">bond'+lanes[l]+'<\/span>');
+	}
+
+	for (i = 0; i < n; ++i) {
+		k = bondOf[ports[i]];
+		t.push('<div class="port"><div class="port-drop'+((k == null) ? '' : ' bond'+k)+'"><\/div>'+portCell(ports[i], showHw)+'<\/div>');
+	}
+
+	elem.setInnerHTML('bond-lines', height ? '<svg viewBox="0 0 '+n+' '+height+'" preserveAspectRatio="none">'+paths.join('')+'<\/svg>'+names.join('') : '');
+	E('bond-lines').style.height = height+'px';
+	E('bond-lines').style.maxWidth = E('bond-ports').style.maxWidth = (n * 110)+'px';
+	elem.setInnerHTML('bond-ports', t.join(''));
+}
+
+/* Every port of the router with its link state, in the device's order, and
+ * the bonds drawn the way the visitor picked. Follows the settings below as
+ * they are edited, not what is saved. */
+function showPorts() {
+	var ports = [], bondOf = {}, p, k, i, b;
+
+	/* absent when the port state display is turned off (Basic: Network) */
+	var on = (typeof etherstates != 'undefined') && (etherstates.port0 != 'disabled');
+	elem.display('bond-ports-title', 'bond-ports-section', on);
+	if (!on)
+		return;
+
+	for (p in etherstates)
+		ports.push(parseInt(p.replace('port', ''), 10));
+	ports.sort(portOrder);
+
+	for (k = 0; k < Bonds.MAX; ++k)
+		if ((b = readBond(k)))
+			for (i = 0; i < b.ports.length; ++i)
+				if (bondOf[b.ports[i]] == null)
+					bondOf[b.ports[i]] = k;
+
+	/* a board without such a switch gets no markers, but is told so */
+	var showHw = ports.some(hwPort);
+	elem.display('bond-ports-hw-note', showHw);
+	elem.display('bond-ports-sw-note', !showHw);
+
+	if (E('bond-view').value == 'lines')
+		drawLines(ports, bondOf, showHw);
+	else
+		drawBoxes(ports, bondOf, showHw);
+}
+
+/* kept in this browser only */
+function setView(view) {
+	cookie.set(cprefix+'_view', view);
+	showPorts();
+}
+
 function fillPrimary(k, ports) {
 	var sel = E('_f_b'+k+'_primary'), cur = sel.value;
 	if (cur == '' && oldBonds[k])
@@ -86,6 +252,17 @@ function fillPrimary(k, ports) {
 	for (var i = 0; i < ports.length; ++i)
 		sel.options[sel.options.length] = new Option(portLabel(ports[i]), ports[i].toString());
 	sel.value = (ports.indexOf(parseInt(cur, 10)) >= 0) ? cur : '';
+}
+
+/* the names are centred in equal columns; pull the row left by the space
+ * before the first one, so that it starts at the edge like the other settings */
+function alignPorts(k) {
+	var row = E('b'+k+'_ports');
+	if (!row)
+		return;
+	var cell = row.firstElementChild, name = cell.querySelector('small');
+	if (cell.offsetWidth) /* 0 while the bond is off */
+		row.style.marginLeft = -Math.max(0, Math.round((cell.offsetWidth - name.offsetWidth) / 2))+'px';
 }
 
 function verifyFields(focused, quiet) {
@@ -128,6 +305,7 @@ function verifyFields(focused, quiet) {
 		}
 		elem.display(PR(E('_f_b'+k+'_p'+groups[0][0])), on);
 		elem.display(PR(E('b'+k+'_fwd')), on);
+		alignPorts(k);
 		fillPrimary(k, ports);
 
 		if (on && !msg && ports.length < 2)
@@ -156,15 +334,17 @@ function verifyFields(focused, quiet) {
 			if (mixed && (mode == '802.3ad'))
 				fwd += '<br><small>LACP only aggregates links running at the same speed; links at a different speed stand by.<\/small>';
 		}
-		elem.setInnerHTML('b'+k+'_fwd', fwd);
-
-		elem.setInnerHTML('b'+k+'_msg', msg);
-		if (msg)
+		if (msg) {
+			fwd = '<span style="color:red">'+msg+'<\/span>';
 			ok = 0;
+		}
+		elem.setInnerHTML('b'+k+'_fwd', fwd || '&nbsp;'); /* never empty: the row would change height */
 	}
 
 	var steer = E('_f_bond_steering').checked;
 	elem.display('steering_off_note', steer && nvram.packet_steering == '0');
+
+	showPorts();
 
 	return ok;
 }
@@ -292,6 +472,10 @@ function init() {
 	showStatus();
 	ref.initPage(3000, 3);
 	eventHandler();
+	window.addEventListener('resize', function() {
+		for (var k = 0; k < Bonds.MAX; ++k)
+			alignPorts(k);
+	});
 }
 </script>
 </head>
@@ -326,23 +510,29 @@ function init() {
 
 <!-- / / / -->
 
+<div class="section-title" id="bond-ports-title">Ethernet Ports State</div>
+<div class="section" id="bond-ports-section">
+	<div id="bond-lines"></div>
+	<div id="bond-ports"></div>
+	<div id="bond-ports-hw-note" style="display:none"><small><b class="hw-capable">HW</b> - a Static bond made only of these ports can be forwarded by the switch. All other bonds are forwarded by the CPU.</small></div>
+	<div id="bond-ports-sw-note" style="display:none"><small>Hardware bonding is not available on this device. All bonds are forwarded by the CPU (software).</small></div>
+	<div style="margin-top:6px">Show bonds as <select id="bond-view" autocomplete="off" onchange="setView(this.value)"><option value="lines">Lines</option><option value="boxes">Boxes</option></select></div>
+	<script>if (cookie.get(cprefix+'_view') == 'boxes') E('bond-view').value = 'boxes';</script>
+</div>
+
+<!-- / / / -->
+
 <script>
 for (var k = 0; k < Bonds.MAX; ++k) {
 	var b = oldBonds[k] || { ports: [], mode: '802.3ad', hash: 'layer3+4', lacp: 'fast', miimon: '100', minlinks: '0', primary: '' };
-	var portFields = [];
+	var portFields = [], bondable = [].concat.apply([], groups).sort(portOrder);
 
-	for (var g = 0; g < groups.length; ++g) {
-		for (var j = 0; j < groups[g].length; ++j) {
-			var p = groups[g][j];
-			/* box and label wrap as one; a narrow window moves whole ports */
-			portFields.push({ name: 'f_b'+k+'_p'+p, type: 'checkbox', value: b.ports.indexOf(p) >= 0,
-			                  prefix: '<span style="white-space:nowrap;margin-right:0.5em">',
-			                  suffix: '<label for="_f_b'+k+'_p'+p+'">'+portLabel(p)+'<\/label><\/span> ' });
-		}
-		if (g < groups.length - 1)
-			portFields.push({ suffix: '<span style="margin-right:0.5em">|<\/span> ' });
+	for (var j = 0; j < bondable.length; ++j) {
+		var p = bondable[j];
+		portFields.push({ name: 'f_b'+k+'_p'+p, type: 'checkbox', value: b.ports.indexOf(p) >= 0,
+		                  prefix: ((j == 0) ? '<div class="bond-port-row" id="b'+k+'_ports" style="max-width:'+(bondable.length * 64)+'px">' : '')+'<label>',
+		                  suffix: '<small'+(hwPort(p) ? ' class="hw-capable" title="'+HW_TITLE+'"' : '')+'>'+portLabel(p)+'<\/small><\/label>'+((j == bondable.length - 1) ? '<\/div>' : '') });
 	}
-	portFields.push({ suffix: ' <span id="b'+k+'_msg" style="color:red"><\/span>' });
 
 	W('<div class="section-title">bond'+k+'<\/div><div class="section">');
 	createFieldTable('', [
@@ -357,7 +547,7 @@ for (var k = 0; k < Bonds.MAX; ++k) {
 		{ title: 'Primary port', name: 'f_b'+k+'_primary', type: 'select', options: [['', 'None']], value: b.primary,
 		  suffix: ' &nbsp;<small>used whenever its link is up<\/small>' },
 		{ title: 'Link check interval', name: 'f_b'+k+'_miimon', type: 'text', maxlen: 5, size: 5, value: b.miimon, suffix: ' <small>ms<\/small>' },
-		{ title: 'Forwarding', text: '<span id="b'+k+'_fwd"><\/span>' }
+		{ title: 'Forwarding', rid: 'b'+k+'_fwd_row', text: '<span id="b'+k+'_fwd">&nbsp;<\/span>' }
 	]);
 	W('<\/div>');
 }
