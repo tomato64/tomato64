@@ -430,6 +430,8 @@ void ipt_qos(void)
 	if ((i < 0) || (i > 9))
 		i = 3; /* "low" */
 
+	inuse |= (1 << i) | 1; /* default and highest are always built */
+
 #ifndef TOMATO64
 	if (class_flag != 0)
 		class_flag = 255 << 12;
@@ -488,7 +490,6 @@ void ipt_qos(void)
 		           ,wan6face, wan6face, wan6face, wan6face);
 #endif /* TCONFIG_IPV6 */
 
-	inuse |= (1 << i) | 1; /* default and highest are always built */
 	snprintf(s, sizeof(s), "%d", inuse);
 	nvram_set("qos_inuse", s);
 
