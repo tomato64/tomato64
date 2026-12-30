@@ -49,7 +49,7 @@ static char *build_disabled_classification_rates(int mwan_count) {
 static void prep_qosstr(char *prefix)
 {
 	int i;
-	char buf[8];
+	char buf[16];
 
 	for (i = 1; i <= MWAN_MAX; i++) {
 		get_wan_prefix(i, buf, sizeof(buf));
