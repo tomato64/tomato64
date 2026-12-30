@@ -572,7 +572,7 @@ if (port_vlan_supported) {
 
 		var headers = ['VLAN', 'VID'];
 		for (var i = 0; i <= MAX_PORT_ID; i++) {
-			var label = (typeof PortNames !== 'undefined' && PortNames.getVlanLabel) ? PortNames.getVlanLabel(i) : i.toString();
+			var label = '<span class="port-label-hw">'+((typeof PortNames !== 'undefined' && PortNames.getVlanLabel) ? PortNames.getVlanLabel(i) : i.toString())+'<\/span>';
 /* TOMATO64-BONDING-BEGIN */
 			if (Bonds.portBond(vlanBonds, i) >= 0)
 				label += '<br><small>bond'+Bonds.portBond(vlanBonds, i)+'<\/small>';

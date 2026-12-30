@@ -1407,6 +1407,22 @@ div[id$="peers-grid"] .co2,
 	padding-bottom: 3px;
 	overflow-wrap: anywhere;
 }
+
+/* Port names stay on one line: "WAN/LAN1" would wrap at the slash and lift its
+   icon above the others. */
+#vlan-grid .port-label-hw {
+	white-space: nowrap;
+}
+
+/* Same icon size in every column, rather than a share of the column's width. */
+div#vlan-grid img[id^="eth_"] {
+	width: 35px;
+	height: 27px;
+}
+
+#vlan-grid div[id^="vport_"] {
+	width: auto;
+}
 /* TOMATO64-END */
 
 #ara-grid .co1,
