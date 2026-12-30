@@ -24,6 +24,10 @@
 
 //	<% nvram("bwl_enable,wan_qos_ibw,wan_qos_obw,bwl_rules,lan_ipaddr,lan_netmask,bwl_lan_enable,bwl_lan_dlr,bwl_lan_dlc,bwl_lan_ulr,bwl_lan_ulc,bwl_lan_udp,bwl_lan_tcp,bwl_lan_prio,ctf_disable,bcmnat_disable,lan_ifname"); %>
 
+/* TOMATO64-BEGIN */
+var wan_count = parseInt('<% nv("mwan_num"); %>', 10) || 1;
+/* TOMATO64-END */
+
 var class_prio = [['0','Highest'],['1','High'],['2','Normal'],['3','Low'],['4','Lowest']];
 var class_tcp = [['0','nolimit']];
 var class_udp = [['0','nolimit']];
@@ -200,6 +204,10 @@ function verifyFields(focused, quiet) {
 
 	E('_wan_qos_ibw').disabled = a;
 	E('_wan_qos_obw').disabled = a;
+/* TOMATO64-BEGIN */
+	for (i = 2; i <= wan_count; i++)
+		E('_wan'+i+'_qos_obw').disabled = a;
+/* TOMATO64-END */
 
 	for (i = 0; i <= MAX_BRIDGE_ID; i++) {
 		j = (i == 0) ? '' : i.toString();
@@ -324,6 +332,14 @@ for (var i = 0; i <= MAX_BRIDGE_ID; i++) {
 			{ title: 'Max Available Download <br><small>(same as used in QoS)<\/small>', indent: 2, name: 'wan_qos_ibw', type: 'text', maxlen: 8, size: 8, suffix: ' <small>kbit/s<\/small>', value: nvram.wan_qos_ibw },
 			{ title: 'Max Available Upload <br><small>(same as used in QoS)<\/small>', indent: 2, name: 'wan_qos_obw', type: 'text', maxlen: 8, size: 8, suffix: ' <small>kbit/s<\/small>', value: nvram.wan_qos_obw }
 		]);
+/* TOMATO64-BEGIN */
+		/* uploads are limited on every WAN, each up to its own bandwidth */
+		var wan_fields = [];
+		for (var i = 2; i <= wan_count; i++)
+			wan_fields.push({ title: 'Max Available Upload on WAN'+(i - 1)+' <br><small>(same as used in QoS)<\/small>', indent: 2, name: 'wan'+i+'_qos_obw', type: 'text', maxlen: 8, size: 8, suffix: ' <small>kbit/s<\/small>', value: nvram['wan'+i+'_qos_obw'] });
+		if (wan_fields.length)
+			createFieldTable('', wan_fields);
+/* TOMATO64-END */
 	</script>
 
 	<div class="tomato-grid" id="bwlg-grid"></div>

@@ -1455,7 +1455,7 @@ static int quota_read_bands(struct quota_band *b, int max, int *has_dl, int *has
  * index) into the packet mark instead of the death mark; the classes here catch
  * that mark and rate-limit it. Same shaping model as bwlimit.c, so no IFB is
  * needed: download is shaped on the client's LAN bridge egress, upload on the
- * WAN egress, and the mark set in mangle FORWARD rides through to both.
+ * egress of every WAN that is up, and the mark set in mangle FORWARD rides through to both.
  *
  * Which side we may shape is decided when the bands are generated (dl_free/
  * ul_free in ipt_quotas): download needs the bandwidth limiter off, upload needs
@@ -1467,12 +1467,14 @@ static void start_quota_shaping(void)
 {
 	struct quota_band bands[QUOTA_MARK_BAND_MAX + 1];
 	char brdev[BRIDGE_COUNT][IFNAMSIZ];
-	int nbr = 0;
+	char wandev[MWAN_MAX][IFNAMSIZ];
+	char prefix[8], tmp[64];
+	int nbr = 0, nwan = 0;
 	int nband, has_dl, has_ul;
 	int dl_free, ul_free;
 	int i, k, classid, handle;
 	unsigned int mark;
-	const char *waniface, *ibw, *obw;
+	const char *ibw, *obw;
 	FILE *tc;
 
 	unlink(quota_shaping_script);
@@ -1504,10 +1506,22 @@ static void start_quota_shaping(void)
 		}
 	}
 
-	if (nbr == 0 && !(ul_free && has_ul))
+	/* the WANs that carry throttled upload traffic; each one that comes up restarts the firewall, and so gets here */
+	if (ul_free && has_ul) {
+		for (i = 1; i <= (int)mwan_configured_num(); i++) {
+			get_wan_prefix(i, prefix, sizeof(prefix));
+			if (i > 1 && !check_wanup(prefix))
+				continue;
+
+			strlcpy(wandev[nwan], prefix_nvram_get(prefix, "iface", tmp, sizeof(tmp)), IFNAMSIZ);
+			if (*wandev[nwan] && strcmp(wandev[nwan], "none"))
+				nwan++;
+		}
+	}
+
+	if (nbr == 0 && nwan == 0)
 		return;			/* everything the bands wanted is unshapeable here */
 
-	waniface = nvram_safe_get("wan_iface");
 	ibw = nvram_safe_get("wan_qos_ibw");	/* download link speed, kbit */
 	obw = nvram_safe_get("wan_qos_obw");	/* upload link speed, kbit */
 	if (!*ibw || !strcmp(ibw, "0"))
@@ -1524,18 +1538,18 @@ static void start_quota_shaping(void)
 	            "case \"$1\" in\n"
 	            "start)\n");
 
-	/* one htb root per download bridge, and one on the WAN for upload */
+	/* one htb root per download bridge, and one per WAN for upload */
 	for (k = 0; k < nbr; k++)
 		fprintf(tc, "\ttc qdisc del dev %s root 2>/dev/null\n"
 		            "\ttc qdisc add dev %s root handle 1: htb\n"
 		            "\ttc class add dev %s parent 1: classid 1:1 htb rate %skbit\n",
 		            brdev[k], brdev[k], brdev[k], ibw);
 
-	if (ul_free && has_ul && *waniface)
+	for (k = 0; k < nwan; k++)
 		fprintf(tc, "\ttc qdisc del dev %s root 2>/dev/null\n"
 		            "\ttc qdisc add dev %s root handle 1: htb\n"
 		            "\ttc class add dev %s parent 1: classid 1:1 htb rate %skbit\n",
-		            waniface, waniface, waniface, obw);
+		            wandev[k], wandev[k], wandev[k], obw);
 
 	for (i = 0; i < nband; i++) {
 		/* classid can't be 1:1 (the root class), so offset the band by 1 */
@@ -1553,13 +1567,14 @@ static void start_quota_shaping(void)
 				            brdev[k], mark, QUOTA_MARK_BAND_MASK, classid);
 		}
 
-		if (bands[i].ul > 0 && ul_free && *waniface) {
-			fprintf(tc, "\ttc class add dev %s parent 1:1 classid 1:%d htb rate %dkbit ceil %dkbit\n"
-			            "\ttc qdisc add dev %s parent 1:%d handle %d: %s\n"
-			            "\ttc filter add dev %s parent 1:0 prio 1 protocol all handle 0x%x/%s fw flowid 1:%d\n",
-			            waniface, classid, bands[i].ul, bands[i].ul,
-			            waniface, classid, handle, quota_leaf_qdisc,
-			            waniface, mark, QUOTA_MARK_BAND_MASK, classid);
+		if (bands[i].ul > 0) {
+			for (k = 0; k < nwan; k++)
+				fprintf(tc, "\ttc class add dev %s parent 1:1 classid 1:%d htb rate %dkbit ceil %dkbit\n"
+				            "\ttc qdisc add dev %s parent 1:%d handle %d: %s\n"
+				            "\ttc filter add dev %s parent 1:0 prio 1 protocol all handle 0x%x/%s fw flowid 1:%d\n",
+				            wandev[k], classid, bands[i].ul, bands[i].ul,
+				            wandev[k], classid, handle, quota_leaf_qdisc,
+				            wandev[k], mark, QUOTA_MARK_BAND_MASK, classid);
 		}
 	}
 
@@ -1569,8 +1584,8 @@ static void start_quota_shaping(void)
 
 	for (k = 0; k < nbr; k++)
 		fprintf(tc, "\ttc qdisc del dev %s root 2>/dev/null\n", brdev[k]);
-	if (ul_free && has_ul && *waniface)
-		fprintf(tc, "\ttc qdisc del dev %s root 2>/dev/null\n", waniface);
+	for (k = 0; k < nwan; k++)
+		fprintf(tc, "\ttc qdisc del dev %s root 2>/dev/null\n", wandev[k]);
 
 	fprintf(tc, "\t;;\n"
 	            "esac\n");
@@ -1584,8 +1599,11 @@ static void start_quota_shaping(void)
 /* tear down the penalty classes; safe if the script was never written */
 static void stop_quota_shaping(void)
 {
-	if (f_exists(quota_shaping_script))
+	if (f_exists(quota_shaping_script)) {
 		eval((char *)quota_shaping_script, "stop");
+		/* once only: later the limiter or QoS may own these devices, and a firewall restart with quotas off gets here */
+		unlink(quota_shaping_script);
+	}
 }
 
 /*

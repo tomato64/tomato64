@@ -1376,6 +1376,11 @@ void start_wan_done(char *wan_ifname, char *prefix)
 #endif /* TCONFIG_UPNP */
 		start_bwlimit();
 	} /* is_primary */
+#ifdef TOMATO64
+	/* upload limits go on every WAN that is up, so set them up again when another one joins */
+	else if (wanup)
+		start_bwlimit();
+#endif /* TOMATO64 */
 
 	mwan_table_add(prefix);
 	mwan_load_balance();
