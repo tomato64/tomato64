@@ -1399,6 +1399,16 @@ div[id$="peers-grid"] .co2,
 /* TOMATO64-END */
 }
 
+/* TOMATO64-BEGIN */
+/* Custom port label above the port icon. It may break anywhere, so that a long
+   one wraps instead of widening its column. */
+#vlan-grid .port-label-custom {
+	display: block;
+	padding-bottom: 3px;
+	overflow-wrap: anywhere;
+}
+/* TOMATO64-END */
+
 #ara-grid .co1,
 #ara-grid .co2,
 #ara-grid .co3,

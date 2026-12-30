@@ -142,7 +142,7 @@ function init() {
 <div class="section-title">Notes <small><i><a href="javascript:toggleVisibility(cprefix,'notes');" id="toggleLink-notes"><span id="sesdiv_notes_showhide">(Show)</span></a></i></small></div>
 <div class="section" id="sesdiv_notes" style="display:none">
 	<ul>
-		<li><b>Custom labels</b> - Optional custom labels for ethernet ports that appear on the Status Overview page above the hardware port name.</li>
+		<li><b>Custom labels</b> - Optional custom labels for ethernet ports that appear above the hardware port name on the Status Overview page, and above the port icons on the VLAN page.</li>
 		<li><b>Label length</b> - Labels are limited to <script>W(MAX_PORT_LABEL_LENGTH)</script> characters.</li>
 	</ul>
 </div>

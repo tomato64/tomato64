@@ -41,7 +41,7 @@ wl_ifaces=[];
 /* TOMATO64-SKIP-END */
 /* TOMATO64-BEGIN */
 
-//	<% nvram ("t_model_name,nics,vlan0ports,vlan1ports,vlan2ports,vlan3ports,vlan4ports,vlan5ports,vlan6ports,vlan7ports,vlan8ports,vlan9ports,vlan10ports,vlan11ports,vlan12ports,vlan13ports,vlan14ports,vlan15ports,vlan0hwname,vlan1hwname,vlan2hwname,vlan3hwname,vlan4hwname,vlan5hwname,vlan6hwname,vlan7hwname,vlan8hwname,vlan9hwname,vlan10hwname,vlan11hwname,vlan12hwname,vlan13hwname,vlan14hwname,vlan15hwname,wan_ifnameX,wan_ifnameX_vlan,manual_boot_nv,boardtype,boardflags,lan_ifname,lan_ifnames,lan_ifnames_vlan,bond_list,bond_portgroups,vlan0vid,vlan1vid,vlan2vid,vlan3vid,vlan4vid,vlan5vid,vlan6vid,vlan7vid,vlan8vid,vlan9vid,vlan10vid,vlan11vid,vlan12vid,vlan13vid,vlan14vid,vlan15vid,model,wl_ssid,wl_radio,wl_net_mode,wl_nband");%>
+//	<% nvram ("t_model_name,nics,port0_label,port1_label,port2_label,port3_label,port4_label,port5_label,port6_label,port7_label,port8_label,port9_label,vlan0ports,vlan1ports,vlan2ports,vlan3ports,vlan4ports,vlan5ports,vlan6ports,vlan7ports,vlan8ports,vlan9ports,vlan10ports,vlan11ports,vlan12ports,vlan13ports,vlan14ports,vlan15ports,vlan0hwname,vlan1hwname,vlan2hwname,vlan3hwname,vlan4hwname,vlan5hwname,vlan6hwname,vlan7hwname,vlan8hwname,vlan9hwname,vlan10hwname,vlan11hwname,vlan12hwname,vlan13hwname,vlan14hwname,vlan15hwname,wan_ifnameX,wan_ifnameX_vlan,manual_boot_nv,boardtype,boardflags,lan_ifname,lan_ifnames,lan_ifnames_vlan,bond_list,bond_portgroups,vlan0vid,vlan1vid,vlan2vid,vlan3vid,vlan4vid,vlan5vid,vlan6vid,vlan7vid,vlan8vid,vlan9vid,vlan10vid,vlan11vid,vlan12vid,vlan13vid,vlan14vid,vlan15vid,model,wl_ssid,wl_radio,wl_net_mode,wl_nband");%>
 /* TOMATO64-END */
 
 var cprefix = 'advanced_vlan';
@@ -576,11 +576,18 @@ if (port_vlan_supported) {
 /* TOMATO64-BONDING-BEGIN */
 			if (Bonds.portBond(vlanBonds, i) >= 0)
 				label += '<br><small>bond'+Bonds.portBond(vlanBonds, i)+'<\/small>';
+			else if (vlanBonds.length) /* same height as the bonded ports, keeps the icons level */
+				label += '<br><small>&nbsp;<\/small>';
 /* TOMATO64-BONDING-END */
-			headers.push('<div id="vport_'+i+'"><img src="eth_off.gif" id="eth_off_'+(i+1)+'" alt=""><\/div>'+label);
+			/* custom label from Admin > Port Labels; outside of vport_, which show() rewrites */
+			var custom = PortNames.getCustomLabel(i);
+			headers.push((custom ? '<small class="port-label-custom">'+escapeHTML(custom)+'<\/small>' : '')+'<div id="vport_'+i+'"><img src="eth_off.gif" id="eth_off_'+(i+1)+'" alt=""><\/div>'+label);
 		}
 		headers.push('Native<br>VLAN', 'Bridge');
-		this.headerSet(headers);
+		var headerRow = this.headerSet(headers);
+		/* not every port has a custom label, and long ones wrap: line the icons up from below */
+		for (var i = 0; i <= MAX_PORT_ID; i++)
+			headerRow.cells[portCol(i)].style.verticalAlign = 'bottom';
 /* TOMATO64-END */
 
 		vlg.populate();
@@ -1581,6 +1588,9 @@ for (var i = 0; i <= MAX_BRIDGE_ID; ++i)
 		<ul>
 			<li><b>VLAN</b>: Locally unique identifier</li>
 			<li><b>VID</b>: Override default VLAN/VID mapping with custom VID (0 = default)</li>
+/* TOMATO64-BEGIN */
+			<li><b>Port labels</b>: The optional names above the port icons are set on <a href="admin-port-labels.asp">Port Labels</a></li>
+/* TOMATO64-END */
 			<li><b>Per-port setting</b>: Off = empty, Untagged = 🌕, Tagged = 🌓
 <!-- MIPSR2P-NO-BEGIN -->
 				<script>
