@@ -4113,18 +4113,100 @@ var Bonds = {
 		return '';
 	},
 
-	/* '' if every bond's members share one VLAN layout and stay off the WAN,
-	 * else a message. vlanPorts(i) returns vlan<i>ports; wanIfs is the list
-	 * of WAN interface names (members' ethN form). */
-	checkLayout: function(bonds, vlanPorts, wanIfs) {
+	/* The next three work on a layout: { ifs: { <each of ifnameVars()>: its
+	 * value in the members' ethN form }, ports: [ vlan0ports, ... ] } */
+
+	/* does this port carry a WAN, tagged or not? */
+	carriesWan: function(layout, port) {
+		for (var v in layout.ifs)
+			if (v.match(/^wan\d*_ifnameX$/) && layout.ifs[v].match(new RegExp('(^| )eth'+port+'(\\.\\d+)?( |$)')))
+				return 1;
+		return 0;
+	},
+
+	/* take a port out of every VLAN; with <like>, then put it in that port's */
+	_placePort: function(layout, port, like) {
+		var i, j, t, m, out;
+		for (var v in layout.ifs) {
+			t = layout.ifs[v].split(' ');
+			out = [];
+			for (j = 0; j < t.length; ++j) {
+				m = t[j].match(/^eth(\d+)(\.\d+)?$/);
+				if (m && parseInt(m[1], 10) == port)
+					continue;
+				out.push(t[j]);
+				if (m && like != null && parseInt(m[1], 10) == like)
+					out.push('eth'+port+(m[2] || ''));
+			}
+			layout.ifs[v] = out.join(' ');
+		}
+		for (i = 0; i < layout.ports.length; ++i) {
+			t = layout.ports[i].split(' ');
+			out = [];
+			for (j = 0; j < t.length; ++j)
+				if (t[j] != '' && !t[j].match(new RegExp('^'+port+'t?$')))
+					out.push(t[j]);
+			m = (like != null) ? this._vlanMembership(layout.ports[i], like) : '';
+			if (m)
+				out.push(port+(m == 't' ? 't' : ''));
+			out.sort(function(a, b) { return parseInt(a, 10) - parseInt(b, 10); });
+			layout.ports[i] = out.join(' ');
+		}
+	},
+
+	/* Change the layout to suit bonds that carry a WAN. Ports bonded with a
+	 * WAN port join its VLANs. Ports that leave a WAN's bond end up in no
+	 * VLAN: in the LAN they would connect the ISP's cable to it, and next to
+	 * the remaining WAN port they could form a loop. Returns the ports that
+	 * did either: { joined: [], left: [] } */
+	arrangeWan: function(layout, oldBonds, newBonds) {
+		var self = this, moved = { joined: [], left: [] }, i, j, k;
+		var isWan = function(p) { return self.carriesWan(layout, p); };
+		var place = function(p) {
+			var r = [];
+			for (var n = 0; n < layout.ports.length; ++n)
+				r.push(self._vlanMembership(layout.ports[n], p));
+			return r.join();
+		};
+
+		for (i = 0; i < oldBonds.length; ++i) {
+			var m = oldBonds[i].ports;
+			if (!m.length || !isWan(m[0]))
+				continue;
+			/* the WAN stays with the first of them that is still bonded */
+			for (k = -1, j = 0; j < m.length && k < 0; ++j)
+				k = this.portBond(newBonds, m[j]);
+			for (j = 0; j < m.length; ++j)
+				if ((k < 0) ? (j > 0) : (this.portBond(newBonds, m[j]) != k)) {
+					this._placePort(layout, m[j], null);
+					moved.left.push(m[j]);
+				}
+		}
+
+		for (i = 0; i < newBonds.length; ++i) {
+			var wan = newBonds[i].ports.filter(isWan);
+			if (!wan.length)
+				continue;
+			for (j = 0; j < newBonds[i].ports.length; ++j) {
+				var p = newBonds[i].ports[j];
+				/* a port of another WAN stays put: checkLayout() reports it */
+				if (wan.indexOf(p) >= 0 || place(p) == place(wan[0]))
+					continue;
+				this._placePort(layout, p, wan[0]);
+				moved.joined.push(p);
+			}
+		}
+		moved.left = moved.left.filter(function(p) { return moved.joined.indexOf(p) < 0; });
+		return moved;
+	},
+
+	/* '' if every bond's members share one VLAN layout, else a message.
+	 * vlanPorts(i) returns vlan<i>ports. */
+	checkLayout: function(bonds, vlanPorts) {
 		for (var k = 0; k < bonds.length; ++k) {
 			var b = bonds[k], names = [];
 			for (var j = 0; j < b.ports.length; ++j)
 				names.push(PortNames.getHardwareLabel(b.ports[j]));
-			for (var j = 0; j < b.ports.length; ++j)
-				/* a WAN VLAN with several ports is written unseparated (eth0.10eth1.10) */
-				if (wanIfs.join(' ').match(new RegExp('eth'+b.ports[j]+'(?!\\d)')))
-					return 'bond'+k+': '+names[j]+' carries a WAN; bonds are for LAN ports only.';
 			for (var i = 0; i <= MAX_VLAN_ID; ++i) {
 				var v = vlanPorts(i), first = this._vlanMembership(v, b.ports[0]);
 				for (var j = 1; j < b.ports.length; ++j)

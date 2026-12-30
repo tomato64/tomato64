@@ -616,11 +616,20 @@ function get_wan(port) {
 		vlan='';
 		j = (i > 1) ? i : '';
 
-		if (nvram['wan'+j+'_ifnames'].includes('eth'+port)) {
-			if (nvram['wan'+j+'_ifnames'].includes('.')) {
-				vlan = '&nbsp;v'+nvram['wan'+j+'_ifnames'].split('.')[1];
+		/* the WAN's ports; older versions of the VLAN page wrote them without spaces */
+		var ifaces = (nvram['wan'+j+'_ifnameX'] || '').replace(/(\d)(?=eth\d)/g, '$1 ');
+/* TOMATO64-BONDING-BEGIN */
+		ifaces = Bonds.expand(ifaces, Bonds.parse(nvram.bond_list));
+/* TOMATO64-BONDING-END */
+		ifaces = ifaces.split(' ');
+
+		for (var k = 0; k < ifaces.length; ++k) {
+			var m = ifaces[k].match(/^eth(\d+)(?:\.(\d+))?$/);
+			if (m && m[1] == port) {
+				if (m[2])
+					vlan = '&nbsp;v'+m[2];
+				wan += 'wan'+(i-1)+vlan+'<br>';
 			}
-			wan += 'wan'+(i-1)+vlan+'<br>';
 		}
 	}
 	return wan;

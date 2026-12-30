@@ -1279,13 +1279,16 @@ REMOVE-END */
 			}
 			for (j = 0; j < MAXWAN_NUM; ++j) {
 				if (bridge == vlanBridgeWan(j))
-					fom[wanPrefix(j)+'_ifnameX'].value += ifname;
+					fom[wanPrefix(j)+'_ifnameX'].value += ifname + ' ';
 			}
 		}
 
 		fom['vlan'+d[i][COL_VID]+'hwname'].value = fom['vlan'+d[i][COL_VID]+'hwname'].value.trim();
 		for (j = 0; j <= MAX_BRIDGE_ID; ++j)
 			fom[lanPrefix(j)+'_ifnames'].value = fom[lanPrefix(j)+'_ifnames'].value.trim();
+		/* several ports: rc bridges them */
+		for (j = 0; j < MAXWAN_NUM; ++j)
+			fom[wanPrefix(j)+'_ifnameX'].value = fom[wanPrefix(j)+'_ifnameX'].value.trim();
 /* TOMATO64-END */
 	}
 
@@ -1354,10 +1357,8 @@ REMOVE-END */
 	/* Advanced > Bonding: a bond stands in for its ports, which must share
 	 * one VLAN layout; write bondN[.VID] in place of their ethN[.VID] */
 	if (vlanBonds.length) {
-		var bvars = Bonds.ifnameVars(), bwan = [];
-		for (i = 0; i < MAXWAN_NUM; ++i)
-			bwan = bwan.concat(fom[wanPrefix(i)+'_ifnameX'].value.split(' '));
-		var berr = Bonds.checkLayout(vlanBonds, function(n) { return fom['vlan'+n+'ports'].value; }, bwan);
+		var bvars = Bonds.ifnameVars();
+		var berr = Bonds.checkLayout(vlanBonds, function(n) { return fom['vlan'+n+'ports'].value; });
 		if (berr) {
 			alert(berr+'\n\nChange the VLANs, or the bond (Advanced: Bonding).');
 			return;
@@ -1617,6 +1618,9 @@ for (var i = 0; i <= MAX_BRIDGE_ID; ++i)
 			<li>Default VID: 0 (some releases) or 1</li>
 /* TOMATO64-SKIP-END */
 			<li>Assign one VID to WAN bridges</li>
+/* TOMATO64-BEGIN */
+			<li>Several ports in a WAN's VLAN are bridged together. Don't connect two of them to the same switch unless they are bonded, as that makes a loop</li>
+/* TOMATO64-END */
 			<li>Select one default VID</li>
 			<script>
 /* MIPSR2P-BEGIN */

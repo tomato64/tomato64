@@ -63,3 +63,24 @@ void asp_bondstatus(int argc, char **argv)
 
 	web_puts("\n];\n");
 }
+
+/* The port numbers of a configured bond, from bond_list; returns how many */
+int bond_ports(int unit, int *ports, int max)
+{
+	char buf[640], *p, *rec, *tok;
+	int n = 0;
+
+	strlcpy(buf, nvram_safe_get("bond_list"), sizeof(buf));
+	p = buf;
+	while ((rec = strsep(&p, ">")) != NULL && unit-- > 0)
+		;
+	if (rec == NULL)
+		return 0;
+
+	p = strsep(&rec, "<");
+	while ((tok = strsep(&p, " ")) != NULL && n < max) {
+		if (*tok)
+			ports[n++] = atoi(tok);
+	}
+	return n;
+}

@@ -753,6 +753,9 @@ void store_wan_if_to_nvram(char *prefix)
 #endif
 	char tmp[64];
 	char *nvvar = NULL;
+#ifdef TOMATO64
+	char port_ifname[IFNAMSIZ];
+#endif /* TOMATO64 */
 
 	wan_unit = get_wan_unit(prefix);
 
@@ -766,6 +769,8 @@ void store_wan_if_to_nvram(char *prefix)
 			if (proto == WP_PPP3G || proto == WP_LTE)
 				p = prefix_nvram_get(prefix, "ifnameX_vlan", tmp, sizeof(tmp));
 		}
+		/* several ports: the WAN is a bridge of them */
+		p = (char *)wan_port_ifname(prefix, p, port_ifname, sizeof(port_ifname));
 #endif /* TOMATO64 */
 		if (sscanf(p, "vlan%d", &vid) == 1) {
 			snprintf(buf, sizeof(buf), "vlan%dvid", vid);
@@ -799,7 +804,11 @@ void store_wan_if_to_nvram(char *prefix)
 		}
 		set_mac(p, tmp, (wan_unit + 15));
 #else
-		set_mac(p, tmp, 0);
+		/* start_wan_bridge() and start_bonding() set it for a bridge and a
+		 * bond: neither can be done here. The bridge may not exist yet, and
+		 * a bond's ports can refuse a new address while they are up. */
+		if (!is_wan_bridge(p) && !is_bond(p))
+			set_mac(p, tmp, 0);
 #endif /* TOMATO64 */
 	}
 	else { /* Wireless client as wan */
@@ -893,6 +902,15 @@ void start_wan_if(char *prefix)
 	prefix_nvram_set(prefix, "mtu", buf, tmp, sizeof(tmp));
 	prefix_nvram_set(prefix, "run_mtu", buf, tmp, sizeof(tmp));
 
+#ifdef TOMATO64
+	/* PPP3G/LTE create their own interfaces */
+	if (wan_proto != WP_PPP3G && wan_proto != WP_LTE) {
+		start_wan_bridge(prefix, wan_ifname);
+		if (mtu > 1500)
+			set_wan_bridge_mtu(prefix, wan_ifname, mtu);
+	}
+#endif /* TOMATO64 */
+
 	/* Don't set the MTU on the port for PPP connections, it will be set on the link instead */
 	if ((wan_proto == WP_PPTP) || (wan_proto == WP_L2TP) || (wan_proto == WP_PPPOE) || (wan_proto == WP_PPP3G))
 		mtu = 0;
@@ -908,6 +926,9 @@ void start_wan_if(char *prefix)
 	mtu = prefix_nvram_get_int(prefix, "mtu", tmp, sizeof(tmp)); /* get mtu again */
 	if ((jumbo_enable) && (mtu == 1500) && (wan_proto == WP_PPPOE)) {
 		logmsg(LOG_INFO, "Try to increase WAN MTU up to 1500 for ISPs that support RFC 4638");
+#ifdef TOMATO64
+		set_wan_bridge_mtu(prefix, wan_ifname, mtu + 8);
+#endif /* TOMATO64 */
 
 		/* set parent device --> should be "eth0" */
 		strlcpy(ifv.device1, wan_ifname, IFNAMSIZ);
@@ -1412,6 +1433,9 @@ void stop_wan_if(char *prefix)
 	/* Bring down WAN interfaces */
 	foreach(name, prefix_nvram_get(prefix, "ifnames", tmp, sizeof(tmp)), next)
 		ifconfig(name, 0, "0.0.0.0", NULL);
+#ifdef TOMATO64
+	stop_wan_bridge(prefix_nvram_get(prefix, "ifname", tmp, sizeof(tmp)));
+#endif /* TOMATO64 */
 
 	snprintf(tmp, sizeof(tmp), "/var/notice/%s", prefix);
 	unlink(tmp);

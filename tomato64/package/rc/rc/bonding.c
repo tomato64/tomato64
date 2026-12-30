@@ -11,6 +11,8 @@
  * is creating the bond devices and enslaving their members, before
  * start_vlan(), and deleting them after stop_vlan().
  *
+ * A bond can be the WAN the same way: wan*_ifnameX is then bondN / bondN.VID.
+ *
  * bond_portgroups lists the ports that may be bonded, one group per switch
  * (or stand-alone NIC); a bond that names a port outside every group is
  * skipped. A bond may span groups; it is then forwarded in software.
@@ -22,6 +24,8 @@
  */
 
 #include "rc.h"
+
+#include <net/ethernet.h>
 
 #ifdef TOMATO64_HAS_BONDING
 
@@ -134,9 +138,30 @@ static int bond_parse(char *rec, struct bond_cfg *b)
 	return 1;
 }
 
+/* The MAC address of the WAN that is this bond, untagged, or "" if none is.
+ * (With a tagged WAN the address goes on bondN.VID; see store_wan_if_to_nvram.) */
+static const char *bond_wan_mac(const char *bond)
+{
+	char prefix[8], tmp[32], ports[128];
+	unsigned char ea[ETHER_ADDR_LEN];
+	const char *mac;
+	int i;
+
+	for (i = 1; i <= MWAN_MAX; i++) {
+		get_wan_prefix(i, prefix, sizeof(prefix));
+		wan_ports(prefix_nvram_get(prefix, "ifnameX", tmp, sizeof(tmp)), ports, sizeof(ports));
+		if (strcmp(ports, bond) != 0)
+			continue;
+		mac = prefix_nvram_get(prefix, "mac", tmp, sizeof(tmp));
+		return ether_atoe(mac, ea) ? mac : "";
+	}
+	return "";
+}
+
 static void bond_create(int unit, const struct bond_cfg *b)
 {
 	char bond[8], ifname[8], tmp[16], min_links[8];
+	const char *mac;
 	int i, pass;
 
 	snprintf(bond, sizeof(bond), "bond%d", unit);
@@ -158,6 +183,12 @@ static void bond_create(int unit, const struct bond_cfg *b)
 	else
 		eval("ip", "link", "add", bond, "type", "bond", "mode", "active-backup",
 		     "miimon", tmp);
+
+	/* Set the WAN's address while the bond is empty: the ports take it over as
+	 * they join. Later on, a port that is up may refuse to change. */
+	mac = bond_wan_mac(bond);
+	if (*mac)
+		eval("ip", "link", "set", bond, "address", (char *)mac);
 
 	/* pass 0: ports without switch LAG offload, pass 1: the rest (see top) */
 	for (pass = 0; pass < 2; pass++) {
@@ -235,9 +266,16 @@ void stop_bonding(void)
 	}
 }
 
+/* bondN itself, not a VLAN on it */
+int is_bond(const char *ifname)
+{
+	return strncmp(ifname, "bond", 4) == 0 && strchr(ifname, '.') == NULL;
+}
+
 #else /* !TOMATO64_HAS_BONDING */
 
 void start_bonding(void) {}
 void stop_bonding(void) {}
+int is_bond(const char *ifname) { return 0; }
 
 #endif /* TOMATO64_HAS_BONDING */

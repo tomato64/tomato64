@@ -268,8 +268,20 @@ function alignPorts(k) {
 		row.style.marginLeft = -Math.max(0, Math.round((cell.offsetWidth - name.offsetWidth) / 2))+'px';
 }
 
+/* the saved VLAN layout, with the members' names in place of the bonds' */
+function savedLayout() {
+	var layout = { ifs: {}, ports: [] }, vars = Bonds.ifnameVars();
+	for (var i = 0; i < vars.length; ++i)
+		layout.ifs[vars[i]] = Bonds.expand((nvram[vars[i]] || '').replace(/(\d)(?=eth\d)/g, '$1 '), oldBonds);
+	for (var i = 0; i <= MAX_VLAN_ID; ++i)
+		layout.ports.push(nvram['vlan'+i+'ports'] || '');
+	return layout;
+}
+
 function verifyFields(focused, quiet) {
 	var ok = 1, used = {}, hwHash = null;
+	var layout = savedLayout();
+	Bonds.arrangeWan(layout, oldBonds, readBonds());
 
 	for (var k = 0; k < Bonds.MAX; ++k) {
 		var on = E('_f_b'+k+'_on').checked;
@@ -321,7 +333,9 @@ function verifyFields(focused, quiet) {
 		var fwd = '';
 		if (on && !msg) {
 			var b = readBond(k);
-			if (Bonds.hwOffload(b)) {
+			if (Bonds.carriesWan(layout, ports[0]))
+				fwd = 'Software (CPU) &ndash; carries the WAN; hardware NAT does not work over a bond, so internet traffic uses the CPU';
+			else if (Bonds.hwOffload(b)) {
 				if (hwHash != null && hwHash != b.hash) {
 					fwd = 'Software (CPU) &ndash; the switch has one hash setting, shared by all its static bonds; this one differs';
 				}
@@ -358,26 +372,34 @@ function save() {
 
 	var fom = E('t_fom');
 	var newBonds = readBonds();
-	var vars = Bonds.ifnameVars();
-	var wanIfs = [];
+	var layout = savedLayout();
+	var moved = Bonds.arrangeWan(layout, oldBonds, newBonds);
 
-	for (var i = 0; i < vars.length; ++i) {
-		var expanded = Bonds.expand(nvram[vars[i]], oldBonds);
-		if (vars[i].match(/^wan\d*_ifnameX$/))
-			wanIfs = wanIfs.concat(expanded.split(' '));
-		fom[vars[i]].value = Bonds.collapse(expanded, newBonds);
-	}
-
-	var err = Bonds.checkLayout(newBonds, function(i) { return nvram['vlan'+i+'ports']; }, wanIfs);
+	var err = Bonds.checkLayout(newBonds, function(i) { return layout.ports[i]; });
 	if (err) {
 		alert(err);
 		return;
 	}
 
+	var lanPorts = 0;
+	for (var v in layout.ifs) {
+		fom[v].value = Bonds.collapse(layout.ifs[v], newBonds);
+		if (v.match(/^lan/) && layout.ifs[v].match(/(^| )eth\d/))
+			lanPorts = 1;
+	}
+	for (var i = 0; i <= MAX_VLAN_ID; ++i)
+		fom['vlan'+i+'ports'].value = layout.ports[i];
+
 	fom.bond_list.value = Bonds.format(newBonds);
 	fom.bond_steering.value = E('_f_bond_steering').checked ? 1 : 0;
 
 	var msg = 'Router must be rebooted to proceed.';
+	if (moved.joined.length)
+		msg += '\n\nBonded with a WAN port, so moved to the same VLANs as that port: '+moved.joined.map(portLabel).join(', ')+'.';
+	if (moved.left.length)
+		msg += '\n\nNo longer bonded with the WAN, so left without a VLAN: '+moved.left.map(portLabel).join(', ')+'. Assign them on Advanced: VLAN to use them again.';
+	if (!lanPorts)
+		msg += '\n\nNo Ethernet port will be left in the LAN: the router will only be reachable over Wi-Fi.';
 	if (newBonds.length)
 		msg += '\n\nMake sure the device on the other end is configured with the same bond mode first. A computer connected only through these ports may lose access until it is.';
 	if (confirm(msg+'\n\nCommit changes to NVRAM and reboot now?'))
@@ -508,6 +530,8 @@ function init() {
 	var vars = Bonds.ifnameVars();
 	for (var i = 0; i < vars.length; ++i)
 		W('<input type="hidden" name="'+vars[i]+'">');
+	for (var i = 0; i <= MAX_VLAN_ID; ++i)
+		W('<input type="hidden" name="vlan'+i+'ports">');
 })();
 </script>
 
@@ -592,7 +616,8 @@ for (var k = 0; k < Bonds.MAX; ++k) {
 		<li><b>Static (balance-xor)</b> - Needs a static bond with the same hash policy on the other end. A link is only taken out when it goes down. Where marked, forwarded by the switch at full speed.</li>
 		<li><b>Active-backup</b> - One link carries traffic, the others stand by. Works with any switch.</li>
 		<li><b>Hash policy</b> - Each flow stays on one link, so a single transfer never exceeds one link's speed. Layer 3+4 spreads many flows best.</li>
-		<li><b>LAN only</b> - A port carrying a WAN can't be bonded. Ports on different switches can be bonded, but such a bond is always forwarded by the CPU.</li>
+		<li><b>WAN</b> - Ports bonded with a WAN port are moved to its VLANs. A bond can carry the WAN and the LAN as separate VLANs, at least one of them tagged. Hardware NAT does not work over a bond, so internet traffic is forwarded by the CPU. Ports taken out of a WAN's bond are left without a VLAN.</li>
+		<li><b>Different switches</b> - Ports on different switches can be bonded, but such a bond is always forwarded by the CPU.</li>
 		<li>Changes take effect after a reboot.</li>
 	</ul>
 </div>

@@ -343,6 +343,15 @@ extern void stop_bridger(void);
 /* bonding.c */
 extern void start_bonding(void);
 extern void stop_bonding(void);
+extern int is_bond(const char *ifname);
+
+/* wan_bridge.c */
+extern int is_wan_bridge(const char *ifname);
+extern int wan_ports(const char *s, char *out, size_t size);
+extern const char *wan_port_ifname(char *prefix, const char *ifnameX, char *buf, size_t size);
+extern void start_wan_bridge(char *prefix, const char *ifname);
+extern void stop_wan_bridge(const char *ifname);
+extern void set_wan_bridge_mtu(char *prefix, const char *ifname, int mtu);
 #ifdef TOMATO64_HAS_MT7996APP
 /* mt7996app.c */
 extern void start_mt7996app(void);

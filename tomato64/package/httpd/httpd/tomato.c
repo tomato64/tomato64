@@ -293,7 +293,7 @@ const aspapi_t aspapi[] = {
 /* #ifndef TOMATO64 \
 	{ "wan" #i "_ifnameX",		V_TEXT(0, 8)			},
    #else */ \
-	{ "wan" #i "_ifnameX",		V_TEXT(0, 9)			}, \
+	{ "wan" #i "_ifnameX",		V_TEXT(0, 100)			}, \
 	{ "wan" #i "_ifnameX_vlan",	V_TEXT(0, 8)			},
 /* #endif TOMATO64 */ \
 #ifdef TCONFIG_BCMARM
@@ -1112,7 +1112,7 @@ static const nvset_t nvset_list[] = {
 	{ "vlan14hwname",		V_TEXT(0, 100)			},
 	{ "vlan15hwname",		V_TEXT(0, 100)			},
 	{ "wan_ifnameX_vlan",		V_TEXT(0, 8)			},
-	{ "wan_ifnameX",		V_TEXT(0, 9)			},
+	{ "wan_ifnameX",		V_TEXT(0, 100)			},	/* every port of the WAN */
 	{ "lan_ifnames",		V_TEXT(0, 256)			},
 	{ "lan_ifnames_vlan",		V_TEXT(0, 8)			},
 #endif /* TOMATO64 */

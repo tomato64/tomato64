@@ -117,6 +117,7 @@ OBJS += wifi.o
 OBJS += quotas.o
 OBJS += bridger.o
 OBJS += bonding.o
+OBJS += wan_bridge.o
 OBJS += mt7996app.o
 
 # mtd.o buttons.o wnas.o bcmutils.o

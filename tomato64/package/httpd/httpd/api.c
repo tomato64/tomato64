@@ -23,6 +23,9 @@
 #include "tomato.h"
 #include "api.h"
 #include "wlhelper.h"
+#ifdef TOMATO64_HAS_BONDING
+#include "bonding.h"
+#endif /* TOMATO64_HAS_BONDING */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -564,18 +567,69 @@ static int api_port_index(const char *device)
  * per-board table, because the netdev itself is renamed to a plain ethN and
  * only the label survives in sysfs.
  */
+#define API_PORTS_MAX	16
+
+static int api_add_device(char devices[][IFNAMSIZ], int count, const char *device)
+{
+	int i;
+
+	for (i = 0; i < count; i++)
+		if (strcmp(devices[i], device) == 0)
+			return count;
+
+	if (count < API_PORTS_MAX)
+		strlcpy(devices[count++], device, IFNAMSIZ);
+
+	return count;
+}
+
+/* Add the sockets behind one interface name: ethN, or a bond's members. The
+   VLAN ID is dropped, it is the same socket. Anything else is not a port. */
+static int api_add_ports(char devices[][IFNAMSIZ], int count, const char *ifname)
+{
+	char device[IFNAMSIZ];
+	int num;
+
+	if (sscanf(ifname, "eth%d", &num) == 1) {
+		snprintf(device, sizeof(device), "eth%d", num);
+		return api_add_device(devices, count, device);
+	}
+#ifdef TOMATO64_HAS_BONDING
+	if (sscanf(ifname, "bond%d", &num) == 1) {
+		int ports[8], n, i;
+
+		n = bond_ports(num, ports, 8);
+		for (i = 0; i < n; i++) {
+			snprintf(device, sizeof(device), "eth%d", ports[i]);
+			count = api_add_device(devices, count, device);
+		}
+	}
+#endif /* TOMATO64_HAS_BONDING */
+
+	return count;
+}
+
 static void api_ports(void)
 {
-	char devices[16][IFNAMSIZ];
+	char devices[API_PORTS_MAX][IFNAMSIZ], wans[API_PORTS_MAX][IFNAMSIZ];
 	char wan[IFNAMSIZ], buf[64], key[16];
 	char lanbuf[256], *tok, *save;
 	unsigned int bridge;
-	int count = 0, lanports = 0, i, j;
+	int count = 0, wancount = 0, lanports = 0, i, j;
 
-	strlcpy(wan, get_wanface("wan"), sizeof(wan));
+	/* The WAN can have several ports, or a bond's. */
+	strlcpy(lanbuf, nvram_safe_get("wan_ifnameX"), sizeof(lanbuf));
+	for (tok = strtok_r(lanbuf, " ", &save); tok != NULL; tok = strtok_r(NULL, " ", &save))
+		wancount = api_add_ports(wans, wancount, tok);
 
-	if (wan[0] != '\0')
-		strlcpy(devices[count++], wan, IFNAMSIZ);
+	if (wancount == 0) {
+		strlcpy(wan, get_wanface("wan"), sizeof(wan));
+		if (wan[0] != '\0')
+			wancount = api_add_device(wans, wancount, wan);
+	}
+
+	for (i = 0; i < wancount; i++)
+		count = api_add_device(devices, count, wans[i]);
 
 	/* Across every bridge: a socket assigned to br1 is still a socket on the
 	   front of the case, and listing only br0's would lose it. */
@@ -585,19 +639,8 @@ static void api_ports(void)
 		get_bridge_nvram_key(bridge, "ifnames", key, sizeof(key));
 		strlcpy(lanbuf, nvram_safe_get(key), sizeof(lanbuf));
 
-		for (tok = strtok_r(lanbuf, " ", &save);
-		     tok != NULL && count < (int)(sizeof(devices) / IFNAMSIZ);
-		     tok = strtok_r(NULL, " ", &save)) {
-			if (strncmp(tok, "eth", 3) != 0)
-				continue;
-
-			for (i = 0; i < count; i++)
-				if (strcmp(devices[i], tok) == 0)
-					break;
-
-			if (i == count)
-				strlcpy(devices[count++], tok, IFNAMSIZ);
-		}
+		for (tok = strtok_r(lanbuf, " ", &save); tok != NULL; tok = strtok_r(NULL, " ", &save))
+			count = api_add_ports(devices, count, tok);
 	}
 
 	/* ethN order, so the list reads across the chassis. */
@@ -617,9 +660,13 @@ static void api_ports(void)
 	for (i = 0; i < count; i++) {
 		const char *device = devices[i];
 		int num = api_port_index(device);
-		int is_wan = (wan[0] != '\0' && strcmp(device, wan) == 0);
+		int is_wan = 0;
 		int is_sfp = 0;
 		char name[32], *label;
+
+		for (j = 0; j < wancount; j++)
+			if (strcmp(device, wans[j]) == 0)
+				is_wan = 1;
 
 		/* Lowercased rather than strcasestr(), which needs _GNU_SOURCE
 		   and is not defined for this build. */

@@ -391,8 +391,14 @@ void start_vlan(void)
 #ifdef TOMATO64
 		/* A bond (Advanced > Bonding) has no <hwname>macaddr of its own and
 		 * shares a member's MAC, so the lookup below would land on the
-		 * member. Use it by name. */
-		if (strncmp(hwname, "bond", 4) == 0) {
+		 * member. Use it by name. The same goes for every other port where
+		 * there can be bonds: a bond that is the WAN gives its members the
+		 * WAN's MAC, which is usually another port's own. */
+		if (strncmp(hwname, "bond", 4) == 0
+#ifdef TOMATO64_HAS_BONDING
+		    || if_nametoindex(hwname) > 0
+#endif /* TOMATO64_HAS_BONDING */
+		    ) {
 			snprintf(nvvar_name, sizeof(nvvar_name), "vlan%dvid", i);
 			vid_map = nvram_get_int(nvvar_name);
 			if ((vid_map < 1) || (vid_map > 4094))
