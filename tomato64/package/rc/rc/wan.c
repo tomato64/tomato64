@@ -782,7 +782,18 @@ void store_wan_if_to_nvram(char *prefix)
 				vid_map = vid;
 #endif
 			}
+#ifdef TOMATO64
+			/* start_vlan() names VLAN devices "<hwname>.<vid_map>" (e.g. eth0.11), not "vlanX".
+			 * Read first token of vlanXhwname into tmp; tmp is overwritten by strlcat_r() below. */
+			snprintf(buf, sizeof(buf), "vlan%dhwname", vid);
+			nvvar = nvram_safe_get(buf);
+			if (sscanf(nvvar, "%63s", tmp) == 1)
+				snprintf(buf, sizeof(buf), "%s.%d", tmp, vid_map);
+			else
+				snprintf(buf, sizeof(buf), "vlan%d", vid_map);
+#else
 			snprintf(buf, sizeof(buf), "vlan%d", vid_map);
+#endif /* TOMATO64 */
 			p = buf;
 		}
 		/* Set wan mac on vlan (but not for wireless client) */
@@ -807,8 +818,16 @@ void store_wan_if_to_nvram(char *prefix)
 		/* start_wan_bridge() and start_bonding() set it for a bridge and a
 		 * bond: neither can be done here. The bridge may not exist yet, and
 		 * a bond's ports can refuse a new address while they are up. */
-		if (!is_wan_bridge(p) && !is_bond(p))
-			set_mac(p, tmp, 0);
+		if (!is_wan_bridge(p) && !is_bond(p)) {
+			/* Explicit wanX_mac takes precedence inside set_mac() (plus is ignored then).
+			 * When wanX_mac is empty, multi-WAN or VLAN sub-interfaces need a per-unit offset
+			 * from lan_hwaddr matching GUI defmac(); set_mac(..., 0) otherwise assigns every
+			 * such interface the exact lan_hwaddr of br0. Single-WAN physical ports keep +0. */
+			if (mwan_active_num() > 1 || strchr(p, '.') != NULL)
+				set_mac(p, tmp, (wan_unit + 15));
+			else
+				set_mac(p, tmp, 0);
+		}
 #endif /* TOMATO64 */
 	}
 	else { /* Wireless client as wan */
