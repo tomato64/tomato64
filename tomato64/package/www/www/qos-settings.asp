@@ -408,7 +408,7 @@ function init() {
 			});
 
 			for (i = 0; i < 10; ++i) {
-				splitRate = allRates[i].split('-');
+				splitRate = (allRates[(uidx - 1) * 10 + i] || allRates[i]).split('-'); /* 10 per WAN; not saved yet: same as WAN0 */
 				incoming_rate = splitRate[0] || 1;
 				incoming_ceil = splitRate[1] || 100;
 				f.push(
@@ -451,8 +451,10 @@ function init() {
 			});
 
 			for (i = 0; i < 10; ++i) {
-				x = cc[j++] || 1;
-				y = cc[j++] || 1;
+				x = cc[j] || cc[j % 20] || 1; /* 10 pairs per WAN; not saved yet: same as WAN0 */
+				++j;
+				y = cc[j] || cc[j % 20] || 1;
+				++j;
 				f.push(
 					{ title: classNames[i], multi: [
 						{ name: 'wan'+u+'_f_orate_'+i, type: 'select', options: pctListout, value: x, suffix: ' ' },
