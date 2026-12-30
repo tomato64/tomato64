@@ -1538,7 +1538,11 @@ static void start_quota_shaping(void)
 	            "case \"$1\" in\n"
 	            "start)\n");
 
-	/* one htb root per download bridge, and one per WAN for upload */
+	/*
+	 * One htb root per download bridge, and one per WAN for upload. HTB sizes the
+	 * queue for unlimited traffic after the device, and a ppp device has
+	 * tx_queue_len=3, so set the size for the WANs.
+	 */
 	for (k = 0; k < nbr; k++)
 		fprintf(tc, "\ttc qdisc del dev %s root 2>/dev/null\n"
 		            "\ttc qdisc add dev %s root handle 1: htb\n"
@@ -1547,7 +1551,7 @@ static void start_quota_shaping(void)
 
 	for (k = 0; k < nwan; k++)
 		fprintf(tc, "\ttc qdisc del dev %s root 2>/dev/null\n"
-		            "\ttc qdisc add dev %s root handle 1: htb\n"
+		            "\ttc qdisc add dev %s root handle 1: htb direct_qlen 1000\n"
 		            "\ttc class add dev %s parent 1: classid 1:1 htb rate %skbit\n",
 		            wandev[k], wandev[k], wandev[k], obw);
 

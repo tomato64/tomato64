@@ -295,7 +295,7 @@ static int bwlimit_other_wans(FILE *tc, const char *waniface, char devs[][IFNAMS
 
 		fprintf(tc, "\t[ \"$(nvram get qos_enable)\" == \"0\" ] && {\n"
 		            "\t\ttc qdisc del dev %s root 2>/dev/null\n"
-		            "\t\ttc qdisc add dev %s root handle 2: htb\n"
+		            "\t\ttc qdisc add dev %s root handle 2: htb direct_qlen 1000\n"
 		            "\t\ttc class add dev %s parent 2: classid 2:1 htb rate %skbit\n"
 		            "\t}\n",
 		            iface, iface, iface,
@@ -411,7 +411,12 @@ void start_bwlimit(void)
 	            "\t$TCA parent 1: classid 1:1 htb rate %skbit\n"
 	            "\n"
 	            "\t[ \"$(nvram get qos_enable)\" == \"0\" ] && {\n"
+#ifndef TOMATO64
 	            "\t\t$TQAU root handle 2: htb\n"
+#else
+	            /* HTB sizes the queue for unlimited traffic after the device, and a ppp device has tx_queue_len=3 */
+	            "\t\t$TQAU root handle 2: htb direct_qlen 1000\n"
+#endif /* TOMATO64 */
 	            "\t\t$TCAU parent 2: classid 2:1 htb rate %skbit\n"
 	            "\t}\n"
 	            "\n",
