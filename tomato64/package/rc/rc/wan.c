@@ -806,9 +806,11 @@ void store_wan_if_to_nvram(char *prefix)
 #else
 		/* start_wan_bridge() and start_bonding() set it for a bridge and a
 		 * bond: neither can be done here. The bridge may not exist yet, and
-		 * a bond's ports can refuse a new address while they are up. */
+		 * a bond's ports can refuse a new address while they are up.
+		 * The offset only applies when wanX_mac is empty: without it the WAN
+		 * gets the MAC of br0. */
 		if (!is_wan_bridge(p) && !is_bond(p))
-			set_mac(p, tmp, 0);
+			set_mac(p, tmp, (wan_unit + 15));
 #endif /* TOMATO64 */
 	}
 	else { /* Wireless client as wan */

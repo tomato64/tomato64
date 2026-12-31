@@ -121,10 +121,11 @@ void start_wan_bridge(char *prefix, const char *ifname)
 			logmsg(LOG_WARNING, "%s: could not add %s", ifname, port);
 	}
 
-	/* the ports keep their own MAC addresses, the bridge gets the WAN's */
+	/* the ports keep their own MAC addresses, the bridge gets the WAN's
+	 * (same default as in store_wan_if_to_nvram() when wanX_mac is empty) */
 	strlcpy(tmp, prefix, sizeof(tmp));
 	strlcat(tmp, "_mac", sizeof(tmp));
-	set_mac(ifname, tmp, 0);
+	set_mac(ifname, tmp, (get_wan_unit(prefix) + 15));
 }
 
 /* Raise the MTU of the bridge's ports, and of what their VLANs sit on. A

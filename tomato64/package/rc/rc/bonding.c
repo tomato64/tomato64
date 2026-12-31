@@ -139,8 +139,9 @@ static int bond_parse(char *rec, struct bond_cfg *b)
 }
 
 /* The MAC address of the WAN that is this bond, untagged, or "" if none is.
- * (With a tagged WAN the address goes on bondN.VID; see store_wan_if_to_nvram.) */
-static const char *bond_wan_mac(const char *bond)
+ * (With a tagged WAN the address goes on bondN.VID; see store_wan_if_to_nvram,
+ * which has the same default for an empty wanX_mac.) */
+static const char *bond_wan_mac(const char *bond, char *buf, size_t size)
 {
 	char prefix[8], tmp[32], ports[128];
 	unsigned char ea[ETHER_ADDR_LEN];
@@ -153,14 +154,22 @@ static const char *bond_wan_mac(const char *bond)
 		if (strcmp(ports, bond) != 0)
 			continue;
 		mac = prefix_nvram_get(prefix, "mac", tmp, sizeof(tmp));
-		return ether_atoe(mac, ea) ? mac : "";
+		if (ether_atoe(mac, ea))
+			return mac;
+		/* lan_hwaddr is still the base address here: start_lan() gives br0
+		 * base +32, and lan_hwaddr is that from then on */
+		strlcpy(buf, nvram_safe_get("lan_hwaddr"), size);
+		if (!ether_atoe(buf, ea))
+			return "";
+		inc_mac(buf, 32 + get_wan_unit(prefix) + 15, size);
+		return buf;
 	}
 	return "";
 }
 
 static void bond_create(int unit, const struct bond_cfg *b)
 {
-	char bond[8], ifname[8], tmp[16], min_links[8];
+	char bond[8], ifname[8], tmp[16], min_links[8], macbuf[18];
 	const char *mac;
 	int i, pass;
 
@@ -186,7 +195,7 @@ static void bond_create(int unit, const struct bond_cfg *b)
 
 	/* Set the WAN's address while the bond is empty: the ports take it over as
 	 * they join. Later on, a port that is up may refuse to change. */
-	mac = bond_wan_mac(bond);
+	mac = bond_wan_mac(bond, macbuf, sizeof(macbuf));
 	if (*mac)
 		eval("ip", "link", "set", bond, "address", (char *)mac);
 
