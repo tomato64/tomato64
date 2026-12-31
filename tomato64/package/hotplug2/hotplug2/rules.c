@@ -206,6 +206,10 @@ static inline int isescaped(char *hay, char *ptr) {
 static char *replace_key_by_value(char *hay, struct hotplug2_event_t *event) {
 	char *sptr = hay, *ptr = hay;
 	char *buf, *replacement;
+#ifdef TOMATO64
+	char *expanded;
+	size_t offset, replacement_len;
+#endif /* TOMATO64 */
 	
 	while ((sptr = strchr(sptr, '%')) != NULL) {
 		ptr = strchr(sptr+1, '%');
@@ -219,8 +223,25 @@ static char *replace_key_by_value(char *hay, struct hotplug2_event_t *event) {
 			buf[ptr - sptr] = '%';
 			
 			if (replacement != NULL) {
+#ifndef TOMATO64
 				hay = replace_str(hay, buf, replacement);
 				sptr = hay;
+#else
+				/*
+				 * Replace just this key and continue behind its value. Starting
+				 * over loops forever if the value is empty, like the MODALIAS
+				 * of an ACPI device that is not present.
+				 */
+				offset = sptr - hay;
+				replacement_len = strlen(replacement);
+				expanded = xmalloc(offset + replacement_len + strlen(ptr + 1) + 1);
+				memcpy(expanded, hay, offset);
+				memcpy(expanded + offset, replacement, replacement_len);
+				strcpy(expanded + offset + replacement_len, ptr + 1);
+				free(hay);
+				hay = expanded;
+				sptr = hay + offset + replacement_len;
+#endif /* TOMATO64 */
 			} else {
 				sptr++;
 			}
