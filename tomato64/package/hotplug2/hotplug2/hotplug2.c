@@ -317,6 +317,26 @@ void clear_child(void)
 }
 #endif
 
+#ifdef TOMATO64
+/**
+ * Reaps all children that have finished. Only called from the main loop:
+ * it frees memory, and doing that in the SIGCHLD handler corrupts the heap
+ * when the signal interrupts malloc() or free().
+ *
+ * Returns: void
+ */
+static void reap_children(void) {
+	pid_t p;
+
+	while ((p = waitpid(-1, NULL, WNOHANG)) > 0) {
+		if (p == coldplug_p)
+			coldplug_p = FORK_FINISHED;
+		else
+			child = remove_child_by_pid(child, p, NULL, &child_c);
+	}
+}
+#endif /* TOMATO64 */
+
 /**
  * Handles all signals.
  *
@@ -357,6 +377,7 @@ void sighandler(int sig) {
 		 * what kind of child it was. It may also invoke termination.
 		 */
 		case SIGCHLD:
+#ifndef TOMATO64
 #ifdef QCAMUSL
 			got_sig_child++;
 #else
@@ -385,6 +406,8 @@ void sighandler(int sig) {
 				cleanup();
 				exit(0);
 			}
+#endif /* !TOMATO64 */
+			/* TOMATO64: only interrupts ppoll(), see reap_children() */
 			break;
 	}
 }
@@ -550,6 +573,10 @@ int main(int argc, char *argv[]) {
 	int ret;
 #endif
 	struct pollfd msg_poll;
+#ifdef TOMATO64
+	sigset_t wait_mask;
+	const struct timespec throttle = { 0, HOTPLUG2_THROTTLE_INTERVAL * 1000000L };
+#endif /* TOMATO64 */
 
 	struct hotplug2_event_t *backlog = NULL;
 	struct hotplug2_event_t *backlog_tail = NULL;
@@ -675,6 +702,14 @@ end_rules:
 	child = NULL;
 	child_c = 0;
 	
+#ifdef TOMATO64
+	/* Keep SIGCHLD blocked, it is only let through while waiting in ppoll() */
+	sigemptyset(&block_mask);
+	sigaddset(&block_mask, SIGCHLD);
+	sigprocmask(SIG_BLOCK, &block_mask, &wait_mask);
+	sigdelset(&wait_mask, SIGCHLD);
+#endif /* TOMATO64 */
+
 	signal(SIGUSR1, sighandler);
 	signal(SIGINT, sighandler);
 	signal(SIGCHLD, sighandler);
@@ -693,6 +728,9 @@ end_rules:
 				goto exit;
 				break;
 			case 0:
+#ifdef TOMATO64
+				sigprocmask(SIG_SETMASK, &wait_mask, NULL);
+#endif /* TOMATO64 */
 				execlp(coldplug_command, coldplug_command, NULL);
 				ERROR("coldplug","Coldplug exec ('%s') failed: %s.", coldplug_command, strerror(errno));
 				goto exit;
@@ -712,6 +750,13 @@ end_rules:
 			got_sig_child = 0;
 		}
 #endif
+#ifdef TOMATO64
+		reap_children();
+		if (TERMCONDITION) {
+			INFO("main", "No more events to be processed, quitting.");
+			break;
+		}
+#endif /* TOMATO64 */
 		if ((n_backlog > 0) && (child_c < max_child_c)) {
 			/* dequeue backlog message */
 			tmpevent = backlog;
@@ -724,14 +769,23 @@ end_rules:
 			 * Read the uevent packet
 			 */
 			if (n_backlog >= HOTPLUG2_MSG_BACKLOG) {
+#ifndef TOMATO64
 				usleep(HOTPLUG2_THROTTLE_INTERVAL * 1000);
+#else
+				/* a finished child ends the wait early */
+				ppoll(NULL, 0, &throttle, &wait_mask);
+#endif /* TOMATO64 */
 				continue;
 			}
 
 			if ((n_backlog > 0) && (child_c >= max_child_c)) {
 				int fds;
 				msg_poll.revents = 0;
+#ifndef TOMATO64
 				fds = poll(&msg_poll, 1, HOTPLUG2_THROTTLE_INTERVAL);
+#else
+				fds = ppoll(&msg_poll, 1, &throttle, &wait_mask);
+#endif /* TOMATO64 */
 				if (fds < 0) {
 					continue;
 				}
@@ -747,7 +801,19 @@ end_rules:
 			if (ret < 0)
 				continue;
 #endif
+#ifndef TOMATO64
 			size = recv(netlink_socket, &buffer, sizeof(buffer), 0);
+#else
+			if (n_backlog == 0) {
+				msg_poll.revents = 0;
+				if (ppoll(&msg_poll, 1, NULL, &wait_mask) <= 0)
+					continue;
+			}
+			/* get_hotplug2_event() needs a terminated string */
+			size = recv(netlink_socket, &buffer, sizeof(buffer) - 1, MSG_DONTWAIT);
+			if (size >= 0)
+				buffer[size] = '\0';
+#endif /* TOMATO64 */
 			recv_errno = errno;
 			if (size < 0)
 				continue;
@@ -872,9 +938,11 @@ end_rules:
 					child_c++;
 					break;
 			}
+#ifndef TOMATO64
 #ifndef QCAMUSL
 			sigprocmask(SIG_UNBLOCK, &block_mask, 0);
 #endif
+#endif /* !TOMATO64 */
 		}
 		
 		free_hotplug2_event(tmpevent);
