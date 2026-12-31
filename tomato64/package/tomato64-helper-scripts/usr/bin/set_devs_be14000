@@ -147,9 +147,14 @@ assign_port lan6 eth7 6
 assign_port lan7 eth8 7
 assign_port lan8 eth9 8
 
-# eth1 is the WAN on this board (eth0 is the SFP cage).
-for v in wan_hwaddr wan_mac et0macaddr; do
-	NS "${v}=$basemac"
-done
+NS "et0macaddr=$basemac"
 
-NS set_macs=1
+# eth1 is the WAN on this board (eth0 is the SFP cage). First boot only:
+# wan_mac can be changed on Advanced > MAC Address.
+if [ "$(NG set_macs)" != "1" ]; then
+	for v in wan_hwaddr wan_mac; do
+		NS "${v}=$basemac"
+	done
+
+	NS set_macs=1
+fi
