@@ -141,7 +141,10 @@ echo "eth4 mac $lan4mac" >> /etc/iftab
 
 # Settings saved from an earlier random base are locally administered: redo
 # them from the board_data one (set_macs regenerates an empty wan2..4_mac).
-if [ "$from_board_data" = 1 ]; then
+# Only once, while eth0macaddr is still a random one: wan*_mac can also be
+# locally administered because it was set on Advanced > MAC Address.
+saved=$(NG eth0macaddr)
+if [ "$from_board_data" = 1 ] && { [ -z "$saved" ] || [ $(( 0x${saved%%:*} & 2 )) -ne 0 ]; }; then
 	for v in eth0macaddr wan_hwaddr wan_mac; do
 		cur=$(NG $v)
 		if [ -z "$cur" ] || [ $(( 0x${cur%%:*} & 2 )) -ne 0 ]; then
