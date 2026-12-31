@@ -2213,7 +2213,8 @@ void hotplug_net(void)
 #else /* TOMATO64 && !TOMATO64_BCM53XX */
 void hotplug_net(void)
 {
-	if (((getenv("INTERFACE")) == NULL) || ((getenv("ACTION")) == NULL))
+	/* DEVTYPE is not set for plain ethernet interfaces */
+	if (((getenv("INTERFACE")) == NULL) || ((getenv("ACTION")) == NULL) || ((getenv("DEVTYPE")) == NULL))
 		return;
 
 	if ((strcmp(getenv("DEVTYPE"), "wlan") == 0) && (strcmp(getenv("ACTION"), "add") == 0))
