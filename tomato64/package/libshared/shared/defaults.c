@@ -881,6 +881,7 @@ struct nvram_tuple router_defaults[] = {
 	{ "wl_corerev",			""				},	/* Current core revision */
 	{ "wl_phytypes",		""				},	/* List of supported wireless bands (e.g. "ga") */
 	{ "wl_radioids",		""				},	/* List of radio IDs */
+#ifndef TOMATO64_BCM53XX
 	{ "wl_ssid",			"FreshTomato24"			},	/* Service set ID (network name) */
 #ifdef TCONFIG_AC3200
 	{ "wl0_ssid",			"FreshTomato24"			},	/* Service set ID (network name) */
@@ -889,6 +890,11 @@ struct nvram_tuple router_defaults[] = {
 #else
 	{ "wl1_ssid",			"FreshTomato50"			},
 #endif
+#else
+	/* same Wi-Fi defaults as the other Tomato64 devices, on every radio */
+	{ "wl_ssid",			"Tomato64"			},	/* Service set ID (network name) */
+	{ "wl1_ssid",			"Tomato64"			},
+#endif /* TOMATO64_BCM53XX */
 	{ "wl_country_code",		""				},	/* Country (default obtained from driver) */
 #ifdef TCONFIG_RTNPLUS /* RT-N+ */
 	{ "wl_country_rev", 		""				},	/* Regrev Code (default obtained from driver) */
@@ -958,16 +964,28 @@ struct nvram_tuple router_defaults[] = {
 	{ "wl_vifs",			""				},	/* multiple/virtual BSSIDs */
 
 	/* WPA parameters */
+#ifndef TOMATO64_BCM53XX
 	{ "wl_security_mode",		"disabled"			},	/* WPA mode (disabled|radius|wpa_personal|wpa_enterprise|wep|wpa2_personal|wpa2_enterprise) for WEB */
+#else
+	{ "wl_security_mode",		"wpa2_personal"			},	/* WPA mode (disabled|radius|wpa_personal|wpa_enterprise|wep|wpa2_personal|wpa2_enterprise) for WEB */
+#endif /* TOMATO64_BCM53XX */
 	{ "wl_auth_mode",		"none"				},	/* Network authentication mode (radius|none) */
+#ifndef TOMATO64_BCM53XX
 	{ "wl_wpa_psk",			""				},	/* WPA pre-shared key */
+#else
+	{ "wl_wpa_psk",			"glmt6000"			},	/* WPA pre-shared key */
+#endif /* TOMATO64_BCM53XX */
 	{ "wl_wpa_gtk_rekey",		"3600"				},	/* WPA GTK rekey interval; default: 3600 sec; 0 - disabled; range 1 sec up to 30 days (2592000 sec) */
 	{ "wl_radius_ipaddr",		""				},	/* RADIUS server IP address */
 	{ "wl_radius_key",		""				},	/* RADIUS shared secret */
 	{ "wl_radius_port",		"1812"				},	/* RADIUS server UDP port */
 	{ "wl_crypto",			"aes"				},	/* WPA data encryption */
 	{ "wl_net_reauth",		"36000"				},	/* Network Re-auth/PMK caching duration */
+#ifndef TOMATO64_BCM53XX
 	{ "wl_akm",			""				},	/* WPA akm list */
+#else
+	{ "wl_akm",			"psk2"				},	/* WPA akm list */
+#endif /* TOMATO64_BCM53XX */
 #ifdef TCONFIG_BCMARM
 	{ "wl_mfp",			"0"				},	/* Protected Management Frames: 0 - Disable, 1 - Capable, 2 - Required */
 #endif

@@ -333,7 +333,7 @@ void bcm53xx_board_defaults(void)
 	nvram_set("wl1_nbw", "80");
 	nvram_set("wl1_nbw_cap", "3");
 	nvram_set("wl1_nctrlsb", "lower");
-	nvram_set("wl1_ssid", "FreshTomato50");
+	nvram_set("wl1_ssid", "Tomato64");
 	/* wl2 - 5 GHz low */
 	nvram_set("wl2_nband", "1");
 	nvram_set("wl2_bw_cap", "7");
@@ -342,7 +342,7 @@ void bcm53xx_board_defaults(void)
 	nvram_set("wl2_nbw", "80");
 	nvram_set("wl2_nbw_cap", "3");
 	nvram_set("wl2_nctrlsb", "upper");
-	nvram_set("wl2_ssid", "FreshTomato50-2");
+	nvram_set("wl2_ssid", "Tomato64");
 
 	nvram_set("t_fix1", "R8000");
 }
